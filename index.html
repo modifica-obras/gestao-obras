@@ -68,6 +68,7 @@ details{border-top:1px solid var(--ln);padding:10px 0}details summary{cursor:poi
 
 .chips{gap:6px;margin-bottom:10px}.chip{display:inline-block;padding:5px 11px;border:1px solid #d5dbe5;border-radius:16px;color:var(--tx);background:#fff;font-size:13px;cursor:pointer}.chip small{color:var(--sub)}.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}.chip.on small{color:#dbe6f6}.chip:hover{text-decoration:none}
 .sair{color:#ff9a8f!important;margin-top:10px;border-top:1px solid rgba(255,255,255,.15);padding-top:10px}
+td.mud{background:#fff6dc}.rolar{overflow-x:auto}details summary{cursor:pointer;color:#2f6db5;margin:10px 0}
 .pessoa{border:1px solid #e3e6ea;border-radius:8px;padding:8px 10px;margin-bottom:6px}.pessoa.on{border-color:#2f6db5;background:#f3f8fe}.p-op{display:flex;gap:6px;margin-top:6px}.pessoa:not(.on) .p-op{display:none}
 .extra{display:grid;grid-template-columns:2fr .8fr .8fr 1fr auto;gap:6px;align-items:center;margin-bottom:6px}.previa{margin:10px 0}.previa .t td{padding:4px 6px}
 @media(max-width:760px){.extra{grid-template-columns:1fr 1fr}.extra .x-desc{grid-column:1/-1}}
@@ -193,7 +194,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.3.2';
+const VERSAO_APP='8.4';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -401,7 +402,7 @@ function vObra(){const o=obraPorId(state.obraId);if(!o){state.view='obras';retur
  return`<div class="voltar"><a onclick="ir('obras')">← Obras</a></div><div class="obra-h"><div><h1>${o.codigo?esc(o.codigo)+' — ':''}${esc(o.nome)}</h1><div class="sub">${badge(o.estado)} ${o.refPK?'<b>'+esc(o.refPK)+'</b> · ':''}${esc(o.cliente||'')}${o.morada?' · '+esc(o.morada):''}</div></div>
  <div class="acoes"><button class="btn" onclick="formCusto(null,'${o.id}')">+ Custo</button><button class="btn sec" onclick="formObra('${o.id}')">Editar</button><button class="btn sec" onclick="imprimirObra('${o.id}')">Imprimir relatório</button><button class="btn perigo" onclick="apagarObra('${o.id}')">Apagar</button></div></div>
  <div class="tabs">${tabs.map(([k,l])=>`<a class="${state.obraTab===k?'on':''}" onclick="tabObra('${k}')">${esc(l)}</a>`).join('')}</div>${corpo}`;}
-function kpisObra(o,x){return`<div class="kpis">${kpi('Valor do contrato',fmtE(x.contrato),o.adicionais.length?'inclui trabalhos a mais/menos':'valor adjudicado')}${kpi('Faturado',fmtE(x.faturado),x.contrato?fmtN(x.faturado/x.contrato*100,0)+'% do contrato':'')}
+function kpisObra(o,x){return`<div class="kpis">${kpi('Valor do contrato',fmtE(x.contrato),o.adicionais.length?'inclui trabalhos a mais/menos':(o.estimativaInicial?'valor adjudicado (estimativa do último auto)':'valor adjudicado'))}${o.estimativaInicial?kpi('Estimativa inicial',fmtE(o.estimativaInicial.total),(x.contrato-o.estimativaInicial.total>=0?'+':'')+fmtE(x.contrato-o.estimativaInicial.total)+' ('+fmtN((x.contrato/o.estimativaInicial.total-1)*100,1)+'%) até hoje'):''}${kpi('Faturado',fmtE(x.faturado),x.contrato?fmtN(x.faturado/x.contrato*100,0)+'% do contrato':'')}
  ${kpi('Custos diretos',fmtE(x.diretos))}${kpi('Encargos gerais imputados',fmtE(x.encargos))}${kpi('Custo total',fmtE(x.total),x.contrato?fmtN(x.total/x.contrato*100,0)+'% do contrato':'')}
  ${kpi('Resultado atual',fmtE(x.resultado),'faturado − custo total',x.resultado<0?'neg':'pos')}</div>`;}
 function tabelaCategorias(o,x){const cats=opcoesCat(DB.config.categorias,null);Object.keys(x.porCat).forEach(c=>{if(!cats.includes(c))cats.push(c);});o.orcamento.forEach(l=>{if(!cats.includes(l.categoria))cats.push(l.categoria);});
@@ -1065,6 +1066,27 @@ const artigoDaLinha=(o,row)=>artigosDoAuto(o).find(x=>String(x.row)===String(row
 function artigoAtual(o,a){const al=(o.novoAuto&&o.novoAuto.alteracoes[a.row])||{};const qt=al.qt!=null&&al.qt!==''?num(al.qt):a.qt,pu=al.pu!=null&&al.pu!==''?num(al.pu):a.pu,estado=al.estado!=null?al.estado:a.estado;
  const desc=al.desc!=null?al.desc:a.desc;const ant=a.exec.reduce((s,x)=>s+x,0),valAnt=a.valores.reduce((s,x)=>s+x,0);const total=estado?0:r2(qt*pu);const q=num((o.novoAuto&&o.novoAuto.quantidades[a.row])||0);
  return{desc,qt,pu,estado,total,ant,valAnt,q,valor:estado?0:r2(q*pu),acum:ant+q,saldo:estado?0:r2(total-valAnt-q*pu),alterado:!!a.novo||!!(al.desc!=null&&al.desc!==a.desc||al.qt!=null&&al.qt!==''||al.pu!=null&&al.pu!==''||al.estado!=null&&al.estado!==a.estado)};}
+
+/* ---------- estimativa inicial (fixa) e evolução auto a auto ---------- */
+function estimativaAtualCaps(o){const caps={};let total=0;artigosDoAuto(o).forEach(a=>{const x=artigoAtual(o,a);const c=caps[a.cap]=caps[a.cap]||{titulo:a.capTitulo,v:0};c.v+=x.total;total+=x.total;});
+ Object.values(caps).forEach(c=>c.v=r2(c.v));return{total:r2(total),caps};}
+function registarEvolucao(o,na,rot,est){o.evolucao=o.evolucao||[];o.evolucao=o.evolucao.filter(e=>e.numero!==na.numero);
+ o.evolucao.push({numero:na.numero,titulo:rot.tituloAuto,mes:rot.mesLabel,data:na.data,total:est.total,caps:Object.fromEntries(Object.entries(est.caps).map(([k,c])=>[k,c.v])),titulos:Object.fromEntries(Object.entries(est.caps).map(([k,c])=>[k,c.titulo]))});
+ o.evolucao.sort((a,b)=>a.numero-b.numero);}
+function cartaoEvolucao(o){const ini=o.estimativaInicial;const ev=(o.evolucao||[]).slice();if(!ini&&!ev.length)return'';
+ const atual=o.mq?estimativaAtualCaps(o):null;const ult=ev[ev.length-1];const emPrep=atual&&ult&&Math.abs(atual.total-ult.total)>0.005;
+ const linhas=[...(ini?[{titulo:'Estimativa inicial',mes:ini.ref,total:ini.total,caps:ini.caps,ini:1}]:[]),...ev,...(emPrep?[{titulo:'Auto '+o.novoAuto.numero+' (em preparação)',mes:'',total:atual.total,caps:Object.fromEntries(Object.entries(atual.caps).map(([k,c])=>[k,c.v])),prep:1}]:[])];
+ const base=ini?ini.total:linhas[0].total;let ant=null;
+ const pct=(v,b)=>b?(v>=0?'+':'')+fmtN(v/b*100,1)+'%':'';const sv=v=>`<span>${v>0.005?'+':''}${fmtE(v)}</span>`;
+ const corpo=linhas.map(l=>{const d=ant==null?null:l.total-ant;ant=l.total;const da=l.total-base;
+  return`<tr class="${l.ini?'tot':''}"><td>${esc(l.titulo)}${l.prep?' <span class="sub">(ainda não fechado)</span>':''}</td><td>${esc(l.mes||'')}</td><td class="n">${fmtE(l.total)}</td><td class="n">${d==null?'—':sv(d)}</td><td class="n">${l.ini?'—':sv(da)+' <span class="sub">'+pct(da,base)+'</span>'}</td></tr>`;}).join('');
+ const titulos=Object.assign({},...linhas.map(l=>l.titulos||{}),ini&&ini.titulos||{},atual?Object.fromEntries(Object.entries(atual.caps).map(([k,c])=>[k,c.titulo])):{});
+ const ks=[...new Set(linhas.flatMap(l=>Object.keys(l.caps||{})))].sort((a,b)=>(+a.replace(/\D/g,''))-(+b.replace(/\D/g,'')));
+ const tabCap=`<details><summary>Ver a evolução por capítulo</summary><div class="rolar"><table class="t"><thead><tr><th>Capítulo</th>${linhas.map(l=>`<th class="n">${esc(l.ini?'Inicial':l.prep?'Em prep.':('Auto '+l.numero))}</th>`).join('')}<th class="n">Variação</th></tr></thead><tbody>
+  ${ks.map(k=>{const vs=linhas.map(l=>num((l.caps||{})[k]));const dv=vs[vs.length-1]-vs[0];return`<tr><td>${esc(k)} ${esc(titulos[k]||'')}</td>${vs.map((v,i)=>`<td class="n ${i&&Math.abs(v-vs[i-1])>0.005?'mud':''}">${fmtE(v)}</td>`).join('')}<td class="n">${Math.abs(dv)>0.005?sv(dv):''}</td></tr>`;}).join('')}
+  <tr class="tot"><td>Total</td>${linhas.map(l=>`<td class="n">${fmtE(l.total)}</td>`).join('')}<td class="n">${sv(linhas[linhas.length-1].total-base)}</td></tr></tbody></table></div></details>`;
+ return`<div class="card"><h2>Evolução da estimativa</h2><p class="sub">Estimativa inicial fixa${ini?' ('+esc(ini.ref)+')':''}; cada auto fechado acrescenta uma linha com a estimativa atualizada (artigos ATUALIZADO / ALTERADO / EXCLUIDO e novos .A, .B…).</p>
+ <table class="t"><thead><tr><th>Versão</th><th>Data / ref.ª</th><th class="n">Estimativa</th><th class="n">Variação face à anterior</th><th class="n">Variação acumulada face à inicial</th></tr></thead><tbody>${corpo}</tbody></table>${tabCap}</div>`;}
 function tAutos(o){if(!o.mq)return`<div class="card"><h2>Estimativa e autos de medição</h2>
  <p>Abra o ficheiro Excel do <b>último auto</b> desta obra (ou da estimativa, se ainda não houver autos). A aplicação lê os artigos, as quantidades e os autos já feitos.</p>
  <p class="sub">O ficheiro tem de seguir o modelo habitual: colunas Designação, Un., Quant., P. Unit., P. Total e, para cada auto, Qt / Valor Auto / Saldo.</p>
@@ -1080,7 +1102,7 @@ function tAutos(o){if(!o.mq)return`<div class="card"><h2>Estimativa e autos de m
  <table class="t"><thead><tr><th>Auto</th><th>Mês</th><th class="n">Valor</th><th class="n">Acumulado</th></tr></thead><tbody>${(()=>{let ac=0;return m.grupos.map(g=>{ac+=g.total;return`<tr><td>${esc(g.titulo||('Auto '+g.numero))}</td><td>${esc(g.mes)}</td><td class="n">${fmtE(g.total)}</td><td class="n">${fmtE(ac)}</td></tr>`;}).join('');})()||'<tr><td colspan="4" class="sub">Ainda sem autos.</td></tr>'}</tbody></table>
  <p class="sub">Ficheiro base: <a onclick="abrirDoc('${m.docId}')">${esc(m.ficheiro)}</a> · folha ${esc(m.folha)} · ${m.artigos.length} artigos</p></div>
  ${cartaoNovoAuto(o,na,rot)}</div>
- <div class="card"><h2>Resumo por capítulo</h2><table class="t"><thead><tr><th>Capítulo</th><th class="n">Estimativa</th><th class="n">Autos anteriores</th><th class="n">Este auto</th><th class="n">Saldo</th><th></th></tr></thead><tbody>
+ ${cartaoEvolucao(o)}<div class="card"><h2>Resumo por capítulo</h2><table class="t"><thead><tr><th>Capítulo</th><th class="n">Estimativa</th><th class="n">Autos anteriores</th><th class="n">Este auto</th><th class="n">Saldo</th><th></th></tr></thead><tbody>
  ${Object.entries(porCap).map(([k,c])=>`<tr class="cl" onclick="state.fa.cap='${esc(k)}';render()"><td>${esc(k)} ${esc(c.titulo)}</td><td class="n">${fmtE(c.eo)}</td><td class="n">${fmtE(c.ant)}</td><td class="n">${c.novo?fmtE(c.novo):''}</td><td class="n">${fmtE(c.eo-c.ant-c.novo)}</td><td>${c.eo?barra((c.ant+c.novo)/c.eo*100):''}</td></tr>`).join('')}
  <tr class="tot"><td>Total</td><td class="n">${fmtE(totEO)}</td><td class="n">${fmtE(lin.reduce((s,l)=>s+l.x.valAnt,0))}</td><td class="n" id="totNovo">${fmtE(totNovo)}</td><td class="n">${fmtE(totEO-lin.reduce((s,l)=>s+l.x.valAnt,0)-totNovo)}</td><td></td></tr></tbody></table></div>
  ${na.criado?'':`<div class="card"><p class="sub">Carregue em <b>Criar auto</b> para começar a medição do auto ${na.numero}.</p></div>`}<div class="card" ${na.criado?'':'style="display:none"'}><div class="card-h"><h2>Medição do auto ${esc(rot.codigo)}</h2></div>
@@ -1179,11 +1201,12 @@ async function gerarAuto(oid){const o=obraPorId(oid),m=o.mq,na=o.novoAuto;
  const metaObra=await guardarNaPastaObra(o,file,'Auto de medição');let gravado=!!metaObra;
  if(!gravado&&'showSaveFilePicker'in window){try{const h=await window.showSaveFilePicker({suggestedName:rot.ficheiro,types:[{description:'Livro do Excel',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}]});const w=await h.createWritable();await w.write(res.blob);await w.close();gravado=true;}catch(e){if(e.name==='AbortError')return;}}
  if(!gravado)baixar(rot.ficheiro,res.blob);
+ const estFecho=estimativaAtualCaps(o);registarEvolucao(o,na,rot,estFecho);o.valorAdjudicado=estFecho.total;
  const meta=metaObra||await guardarFicheiro(o,file);o.docs.push({...meta,tipo:'Auto de medição'});
  const novo=await modeloDoFicheiro(await res.blob.arrayBuffer());o.mq={...novo,docId:meta.id,ficheiro:rot.ficheiro,importadoEm:hoje()};
  let fa=DB.autos.find(x=>x.obraId===oid&&x.mqNumero===na.numero);if(!fa){fa={id:uid(),obraId:oid,mqNumero:na.numero};DB.autos.push(fa);}Object.assign(fa,{data:na.data,numero:rot.tituloAuto,descricao:rot.mesLabel,valor:res.total});
  o.novoAuto=sugestaoNovoAuto(o);persistir();render();
- alert(`Auto ${rot.codigo} fechado: ${rot.ficheiro}\nValor do auto: ${fmtE(res.total)} (sem IVA). Já está na faturação da obra.\n\n${metaObra?'Gravado em: '+metaObra.pastaWin+'\n\n':''}Abra-o no Excel e confira antes de enviar.`);}
+ alert(`Auto ${rot.codigo} fechado: ${rot.ficheiro}\nValor do auto: ${fmtE(res.total)} (sem IVA). Já está na faturação da obra.\nValor adjudicado atualizado para ${fmtE(o.valorAdjudicado)} (estimativa deste auto).\n\n${metaObra?'Gravado em: '+metaObra.pastaWin+'\n\n':''}Abra-o no Excel e confira antes de enviar.`);}
 
 /* =========================================================
    MÓDULO: Caixa de entrada das digitalizações
