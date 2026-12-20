@@ -196,7 +196,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.6';
+const VERSAO_APP='8.7';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -332,7 +332,7 @@ async function copiarAnexos(novo){let falhas=0;for(const o of DB.obras.concat(DB
  const cam=d.ficheiro.startsWith('idb:')?'anexos/'+slug(o.codigo||o.nome)+'/'+d.id.slice(-6)+'_'+d.nome.replace(/[\\/:*?"<>|]/g,'_'):d.ficheiro;await escreverCaminho(novo,cam,b);d.ficheiro=cam;}catch(e){falhas++;}}
  if(falhas)alert(falhas+' anexo(s) não puderam ser copiados.');}
 async function usarLocal(){modo='local';await idb.put('kv','modo','local');const t=await idb.get('kv','dados');DB=normalizar(t?JSON.parse(t):null);arrancar();}
-function arrancar(){render();estadoGrav(ultimoEstado||'Dados carregados');if(entradaHandle)lerFila(false).then(ok=>{if(ok)render();});}
+function arrancar(){render();if(!window.__syncXDAgendado){window.__syncXDAgendado=1;if(typeof agendarSyncXD==='function')agendarSyncXD();}estadoGrav(ultimoEstado||'Dados carregados');if(entradaHandle)lerFila(false).then(ok=>{if(ok)render();});}
 
 /* ---------- navegação ---------- */
 function render(){const np=entradaHandle?pendentes().length:0;const nav=[['painel','Painel'],['entrada','Caixa de entrada'+(np?` <span class="cont">${np}</span>`:'')],['orcamentos','Orçamentos'],['obras','Obras'],['custos','Custos'],['encargos','Encargos gerais'],['entidades','Entidades'],['emitidos','Faturação emitida'],['config','Configurações']];
@@ -437,7 +437,7 @@ function tCustos(o){const l=custosDe(o.id).sort((a,b)=>(b.data||'').localeCompar
 function tFaturacao(o){const x=resumo(o),l=DB.autos.filter(a=>a.obraId===o.id).sort((a,b)=>(a.data||'').localeCompare(b.data||''));
  return`<div class="kpis">${kpi('Valor do contrato',fmtE(x.contrato))}${kpi('Faturado',fmtE(x.faturado),x.contrato?fmtN(x.faturado/x.contrato*100,0)+'%':'')}${kpi('Por faturar',fmtE(x.contrato-x.faturado))}</div>
  <div class="card"><div class="card-h"><h2>Autos de medição / faturas emitidas</h2><button class="btn" onclick="formAuto('${o.id}')">+ Auto / fatura</button></div>
- ${l.length?`<table class="t"><thead><tr><th>Data</th><th>Nº</th><th>Descrição</th><th class="n">Valor s/ IVA</th><th class="n">Acumulado</th><th></th></tr></thead><tbody>${(()=>{let ac=0;return l.map(a=>{ac+=num(a.valor);return`<tr><td>${fmtData(a.data)}</td><td>${esc(a.numero)}</td><td>${esc(a.descricao)}</td><td class="n">${fmtE(num(a.valor))}</td><td class="n">${fmtE(ac)}${x.contrato?' <span class="sub">('+fmtN(ac/x.contrato*100,0)+'%)</span>':''}</td><td class="acao"><a onclick="formAuto('${o.id}','${a.id}')">editar</a></td></tr>`;}).join('');})()}</tbody></table>`:vazio('Ainda sem faturação.')}</div>`+cartaoEmitidosObra(o);}
+ ${l.length?`<table class="t"><thead><tr><th>Data</th><th>Nº</th><th>Descrição</th><th class="n">Valor s/ IVA</th><th class="n">Acumulado</th><th></th></tr></thead><tbody>${(()=>{let ac=0;return l.map(a=>{ac+=num(a.valor);return`<tr><td>${fmtData(a.data)}</td><td>${esc(a.numero)}${linkFaturaAuto(a)}</td><td>${esc(a.descricao)}</td><td class="n">${fmtE(num(a.valor))}</td><td class="n">${fmtE(ac)}${x.contrato?' <span class="sub">('+fmtN(ac/x.contrato*100,0)+'%)</span>':''}</td><td class="acao"><a onclick="formAuto('${o.id}','${a.id}')">editar</a>${a.faturaNumero?'':` · <a onclick="associarFaturaAuto('${a.id}')">fatura…</a>`}</td></tr>`;}).join('');})()}</tbody></table>`:vazio('Ainda sem faturação.')}</div>`+cartaoEmitidosObra(o);}
 function formAuto(oid,aid){const a=aid?DB.autos.find(x=>x.id===aid):null;const n=DB.autos.filter(x=>x.obraId===oid).length+1;
  modal({titulo:a?'Editar auto / fatura':'Auto de medição / fatura emitida',valores:a||{data:hoje(),numero:'Auto '+n},campos:[{k:'data',label:'Data',tipo:'date',req:1},{k:'numero',label:'Nº do auto / fatura'},{k:'valor',label:'Valor (sem IVA)',tipo:'num',req:1},{k:'descricao',label:'Descrição',larg:1}],
  aoGuardar:v=>{if(a)Object.assign(a,v);else DB.autos.push({id:uid(),obraId:oid,...v});},apagar:a?()=>{DB.autos=DB.autos.filter(x=>x.id!==aid);}:null});}
@@ -531,7 +531,7 @@ function vConfig(){const c=DB.config;
  <p style="display:flex;gap:8px;flex-wrap:wrap">${'showDirectoryPicker'in window?`<button class="btn sec" onclick="escolherPasta()">${modo==='pasta'?'Mudar de pasta':'Passar a guardar numa pasta'}</button>`:''}<button class="btn sec" onclick="copiaSeguranca()">Descarregar cópia de segurança</button><button class="btn sec" onclick="document.getElementById('imp').click()">Restaurar cópia…</button><input type="file" id="imp" accept=".json" hidden onchange="restaurar(this.files[0])"></p>
  <p class="sub">A cópia de segurança contém todos os registos, mas não os ficheiros anexos.</p></div>
  <div class="card"><h2>Exportar para Excel</h2><p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" onclick="exportarObras()">Resumo das obras</button><button class="btn sec" onclick="exportarCustos(DB.custos,'custos_todos')">Todos os custos</button></p></div>
- ${cartaoConfigPastas()}${cartaoConfigOrc()}${cartaoConfigEntrada()}${cartaoConfigRH()}${NUVEM&&NUV.msal?`<div class="card"><h2>Sessão</h2><p>Ligado como <b>${esc((NUV.conta&&NUV.conta.username)||'')}</b>.</p><p><button class="btn sec" onclick="sairNuvem()">Sair (terminar sessão neste aparelho)</button></p></div>`:''}<div class="card ajuda"><h2>Como funciona</h2><p><b>1.</b> Crie a obra com o valor adjudicado e associe a pasta do projeto.</p><p><b>2.</b> No separador Orçamento, indique o custo previsto por categoria.</p><p><b>3.</b> Lance os custos à medida que chegam as faturas e as horas.</p><p><b>4.</b> Lance os encargos fixos da empresa em Encargos gerais (use “repetir” para 12 meses).</p><p><b>5.</b> Registe os autos e as faturas emitidas no separador Faturação.</p></div></div></div>`;}
+ ${cartaoConfigPastas()}${cartaoConfigOrc()}${cartaoConfigEntrada()}${cartaoConfigRH()}${cartaoConfigND()}${NUVEM&&NUV.msal?`<div class="card"><h2>Sessão</h2><p>Ligado como <b>${esc((NUV.conta&&NUV.conta.username)||'')}</b>.</p><p><button class="btn sec" onclick="sairNuvem()">Sair (terminar sessão neste aparelho)</button></p></div>`:''}<div class="card ajuda"><h2>Como funciona</h2><p><b>1.</b> Crie a obra com o valor adjudicado e associe a pasta do projeto.</p><p><b>2.</b> No separador Orçamento, indique o custo previsto por categoria.</p><p><b>3.</b> Lance os custos à medida que chegam as faturas e as horas.</p><p><b>4.</b> Lance os encargos fixos da empresa em Encargos gerais (use “repetir” para 12 meses).</p><p><b>5.</b> Registe os autos e as faturas emitidas no separador Faturação.</p></div></div></div>`;}
 function guardarConfig(){const lin=id=>document.getElementById(id).value.split('\n').map(s=>s.trim()).filter(Boolean);const cat=lin('cfCat'),enc=lin('cfEnc');if(!cat.length||!enc.length){alert('Indique pelo menos uma categoria em cada lista.');return;}
  DB.config.empresa=document.getElementById('cfEmp').value.trim();const pad=document.getElementById('cfPad').value.trim();if(!/\{n+\}/.test(pad)){alert('O modelo do código tem de ter {n} (o número sequencial).');return;}DB.config.padraoCodigo=pad;DB.config.numeracaoAnual=document.getElementById('cfAnual').value;DB.config.categorias=cat;DB.config.catEncargos=enc;persistir();render();}
 function copiaSeguranca(){baixar('gestao-obras_copia_'+hoje()+'.json',new Blob([JSON.stringify(DB,null,1)],{type:'application/json'}));}
@@ -1762,7 +1762,7 @@ function gravarRH(){const r={};for(const k of Object.keys(RH_PADRAO)){const el=d
    - Contas correntes de clientes (débito, crédito, saldo, faturas pendentes).
    - Associação dos documentos às obras (por cliente ou documento a documento).
    ========================================================= */
-const TIPO_EMIT={NDI:'Nota de débito interna',FT:'Fatura',FS:'Fatura simplificada',FR:'Fatura-recibo',ND:'Nota de débito',NC:'Nota de crédito',RG:'Recibo',RC:'Recibo'};
+const TIPO_EMIT={NDI:'Nota de débito (MODIFICA)',FT:'Fatura',FS:'Fatura simplificada',FR:'Fatura-recibo',ND:'Nota de débito',NC:'Nota de crédito',RG:'Recibo',RC:'Recibo'};
 const ARQ_PADRAO={FT:'FATURAS MODIFICA/{ano}',FS:'FATURAS MODIFICA/{ano}',FR:'FATURAS MODIFICA/{ano}',ND:'NOTAS DE DÉBITO/{ano}',NDI:'NOTAS DE DÉBITO/{ano}',NC:'NOTAS DE CRÉDITO/MODIFICA/{ano}',RG:'RECIBOS MODIFICA/{ano}',RC:'RECIBOS MODIFICA/{ano}',saft:'VENDAS MODIFICA/SAF-T'};
 const NIF_MODIFICA='506007685';
 let arqHandle=null;
@@ -1809,14 +1809,12 @@ async function importarSaft(ficheiros){ficheiros=[...(ficheiros||[])];if(!fichei
  let novos=0,atual=0,nCli=0;const rel=[];
  for(const f of ficheiros){let s;try{s=lerSaft(await f.arrayBuffer());}catch(e){alert(f.name+': '+e.message);continue;}
   if(s.cab.nif&&s.cab.nif!==NIF_MODIFICA&&!confirm(`O ficheiro ${f.name} é da empresa ${s.cab.empresa} (NIF ${s.cab.nif}), não da MODIFICA. Importar mesmo assim?`))continue;
-  for(const c of Object.values(s.clientes)){if(!clientesSaft()[c.id])nCli++;clientesSaft()[c.id]=Object.assign(clientesSaft()[c.id]||{},c);}
-  for(const d of s.docs){const ex=emitidos().find(x=>x.numero===d.numero);if(ex){const keep={id:ex.id,obraId:ex.obraId,pdf:ex.pdf,notas:ex.notas,origem:'saft'};Object.assign(ex,d,keep);atual++;}
-   else{const c=clientesSaft()[d.clienteId];const ob=DB.config.clienteObra&&DB.config.clienteObra[d.clienteId];emitidos().push({id:uid(),...d,obraId:ob||obraPorCliente(c)||''});novos++;}}
+  const r0=aplicarDocs(s,'saft');novos+=r0.novos;atual+=r0.atual;nCli+=r0.nCli;
   rel.push(`${f.name}: ${s.cab.inicio||''} a ${s.cab.fim||''}, ${s.docs.length} documentos`);
   try{const raiz=await arquivoDir(true);if(raiz){const d=await dirCaminho(raiz,arqCfg().saft.split('/'),true);await escrever(d,f.name,f);}}catch(e){console.warn('SAF-T não arquivado',e);}}
- identificarClientesEntidades();const nConc=conciliarRecibos();let pdfs=0;try{pdfs=await procurarPDFs(true);}catch(e){console.warn(e);}
+ identificarClientesEntidades();const nConc=conciliarRecibos();const assoc=associarAutomatico();let pdfs=0;try{pdfs=await procurarPDFs(true);}catch(e){console.warn(e);}
  DB.config.ultimoSaft=hoje();persistir();render();
- alert(`Importação concluída.\n\n${rel.join('\n')}\n\nDocumentos novos: ${novos}\nDocumentos atualizados: ${atual}\nClientes novos: ${nCli}\nPDFs encontrados no arquivo: ${pdfs}${nConc?'\nLiquidações conciliadas com recibos do XD: '+nConc:''}`);}
+ alert(`Importação concluída.\n\n${rel.join('\n')}\n\nDocumentos novos: ${novos}\nDocumentos atualizados: ${atual}\nClientes novos: ${nCli}\nPDFs encontrados no arquivo: ${pdfs}${nConc?'\nLiquidações conciliadas com recibos do XD: '+nConc:''}${assoc.nd?'\nNotas de débito associadas à fatura: '+assoc.nd:''}${assoc.au?'\nAutos associados à fatura: '+assoc.au:''}`);}
 function obraPorCliente(c){if(!c)return'';const nif=String(c.nif||'').replace(/\D/g,'');const nm=normTxt(c.nome||'');
  const l=DB.obras.filter(o=>(nif&&String(o.nif||'').replace(/\D/g,'')===nif)||(nm&&o.cliente&&normTxt(o.cliente)===nm));return l.length===1?l[0].id:'';}
 function identificarClientesEntidades(){if(typeof entidades!=='function')return;for(const c of Object.values(clientesSaft())){if(!c.nome||/consumidor final/i.test(c.nome))continue;
@@ -1879,7 +1877,7 @@ function vContasCorrentes(){const ids=[...new Set([...emitidos().map(d=>d.client
  ${l.map(({id,cc})=>{const c=clientesSaft()[id]||{};const obs=[...new Set(cc.docs.map(d=>d.obraId).filter(Boolean))];return`<tr class="cl" onclick="state.emCli='${esc(id)}';render()"><td><b>${esc(c.nome||id)}</b></td><td>${esc(c.nif||'')}</td><td>${obs.map(o=>esc(nomeObra(o))).join(', ')||'<span class="sub">—</span>'}</td>
  <td class="n">${fmtE(cc.deb)}</td><td class="n">${fmtE(cc.cred)}</td><td class="n"><b class="${cc.saldo>0.009?'neg':''}">${fmtE(cc.saldo)}</b></td><td class="n">${cc.pend.length||''}</td></tr>`;}).join('')}</tbody></table></div></div>`;}
 function vExtrato(id){const c=clientesSaft()[id]||{id,nome:id};const cc=contaCorrente(id);const ob=(DB.config.clienteObra||{})[id]||'';
- return`<p><a onclick="state.emCli='';render()">← Contas correntes</a></p><div class="card"><div class="card-h"><h2>${esc(c.nome)}</h2><div class="acoes"><button class="btn" onclick="formLiquidacao('${esc(id)}')">+ Liquidação</button><button class="btn sec" onclick="formDocCobranca('NDI',null,{clienteId:'${esc(id)}',obraId:(DB.config.clienteObra||{})['${esc(id)}']||''})">+ Nota de débito interna</button><button class="btn sec" onclick="exportarCC('${esc(id)}')">Exportar Excel</button><button class="btn sec" onclick="window.print()">Imprimir</button></div></div>
+ return`<p><a onclick="state.emCli='';render()">← Contas correntes</a></p><div class="card"><div class="card-h"><h2>${esc(c.nome)}</h2><div class="acoes"><button class="btn" onclick="formLiquidacao('${esc(id)}')">+ Liquidação</button><button class="btn sec" onclick="formND((DB.config.clienteObra||{})['${esc(id)}']||'')">+ Nota de Débito</button><button class="btn sec" onclick="exportarCC('${esc(id)}')">Exportar Excel</button><button class="btn sec" onclick="window.print()">Imprimir</button></div></div>
  <p class="sub">NIF ${esc(c.nif||'—')} · ${esc(c.morada||'')}</p>
  <div class="kpis">${kpi('Débito',fmtE(cc.deb),'faturas e notas de débito')}${kpi('Crédito',fmtE(cc.cred),'recibos e notas de crédito')}${kpi('Saldo',fmtE(cc.saldo),cc.saldo>0.009?'por receber':'em dia')}</div>
  <p><label>Obra deste cliente <select onchange="ligarClienteObra('${esc(id)}',this.value)"><option value="">— nenhuma / várias —</option>${DB.obras.map(o=>`<option value="${o.id}" ${ob===o.id?'selected':''}>${esc(nomeObra(o.id))}</option>`).join('')}</select></label> <span class="sub">Os documentos deste cliente sem obra passam para a obra escolhida.</span></p></div>
@@ -1893,7 +1891,7 @@ function ligarClienteObra(cid,oid){DB.config.clienteObra=DB.config.clienteObra||
 function verDocEmit(id){const d=emitidos().find(x=>x.id===id);const c=clientesSaft()[d.clienteId]||{};const pg=pagamentosDe(d);const lq=liquidacoes().filter(l=>(l.docs||[]).some(x=>x.doc===d.numero));
  const ncs=emitidos().filter(x=>x.tipo==='NC'&&(x.refs||[]).includes(d.numero));const ref=n=>{const x=emitidos().find(y=>y.numero===n);return x?`<a onclick="verDocEmit('${x.id}')">${esc(n)}</a>`:esc(n);};
  fecharModal();document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><form class="modal" id="mform" style="width:760px" onsubmit="return false"><h2>${esc(TIPO_EMIT[d.tipo]||d.tipo)} ${esc(d.numero)}${anulado(d)?' <span class="neg">(anulado)</span>':''}</h2>
- <p>${d.origem==='app'&&d.estado!=='A'?`<button type="button" class="btn sec" onclick="formDocCobranca('${d.tipo}','${d.id}')">Editar</button> `:''}${d.tipo==='NDI'?`<button type="button" class="btn sec" onclick="imprimirNDI('${d.id}')">Imprimir / PDF</button> ${d.estado==='N'?`<button type="button" class="btn sec" onclick="fecharModal();faturarNDI('${d.id}')">Passar a fatura do XD…</button> `:''}`:''}${pendenteDe(d)>0.009?`<button type="button" class="btn" onclick="formLiquidacao('${esc(d.clienteId)}','${esc(d.numero)}')">Liquidar</button> `:''}</p><p>${d.pdf?`<button type="button" class="btn" onclick="verPDF('${d.id}')">Ver PDF</button> <button type="button" class="btn sec" onclick="verPDF('${d.id}',1)">Descarregar PDF</button> <span class="sub">${esc(d.pdf.ficheiro.slice(4).replace(/\//g,'\\'))}</span>`:`<span class="sub">Sem PDF no arquivo.</span> <button type="button" class="btn sec" onclick="anexarPDF('${d.id}')">Anexar PDF…</button>`}</p>
+ <p>${d.tipo==='NDI'?`${d.estado==='N'?`<button type="button" class="btn sec" onclick="${d.nd?`formND(null,'${d.id}')`:`formDocCobranca('NDI','${d.id}')`}">Editar</button> `:''}${d.ficheiro?`<button type="button" class="btn sec" onclick="abrirExcelND('${d.id}')">Excel</button> `:''}<button type="button" class="btn sec" onclick="${d.nd?'imprimirND':'imprimirNDI'}('${d.id}')">Imprimir / PDF</button> ${d.estado==='N'?`<button type="button" class="btn" onclick="associarFaturaND('${d.id}')">Associar à fatura…</button> `:''}`:''}${d.faturadaEm?`<span class="sub">Faturada em ${(()=>{const f=emitidos().find(x=>x.numero===d.faturadaEm);return f?`<a onclick="verDocEmit('${f.id}')">${esc(f.numero)}</a>`:esc(d.faturadaEm);})()}</span> `:''}${d.ndOrigem?`<span class="sub">Nota de débito: ${(()=>{const f=emitidos().find(x=>x.numero===d.ndOrigem);return f?`<a onclick="verDocEmit('${f.id}')">${esc(f.numero)}</a>`:esc(d.ndOrigem);})()}</span> `:''}${pendenteDe(d)>0.009?`<button type="button" class="btn" onclick="formLiquidacao('${esc(d.clienteId)}','${esc(d.numero)}')">Liquidar</button> `:''}</p><p>${d.pdf?`<button type="button" class="btn" onclick="verPDF('${d.id}')">Ver PDF</button> <button type="button" class="btn sec" onclick="verPDF('${d.id}',1)">Descarregar PDF</button> <span class="sub">${esc(d.pdf.ficheiro.slice(4).replace(/\//g,'\\'))}</span>`:`<span class="sub">Sem PDF no arquivo.</span> <button type="button" class="btn sec" onclick="anexarPDF('${d.id}')">Anexar PDF…</button>`}</p>
  <table class="t"><tbody><tr><td>Data</td><td>${fmtData(d.data)}</td></tr><tr><td>Cliente</td><td><b>${esc(c.nome||d.clienteId)}</b> · NIF ${esc(c.nif||'')}</td></tr>${d.atcud?`<tr><td>ATCUD</td><td>${esc(d.atcud)}</td></tr>`:''}${d.meio?`<tr><td>Meio de pagamento</td><td>${esc(MECANISMO[d.meio]||d.meio)}</td></tr>`:''}
  ${(d.refs||[]).length?`<tr><td>Referente a</td><td>${d.refs.map(ref).join(', ')}</td></tr>`:''}${(d.liquida||[]).length?`<tr><td>Liquida</td><td>${d.liquida.map(l=>ref(l.doc)+' ('+fmtE(l.valor)+')').join(', ')}</td></tr>`:''}
  ${pg.length?`<tr><td>Recebimentos</td><td>${pg.map(p=>`<a onclick="verDocEmit('${p.r.id}')">${esc(p.r.numero)}</a> de ${fmtData(p.r.data)}: ${fmtE(p.valor)}`).join('<br>')}</td></tr>`:''}
@@ -1919,13 +1917,22 @@ function exportarCC(cid){const ids=cid?[cid]:[...new Set([...emitidos().map(d=>d
  baixarCSV('conta_corrente'+(cid?'_'+slug(nomeCli(cid)):'')+'_'+hoje()+'.csv',L);}
 /* resumo na obra (separador Faturação) */
 function cartaoEmitidosObra(o){const l=emitidos().filter(d=>d.obraId===o.id&&!anulado(d)).sort((a,b)=>(a.data||'').localeCompare(b.data||''));
- if(!l.length)return`<div class="card"><div class="card-h"><h2>Documentos emitidos e cobranças</h2><button class="btn sec" onclick="formDocCobranca('NDI',null,{obraId:'${o.id}'})">+ Nota de débito interna</button></div><p class="sub">Ainda não há documentos do XD associados a esta obra. Em <a onclick="ir('emitidos')">Faturação emitida</a>, importe o SAF-T e associe o cliente a esta obra.</p></div>`;
+ if(!l.length)return`<div class="card"><div class="card-h"><h2>Documentos emitidos e cobranças</h2><button class="btn sec" onclick="formND('${o.id}')">+ Nota de Débito</button></div><p class="sub">Ainda não há documentos do XD associados a esta obra. Em <a onclick="ir('emitidos')">Faturação emitida</a>, importe o SAF-T e associe o cliente a esta obra.</p></div>`;
  const fat=r2(l.filter(ehDebito).reduce((s,d)=>s+d.base,0)-l.filter(d=>d.tipo==='NC').reduce((s,d)=>s+d.base,0));const fatT=r2(l.filter(ehDebito).reduce((s,d)=>s+d.total,0)-l.filter(d=>d.tipo==='NC').reduce((s,d)=>s+d.total,0));
  const rec=r2(l.filter(d=>ehRecibo(d)||d.tipo==='FR').reduce((s,d)=>s+d.total,0)+liquidacoes().filter(x=>liqConta(x)&&x.tipo==='pag').reduce((s,x)=>s+(x.docs||[]).filter(y=>l.some(d=>d.numero===y.doc)).reduce((a,y)=>a+y.valor,0),0));
- return`<div class="card"><div class="card-h"><h2>Documentos emitidos e cobranças</h2><div class="acoes"><button class="btn sec" onclick="formDocCobranca('NDI',null,{obraId:'${o.id}'})">+ Nota de débito interna</button><button class="btn" onclick="formLiquidacao()">+ Liquidação</button></div></div><div class="kpis">${kpi('Faturado (XD)',fmtE(fat),'sem IVA · '+fmtE(fatT)+' com IVA')}${kpi('Recebido',fmtE(rec),'com IVA')}${kpi('Por receber',fmtE(r2(fatT-rec)),'com IVA')}</div>
+ return`<div class="card"><div class="card-h"><h2>Documentos emitidos e cobranças</h2><div class="acoes"><button class="btn sec" onclick="formND('${o.id}')">+ Nota de Débito</button><button class="btn" onclick="formLiquidacao()">+ Liquidação</button></div></div><div class="kpis">${kpi('Faturado (XD)',fmtE(fat),'sem IVA · '+fmtE(fatT)+' com IVA')}${kpi('Recebido',fmtE(rec),'com IVA')}${kpi('Por receber',fmtE(r2(fatT-rec)),'com IVA')}</div>
  <div class="rolar"><table class="t"><thead><tr><th>Data</th><th>Documento</th><th>Tipo</th><th>Cliente</th><th class="n">S/ IVA</th><th class="n">Total</th></tr></thead><tbody>${l.map(d=>`<tr><td>${fmtData(d.data)}</td><td>${linkDoc(d)}</td><td>${esc(TIPO_EMIT[d.tipo]||d.tipo)}</td><td>${esc(nomeCli(d.clienteId))}</td><td class="n">${ehRecibo(d)?'':fmtE((d.tipo==='NC'?-1:1)*d.base)}</td><td class="n">${fmtE((d.tipo==='NC'?-1:1)*d.total)}</td></tr>`).join('')}</tbody></table></div></div>`;}
 
-function botoesCobranca(){return`<div class="acoes" style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="formDocCobranca('NDI')">+ Nota de débito interna</button><button class="btn sec" onclick="formDocCobranca('FT')">+ Registar fatura do XD</button><button class="btn sec" onclick="formLiquidacao()">+ Liquidação</button></div>`;}
+function botoesCobranca(){return`<div class="acoes" style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="formND()">+ Nota de Débito</button><button class="btn sec" onclick="formLiquidacao()">+ Liquidação</button>${typeof botaoSyncXD==='function'?botaoSyncXD():''}</div>`;}
+
+/* aplica clientes e documentos lidos (SAF-T ou sincronização do XD); devolve contagens */
+function aplicarDocs(s,origem){let novos=0,atual=0,nCli=0;
+ for(const c of Object.values(s.clientes)){if(!clientesSaft()[c.id])nCli++;clientesSaft()[c.id]=Object.assign(clientesSaft()[c.id]||{},c);}
+ for(const d of s.docs){const ex=emitidos().find(x=>x.numero===d.numero);
+  if(ex){const keep={id:ex.id,obraId:ex.obraId,pdf:ex.pdf,notas:ex.notas,ndOrigem:ex.ndOrigem,origem};const refs=[...new Set([...(d.refs||[]),...(ex.refs||[]).filter(r=>emitidos().some(y=>y.numero===r&&y.tipo==='NDI'))])];
+   const antes=JSON.stringify([ex.total,ex.estado,ex.refs,ex.liquida]);Object.assign(ex,d,keep,{refs});if(antes!==JSON.stringify([ex.total,ex.estado,ex.refs,ex.liquida]))atual++;}
+  else{const c=clientesSaft()[d.clienteId];const ob=DB.config.clienteObra&&DB.config.clienteObra[d.clienteId];emitidos().push({id:uid(),...d,origem,obraId:ob||obraPorCliente(c)||''});novos++;}}
+ return{novos,atual,nCli};}
 
 /* =========================================================
    MÓDULO: Cobranças — documentos de cobrança e liquidações
@@ -1994,7 +2001,7 @@ function formDocCobranca(tipo,id,pre){/* tipo: 'NDI' (nota de débito interna) o
   Object.assign(alvo,{tipo,numero,data:E.data.value,vencimento:E.vencimento?E.vencimento.value:'',clienteId:E.clienteId.value,obraId:E.obraId.value,notas:E.notas.value.trim(),estado:alvo.estado==='A'?'A':(alvo.estado||'N'),
    linhas:linhas.filter(l=>l.desc||num(l.pu)).map(l=>({...l,base:r2(num(l.qt)*num(l.pu))})),base:t.base,iva:t.iva,total:t.total,retencao:0,refs:alvo.refs||[]});
   if(!d)emitidos().push(alvo);fecharModal();persistir();render();aviso(`${numero} lançado na conta corrente de ${nomeCli(alvo.clienteId)} (${fmtE(t.total)}).`);
-  if(ndi&&!d&&confirm('Abrir agora a nota de débito para imprimir ou guardar em PDF?'))imprimirNDI(alvo.id);};}
+  if(false&&confirm('Abrir agora a nota de débito para imprimir ou guardar em PDF?'))imprimirNDI(alvo.id);};}
 /* passar uma NDI a fatura: quando a fatura é emitida no XD, a NDI deixa de contar */
 function faturarNDI(id){const d=emitidos().find(x=>x.id===id);const n=prompt(`Número da fatura emitida no XD para ${d.numero} (ex.: FAC 1/80):`);if(!n)return;const numero=n.trim().replace(/\s*\/\s*/,'/');
  const ft=emitidos().find(x=>x.numero===numero);d.estado='F';d.faturadaEm=numero;
@@ -2071,6 +2078,218 @@ function formContasMod(){const cs=JSON.parse(JSON.stringify(contasMod()));fechar
  box.addEventListener('click',e=>{if(e.target.classList.contains('a-x')){ler();const c=cs[+e.target.parentNode.dataset.i];if(liquidacoes().some(l=>l.destino===c.id)){alert('Esta conta tem liquidações registadas; não pode ser removida.');return;}cs.splice(+e.target.parentNode.dataset.i,1);des();}});
  f.querySelector('#maisCt').onclick=()=>{ler();cs.push({id:uid(),tipo:'Banco',nome:''});des();};des();
  f.onsubmit=ev=>{ev.preventDefault();ler();DB.config.contasMod=cs.filter(c=>c.nome);fecharModal();persistir();render();};}
+
+/* =========================================================
+   MÓDULO: Nota de Débito da MODIFICA (modelo automático)
+   - Gera a ND no modelo Excel do Ricardo (papel timbrado), a partir de
+     Dados\modelos\Modelo_ND.xlsx: só a folha da ND, com os campos
+     preenchidos (dono de obra, obra, local, ref.ª, data, cliente, linha,
+     IVA, total e valor por extenso).
+   - Valor a cobrar por: fase/condição de pagamento (%), % do valor da obra,
+     auto de medição, ou valor; com ou sem IVA.
+   - Numeração por obra: ND-n (ref.ª ND-n.dd.mm.aaaa; ficheiro
+     ND-n.PKxxx.dd.mm.aaaa.xlsx em 04 Faturação da obra).
+   - A ND conta na conta corrente até ser associada à fatura emitida no XD
+     (que entra pela importação); aí deixa de contar (não há duplicação).
+   ========================================================= */
+const MESES_PT=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const FASES_PADRAO=[{nome:'Adjudicação da Obra',pct:25},{nome:'Entrada em Obra',pct:25},{nome:'Finalização da Obra',pct:50}];
+const fasesObra=o=>(o.fasesPagamento&&o.fasesPagamento.length)?o.fasesPagamento:FASES_PADRAO;
+/* valor por extenso (euros) */
+function extensoEuros(v){v=Math.round(num(v)*100);const e=Math.floor(v/100),c=v%100;
+ const U=['','Um','Dois','Três','Quatro','Cinco','Seis','Sete','Oito','Nove','Dez','Onze','Doze','Treze','Catorze','Quinze','Dezasseis','Dezassete','Dezoito','Dezanove'];
+ const D=['','','Vinte','Trinta','Quarenta','Cinquenta','Sessenta','Setenta','Oitenta','Noventa'];const C=['','Cento','Duzentos','Trezentos','Quatrocentos','Quinhentos','Seiscentos','Setecentos','Oitocentos','Novecentos'];
+ const ate999=n=>{if(n===0)return'';if(n===100)return'Cem';const c=Math.floor(n/100),r=n%100;const p=[];if(c)p.push(C[c]);if(r){if(r<20)p.push(U[r]);else{const d=Math.floor(r/10),u=r%10;p.push(u?D[d]+' e '+U[u]:D[d]);}}return p.join(' e ');};
+ const grupo=n=>{if(n===0)return'Zero';const m=Math.floor(n/1e6),k=Math.floor(n%1e6/1000),r=n%1000;const p=[];if(m)p.push(m===1?'Um Milhão':ate999(m)+' Milhões');if(k)p.push(k===1?'Mil':ate999(k)+' Mil');if(r)p.push(ate999(r));return p.join(' e ');};
+ let t=e?grupo(e)+(e===1?' Euro':(e%1e6===0?' de Euros':' Euros')):'';if(c)t+=(t?' e ':'')+(c<20?U[c]:(c%10?D[Math.floor(c/10)]+' e '+U[c%10]:D[c/10]))+(c===1?' Cêntimo':' Cêntimos');return t||'Zero Euros';}
+/* ---------- modelo ---------- */
+async function lerModeloND(){if(!dirHandle)throw new Error('Sem acesso à pasta de dados.');try{const d=await dirHandle.getDirectoryHandle('modelos');return await(await(await d.getFileHandle('Modelo_ND.xlsx')).getFile()).arrayBuffer();}
+ catch(e){throw new Error('Falta o modelo da Nota de Débito (Dados\\modelos\\Modelo_ND.xlsx). Em Configurações › Nota de Débito, escolha o seu ficheiro Excel modelo.');}}
+async function trocarModeloND(){const inp=document.createElement('input');inp.type='file';inp.accept='.xlsx';inp.onchange=async()=>{const f=inp.files[0];if(!f)return;
+ try{const x=await abrirXlsx(await f.arrayBuffer());if(!x.sheets.length)throw new Error('Sem folhas.');const d=await dirHandle.getDirectoryHandle('modelos',{create:true});await escrever(d,'Modelo_ND.xlsx',f);aviso('Modelo da Nota de Débito gravado.');render();}catch(e){alert('Não foi possível usar esse ficheiro: '+e.message);}};inp.click();}
+function serialData(iso){const d=new Date(iso+'T00:00:00Z');return Math.round(d/864e5)+25569;}
+function xmlEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+/* altera uma célula de sheet1 (texto inline, número ou fórmula), mantendo o estilo */
+function celula(xml,ref,val){const re=new RegExp('<c r="'+ref+'"([^>]*?)(/>|>[\\s\\S]*?</c>)');const m=re.exec(xml);let attrs='';
+ if(m){attrs=m[1].replace(/\s+t="[^"]*"/,'');}else{const s=/^([A-Z]+)(\d+)$/.exec(ref);const rowRe=new RegExp('(<row r="'+s[2]+'"[^>]*>)([\\s\\S]*?)(</row>)');if(!rowRe.test(xml))return xml;
+  return xml.replace(rowRe,(a,i,b,f)=>i+b+novaC(ref,'',val)+f);}
+ return xml.replace(re,novaC(ref,attrs,val));}
+function novaC(ref,attrs,val){if(val==null||val==='')return`<c r="${ref}"${attrs}/>`;if(typeof val==='object'&&val.f)return`<c r="${ref}"${attrs}><f>${xmlEsc(val.f)}</f><v>${val.v!=null?val.v:''}</v></c>`;
+ if(typeof val==='number')return`<c r="${ref}"${attrs}><v>${val}</v></c>`;return`<c r="${ref}"${attrs} t="inlineStr"><is><t xml:space="preserve">${xmlEsc(val)}</t></is></c>`;}
+async function gerarXlsxND(nd){const x=await abrirXlsx(await lerModeloND());const zip=x.zip;const sh=x.sheets[0];
+ /* ficar só com a primeira folha */
+ let wb=await x.txt('xl/workbook.xml');let rels=await x.txt('xl/_rels/workbook.xml.rels');let ct=await x.txt('[Content_Types].xml');
+ const nomeF=('ND-'+String(nd.n).padStart(2,'0')+'.'+fmtData(nd.data).replace(/\//g,'.')).slice(0,31);
+ for(const s of x.sheets.slice(1)){wb=wb.replace(new RegExp('<sheet [^>]*r:id="'+s.rid+'"[^>]*/>'),'');rels=rels.replace(new RegExp('<Relationship [^>]*Id="'+s.rid+'"[^>]*/>'),'');
+  ct=ct.replace(new RegExp('<Override PartName="/'+s.path.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'"[^>]*/>'),'');zip.remove(s.path);zip.remove(s.path.replace('worksheets/','worksheets/_rels/')+'.rels');}
+ wb=wb.replace(/<definedName [^>]*localSheetId="[1-9]\d*"[^>]*>[^<]*<\/definedName>/g,'').replace(/<definedNames>\s*<\/definedNames>/,'');
+ const antigo=x.sheets[0].nome;wb=wb.replace(new RegExp('name="'+antigo.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'"'),'name="'+xmlEsc(nomeF)+'"').split("'"+antigo+"'!").join("'"+nomeF+"'!").split(antigo+'!').join("'"+nomeF+"'!");
+ wb=wb.replace(/<calcPr([^>]*)\/>/,(a,b)=>'<calcPr'+b.replace(/\s*fullCalcOnLoad="[^"]*"/,'')+' fullCalcOnLoad="1"/>');if(!/<calcPr/.test(wb))wb=wb.replace('</workbook>','<calcPr fullCalcOnLoad="1"/></workbook>');
+ if(zip.file('xl/calcChain.xml')){zip.remove('xl/calcChain.xml');rels=rels.replace(/<Relationship [^>]*Target="calcChain.xml"[^>]*\/>/,'');ct=ct.replace(/<Override PartName="\/xl\/calcChain.xml"[^>]*\/>/,'');}
+ zip.file('xl/workbook.xml',wb);zip.file('xl/_rels/workbook.xml.rels',rels);zip.file('[Content_Types].xml',ct);
+ const app=await x.txt('docProps/app.xml');if(app)zip.remove('docProps/app.xml'),zip.file('[Content_Types].xml',ct.replace(/<Override PartName="\/docProps\/app.xml"[^>]*\/>/,'')),zip.file('_rels/.rels',(await x.txt('_rels/.rels')).replace(/<Relationship [^>]*Target="docProps\/app.xml"[^>]*\/>/,''));
+ /* preencher */
+ let s=await x.txt(sh.path);const mes=MESES_PT[+nd.data.slice(5,7)-1]+' '+nd.data.slice(0,4);const ivaV=r2(nd.base*nd.taxa/100);
+ const C={A1:'Dono de Obra: '+nd.donoObra,A2:'Obra: '+nd.obraDesc,A3:'Local: '+nd.local,B5:`NOTA DE DÉBITO - N/ Ref.ª ${nd.ref} / ${mes}`,F5:serialData(nd.data),
+  B9:'Exm.º(s) Sr.(s)',B10:nd.cliNome,B11:nd.cliMorada1||'',B12:nd.cliMorada2||'',B15:`NOTA DE DÉBITO N.º ${nd.n} - ${mes.toUpperCase()}`,
+  A18:'1.',B18:nd.titulo||'Trabalhos',A20:'1.1',B20:nd.desc,F20:nd.base,
+  A22:'2.',B22:'Impostos',A24:'2.1',B24:nd.taxa?`Taxa Aplicável de IVA (${nd.taxa}%)`:(nd.motivoIsencao||'IVA não aplicável'),D24:nd.taxa/100,E24:{f:'E20*D24',v:0},F24:{f:'F20*D24',v:ivaV},
+  B26:nd.taxa?'Sub-Total (C/ IVA)':'Total (S/ IVA)',F26:{f:'SUM(F19:F25)',v:r2(nd.base+ivaV)},B28:'São: '+extensoEuros(nd.base+ivaV)+(nd.taxa?' (C/ IVA)':' (S/ IVA)')};
+ if(nd.obs)C.B32=nd.obs;
+ for(const[k,v]of Object.entries(C))s=celula(s,k,v);zip.file(sh.path,s);
+ return await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',compression:'DEFLATE'});}
+/* papel timbrado (imagem da página inteira do modelo) para a versão de impressão */
+async function papelTimbradoND(){try{const z=await JSZip.loadAsync(await lerModeloND());const vr=z.file('xl/drawings/_rels/vmlDrawing1.vml.rels');let alvo='';
+ if(vr){const m=/Target="\.\.\/media\/([^"]+)"/.exec(await vr.async('string'));if(m)alvo='xl/media/'+m[1];}
+ if(!alvo){const l=Object.keys(z.files).filter(n=>n.startsWith('xl/media/'));alvo=l.sort((a,b)=>z.files[b]._data.uncompressedSize-z.files[a]._data.uncompressedSize)[0];}
+ if(!alvo)return'';const b=await z.file(alvo).async('base64');return'data:image/'+(/png$/i.test(alvo)?'png':'jpeg')+';base64,'+b;}catch(e){return'';}}
+/* ---------- formulário ---------- */
+function proxNumND(oid){const l=emitidos().filter(d=>d.tipo==='NDI'&&d.obraId===oid&&d.nd);return(l.length?Math.max(...l.map(d=>d.nd.n||0)):0)+1;}
+function clienteDaObra(o){const cid=Object.entries(DB.config.clienteObra||{}).find(([k,v])=>v===o.id);if(cid)return cid[0];
+ const nif=String(o.nif||'').replace(/\D/g,'');if(nif&&clientesLista().some(c=>c.id===nif))return nif;const c=clientesLista().find(c=>normTxt(c.nome)===normTxt(o.cliente||''));return c?c.id:'';}
+function formND(oidPre,id){const d0=id?emitidos().find(x=>x.id===id):null;const nd0=d0&&d0.nd||{};const obras=DB.obras.filter(o=>!['Cancelada'].includes(o.estado)).sort(ordemObras);
+ if(!obras.length){alert('Crie primeiro a obra.');return;}const oid=d0?d0.obraId:(oidPre||obras[0].id);
+ fecharModal();document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><form class="modal" id="mform" autocomplete="off" style="width:780px"><h2>${d0?'Nota de Débito '+esc(d0.numero):'Nova Nota de Débito'}</h2>
+ <div class="campos"><label class="campo larg"><span>Obra *</span><select name="obraId" ${d0?'disabled':''}>${obras.map(o=>`<option value="${o.id}" ${o.id===oid?'selected':''}>${esc(nomeObra(o.id))}</option>`).join('')}</select></label>
+ <label class="campo"><span>Data *</span><input type="date" name="data" value="${esc(d0?d0.data:hoje())}"></label><label class="campo"><span>N.º da ND nesta obra</span><input name="n" inputmode="numeric" value="${esc(nd0.n||'')}"></label>
+ <label class="campo larg"><span>Cliente (para a conta corrente) *</span><select name="clienteId"><option value="">— escolher —</option>${optClientes(d0?d0.clienteId:'')}</select></label></div>
+ <h3>O que se cobra</h3><div class="campos"><label class="campo"><span>Cobrar por</span><select name="modo"><option value="fase">Fase / condição de pagamento</option><option value="pct">% do valor da obra</option><option value="auto">Auto de medição</option><option value="valor">Valor</option></select></label>
+ <label class="campo" data-m="fase"><span>Fase</span><select name="fase"></select></label><label class="campo" data-m="pct"><span>Percentagem (%)</span><input name="pct" inputmode="decimal"></label>
+ <label class="campo" data-m="auto"><span>Auto</span><select name="autoId"></select></label><label class="campo" data-m="valor"><span>Valor sem IVA (€)</span><input name="valor" inputmode="decimal"></label>
+ <label class="campo"><span>Base de cálculo</span><input name="baseObra" inputmode="decimal"><small>Valor da obra usado para a %, sem IVA.</small></label>
+ <label class="campo"><span>IVA</span><select name="taxa"><option value="23">Com IVA 23%</option><option value="6">Com IVA 6%</option><option value="13">Com IVA 13%</option><option value="0">Sem IVA</option></select></label>
+ <label class="campo larg" data-iva0><span>Menção quando não há IVA</span><input name="motivo" value="${esc(nd0.motivoIsencao||'IVA - Autoliquidação (Art.º 2.º, n.º 1, al. j) do CIVA)')}"></label></div>
+ <div class="campos"><label class="campo larg"><span>Título do capítulo</span><input name="titulo"></label><label class="campo larg"><span>Descrição da linha (editável)</span><textarea name="desc" rows="2"></textarea></label>
+ <label class="campo larg"><span>Dono de obra (cabeçalho)</span><input name="donoObra"></label><label class="campo larg"><span>Obra (cabeçalho)</span><input name="obraDesc"></label><label class="campo larg"><span>Local</span><input name="local"></label>
+ <label class="campo larg"><span>Destinatário</span><input name="cliNome"></label><label class="campo"><span>Morada</span><input name="cliMorada1"></label><label class="campo"><span>Código postal e localidade</span><input name="cliMorada2"></label>
+ <label class="campo larg"><span>Observações (opcional)</span><input name="obs" value="${esc(nd0.obs||'')}"></label></div>
+ <p><a id="editFases">Editar as fases de pagamento desta obra…</a></p><div id="prevND" class="previa"></div>
+ <div class="mbtns">${d0?'<button type="button" class="btn perigo" id="mDel">Anular</button>':''}<span style="flex:1"></span><button type="button" class="btn sec" onclick="fecharModal()">Cancelar</button><button type="submit" class="btn" id="mOk">${d0?'Gravar e atualizar o Excel':'Criar Nota de Débito'}</button></div></form></div>`);
+ const f=document.getElementById('mform'),E=f.elements;
+ const obra=()=>obraPorId(E.obraId.value);
+ const preencherObra=(inicial)=>{const o=obra();const fs=fasesObra(o);E.fase.innerHTML=fs.map((x,i)=>`<option value="${i}">${esc(x.nome)} — ${fmtN(x.pct,0)}%</option>`).join('');
+  const autos=DB.autos.filter(a=>a.obraId===o.id).sort((a,b)=>(a.data||'').localeCompare(b.data||''));E.autoId.innerHTML=autos.length?autos.map(a=>`<option value="${a.id}">${esc(a.numero||'Auto')} ${esc(a.descricao||'')} — ${fmtE(num(a.valor))}</option>`).join(''):'<option value="">(sem autos nesta obra)</option>';
+  if(inicial&&d0){const n=nd0;E.n.value=n.n;E.modo.value=n.modo||'valor';if(n.fase!=null)E.fase.value=n.fase;E.pct.value=n.pct?fmtInput(n.pct):'';if(n.autoId)E.autoId.value=n.autoId;E.valor.value=fmtInput(d0.base);E.baseObra.value=fmtInput(n.baseObra||0);E.taxa.value=String(n.taxa);
+   ['titulo','desc','donoObra','obraDesc','local','cliNome','cliMorada1','cliMorada2'].forEach(k=>E[k].value=n[k]||'');return;}
+  E.n.value=proxNumND(o.id);E.baseObra.value=fmtInput(num(o.valorAdjudicado));const cid=clienteDaObra(o);if(cid)E.clienteId.value=cid;const c=clientesSaft()[cid]||{};
+  E.donoObra.value=o.cliente||c.nome||'';E.obraDesc.value=o.nome||'';E.local.value=o.morada||'';E.cliNome.value=c.nome||o.cliente||'';
+  const mor=String(c.morada||'').split(',').map(x=>x.trim()).filter(Boolean);E.cliMorada1.value=mor[0]||'';E.cliMorada2.value=mor.slice(1).join(' ');auto();};
+ const calc=()=>{const o=obra(),m=E.modo.value;let base=0,txt='',tit='';const ref=o.orcRef||(o.estimativaInicial&&o.estimativaInicial.ref)||'';
+  if(m==='fase'){const fz=fasesObra(o)[+E.fase.value||0];base=r2(num(E.baseObra.value)*fz.pct/100);tit=fz.nome.match(/adjudica/i)?'Adjudicação de Obra':fz.nome;txt=`${o.nome} - ${fmtN(fz.pct,0)}% (${fz.nome}${ref?'; Proposta: '+ref:''})`;}
+  else if(m==='pct'){const p=num(E.pct.value);base=r2(num(E.baseObra.value)*p/100);tit='Trabalhos';txt=`${o.nome} - ${fmtN(p,2).replace(/,00$/,'')}%${ref?' (Proposta: '+ref+')':''}`;}
+  else if(m==='auto'){const a=DB.autos.find(x=>x.id===E.autoId.value);base=a?r2(num(a.valor)):0;tit='Autos de Medição';txt=a?`${a.numero||'Auto'}${a.descricao?' - '+a.descricao:''} (${o.nome})`:'';}
+  else{base=r2(num(E.valor.value));tit='Trabalhos';txt=o.nome;}return{base,txt,tit};};
+ const auto=()=>{const r=calc();E.titulo.value=r.tit;E.desc.value=r.txt;if(E.modo.value!=='valor')E.valor.value=fmtInput(r.base);previa();};
+ const previa=()=>{f.querySelectorAll('[data-m]').forEach(el=>el.style.display=el.dataset.m===E.modo.value?'':'none');f.querySelector('[data-iva0]').style.display=E.taxa.value==='0'?'':'none';
+  const base=r2(num(E.valor.value)),tx=+E.taxa.value,iva=r2(base*tx/100);
+  f.querySelector('#prevND').innerHTML=`<table class="t"><tbody><tr><td>${esc(E.desc.value)}</td><td class="n">${fmtE(base)}</td></tr><tr><td>${tx?'IVA '+tx+'%':esc(E.motivo.value)}</td><td class="n">${fmtE(iva)}</td></tr><tr class="tot"><td>Total ${tx?'c/ IVA':'s/ IVA'}</td><td class="n">${fmtE(base+iva)}</td></tr></tbody></table><p class="sub">São: ${esc(extensoEuros(base+iva))}</p>`;};
+ ['modo','fase','pct','autoId','baseObra'].forEach(k=>E[k].addEventListener('change',auto));E.pct.addEventListener('input',auto);E.baseObra.addEventListener('input',auto);
+ E.valor.addEventListener('input',previa);E.taxa.onchange=previa;E.desc.addEventListener('input',previa);E.motivo.addEventListener('input',previa);E.obraId.onchange=()=>preencherObra(false);
+ f.querySelector('#editFases').onclick=()=>{const o=obra();const t=prompt('Fases de pagamento desta obra, uma por linha no formato "Nome = %".\nEx.: Adjudicação da Obra = 25',fasesObra(o).map(x=>x.nome+' = '+fmtN(x.pct,0)).join('\n'));if(t==null)return;
+  const fs=t.split(/\n|;/).map(l=>{const m=/^(.*?)=\s*([\d.,]+)/.exec(l);return m?{nome:m[1].trim(),pct:num(m[2])}:null;}).filter(Boolean);if(!fs.length)return;
+  const soma=fs.reduce((s,x)=>s+x.pct,0);if(Math.abs(soma-100)>0.01&&!confirm('As fases somam '+fmtN(soma,2)+'% (não 100%). Gravar mesmo assim?'))return;o.fasesPagamento=fs;persistir();preencherObra(false);};
+ E.clienteId.addEventListener('change',()=>{const c=clientesSaft()[E.clienteId.value]||clientesLista().find(x=>x.id===E.clienteId.value)||{};if(!c.nome)return;E.cliNome.value=c.nome;const mor=String(c.morada||'').split(',').map(x=>x.trim()).filter(Boolean);E.cliMorada1.value=mor[0]||'';E.cliMorada2.value=mor.slice(1).join(' ');if(!d0)E.donoObra.value=c.nome;});
+ preencherObra(true);previa();
+ if(d0)document.getElementById('mDel').onclick=()=>{if(!confirm(`Anular a ${d0.numero}? Deixa de contar na conta corrente.`))return;d0.estado='A';fecharModal();persistir();render();};
+ f.onsubmit=async ev=>{ev.preventDefault();const o=obra();const base=r2(num(E.valor.value));const tx=+E.taxa.value;const n=parseInt(E.n.value,10);
+  if(!E.clienteId.value){alert('Escolha o cliente (para a conta corrente).');return;}if(!(base>0)){alert('O valor a cobrar tem de ser maior do que zero.');return;}if(!(n>0)){alert('Indique o número da ND.');return;}
+  const pk=refPK(o.refPK||'')||'';const dd=fmtData(E.data.value).replace(/\//g,'.');const numero=`ND-${n}.${pk?pk+'.':''}${dd}`;
+  const dup=emitidos().find(x=>x.numero===numero&&x!==d0);if(dup){alert('Já existe a '+numero+'.');return;}
+  const nd={n,ref:`ND-${n}.${dd}`,data:E.data.value,modo:E.modo.value,fase:E.modo.value==='fase'?+E.fase.value:null,pct:num(E.pct.value),autoId:E.modo.value==='auto'?E.autoId.value:'',baseObra:num(E.baseObra.value),taxa:tx,motivoIsencao:tx?'':E.motivo.value.trim(),
+   titulo:E.titulo.value.trim(),desc:E.desc.value.trim(),donoObra:E.donoObra.value.trim(),obraDesc:E.obraDesc.value.trim(),local:E.local.value.trim(),cliNome:E.cliNome.value.trim(),cliMorada1:E.cliMorada1.value.trim(),cliMorada2:E.cliMorada2.value.trim(),obs:E.obs.value.trim(),base};
+  const b=document.getElementById('mOk');b.disabled=true;b.textContent='A gerar…';let blob;
+  try{blob=await gerarXlsxND(nd);}catch(e){console.error(e);alert(e.message);b.disabled=false;b.textContent='Criar Nota de Débito';return;}
+  garantirCliente(E.clienteId.value);const iva=r2(base*tx/100);const alvo=d0||{id:uid(),tipo:'NDI',origem:'app',estado:'N',criadoEm:hoje(),refs:[]};
+  Object.assign(alvo,{numero,data:nd.data,clienteId:E.clienteId.value,obraId:o.id,autoId:nd.autoId||'',base,iva,total:r2(base+iva),retencao:0,linhas:[{desc:nd.desc,qt:1,un:'vg',pu:base,base,taxa:tx}],nd});
+  const file=new File([blob],numero+'.xlsx',{type:blob.type});let meta=null;try{meta=await gravarNaPastaObraSubst(o,file,'Fatura emitida');}catch(e){console.warn(e);}
+  if(meta){alvo.ficheiro=meta;}else baixar(file.name,blob);
+  if(!d0)emitidos().push(alvo);fecharModal();persistir();render();
+  aviso(`${numero} criada (${fmtE(alvo.total)})${meta?' e gravada em 04 Faturação da obra':''}.`);};}
+/* abrir o Excel da ND */
+async function abrirExcelND(id){const d=emitidos().find(x=>x.id===id);if(!d||!d.ficheiro){alert('Esta nota de débito não tem ficheiro.');return;}
+ try{const b=await lerBlob(d.ficheiro);baixar(d.ficheiro.nome||d.numero+'.xlsx',b);}catch(e){alert('Não foi possível abrir: '+e.message);}}
+/* versão para imprimir / guardar em PDF, no papel timbrado */
+async function imprimirND(id){const d=emitidos().find(x=>x.id===id);const n=d.nd;if(!n){imprimirNDI(id);return;}const w=window.open('','_blank');if(!w){alert('O navegador bloqueou a janela. Permita janelas deste site.');return;}
+ w.document.write('<p style="font-family:Arial">A preparar…</p>');const fundo=await papelTimbradoND();const mes=MESES_PT[+n.data.slice(5,7)-1]+' '+n.data.slice(0,4);
+ w.document.open();w.document.write(`<!doctype html><html lang="pt"><he`+`ad><meta charset="utf-8"><title>${esc(d.numero)}</title><style>@page{size:A4;margin:0}body{margin:0;font-family:Arial,sans-serif;font-size:11.5px;color:#111}
+ .pg{position:relative;width:210mm;height:297mm;${fundo?`background:url(${fundo}) no-repeat center/100% 100%;`:''}box-sizing:border-box;padding:30mm 22mm 35mm}
+ .cab{border:1px solid #333;padding:4px 8px;font-weight:bold;line-height:1.7}table{width:100%;border-collapse:collapse}td{padding:3px 4px;vertical-align:top}.n{text-align:right;white-space:nowrap}
+ .tt{border-top:1.5px solid #333;border-bottom:1.5px solid #333;font-weight:bold}.ttl{font-weight:bold;text-decoration:underline;text-align:center;font-size:13px}.b{font-weight:bold}button{position:fixed;top:8px;right:8px;padding:8px 14px}@media print{button{display:none}}</style><\/he`+`ad><body>
+ <button onclick="print()">Imprimir / Guardar PDF</button><div class="pg"><div class="cab">Dono de Obra: ${esc(n.donoObra)}<br>Obra: ${esc(n.obraDesc)}<br>Local: ${esc(n.local)}</div>
+ <table style="margin-top:8px"><tr><td class="b">NOTA DE DÉBITO - N/ Ref.ª ${esc(n.ref)} / ${esc(mes)}</td><td class="n b">Data: ${fmtData(n.data)}</td></tr></table>
+ <table style="margin-top:6px"><tr class="tt"><td style="width:8%">Artigo</td><td>Designação</td><td style="width:6%">Un.</td><td style="width:8%" class="n">Quant.</td><td style="width:12%" class="n">P. Unit.</td><td style="width:14%" class="n">P. TOTAL</td></tr>
+ <tr><td></td><td style="padding-top:14px">Exm.º(s) Sr.(s)<br><b>${esc(n.cliNome)}</b><br>${esc(n.cliMorada1)}<br>${esc(n.cliMorada2)}</td><td colspan="4"></td></tr>
+ <tr><td></td><td colspan="5" class="ttl" style="padding:22px 0 14px">NOTA DE DÉBITO N.º ${n.n} - ${esc(mes.toUpperCase())}</td></tr>
+ <tr><td class="b">1.</td><td class="b" colspan="5">${esc(n.titulo)}</td></tr><tr><td>1.1</td><td colspan="4">${esc(n.desc)}</td><td class="n">${fmtE(d.base)}</td></tr>
+ <tr><td class="b" style="padding-top:12px">2.</td><td class="b" colspan="5" style="padding-top:12px">Impostos</td></tr><tr><td>2.1</td><td colspan="2">${n.taxa?'Taxa Aplicável de IVA ('+n.taxa+'%)':esc(n.motivoIsencao||'IVA não aplicável')}</td><td class="n">${n.taxa}%</td><td></td><td class="n">${fmtE(d.iva)}</td></tr>
+ <tr class="tt"><td></td><td colspan="4">${n.taxa?'Sub-Total (C/ IVA)':'Total (S/ IVA)'}</td><td class="n">${fmtE(d.total)}</td></tr>
+ <tr><td></td><td colspan="5" style="padding-top:10px"><i>São: ${esc(extensoEuros(d.total))}${n.taxa?' (C/ IVA)':' (S/ IVA)'}</i></td></tr>${n.obs?`<tr><td></td><td colspan="5">${esc(n.obs)}</td></tr>`:''}</table>
+ <p class="cab" style="margin-top:18px;text-align:center">IBAN (BPI) : PT50 0010 0000 3235 0100 0013 5</p></div><\/bo`+`dy><\/ht`+`ml>`);w.document.close();}
+/* ---------- associação ND → fatura do XD e fatura → auto ---------- */
+function associarFaturaND(id){const d=emitidos().find(x=>x.id===id);const cands=emitidos().filter(x=>['FT','FR','FS'].includes(x.tipo)&&docAtivo(x)&&x.clienteId===d.clienteId&&!emitidos().some(y=>y.tipo==='NDI'&&y.faturadaEm===x.numero))
+  .sort((a,b)=>Math.abs(a.total-d.total)-Math.abs(b.total-d.total)||(b.data||'').localeCompare(a.data||''));
+ if(!cands.length){alert('Ainda não há faturas importadas do XD para este cliente. Depois de emitir a fatura no XD, ela aparece aqui (importação automática ou SAF-T).');return;}
+ fecharModal();document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><form class="modal" id="mform"><h2>Associar ${esc(d.numero)} à fatura</h2><p>Valor da nota de débito: <b>${fmtE(d.total)}</b></p>
+ <label class="campo larg"><span>Fatura emitida no XD</span><select id="ftSel">${cands.map(x=>`<option value="${esc(x.numero)}">${esc(x.numero)} — ${fmtData(x.data)} — ${fmtE(x.total)}${Math.abs(x.total-d.total)<0.01?' ✓ mesmo valor':''}</option>`).join('')}</select></label>
+ <p class="sub">A nota de débito deixa de contar na conta corrente (conta a fatura). As liquidações já feitas passam para a fatura.</p>
+ <div class="mbtns"><span style="flex:1"></span><button type="button" class="btn sec" onclick="fecharModal()">Cancelar</button><button type="submit" class="btn">Associar</button></div></form></div>`);
+ document.getElementById('mform').onsubmit=ev=>{ev.preventDefault();ligarNDFatura(d,document.getElementById('ftSel').value);fecharModal();persistir();render();aviso(`${d.numero} associada à fatura ${d.faturadaEm}.`);};}
+function ligarNDFatura(d,numero){const ft=emitidos().find(x=>x.numero===numero);d.estado='F';d.faturadaEm=numero;if(ft){ft.refs=ft.refs||[];if(!ft.refs.includes(d.numero))ft.refs.push(d.numero);if(!ft.obraId)ft.obraId=d.obraId;ft.ndOrigem=d.numero;
+  if(d.autoId){const a=DB.autos.find(x=>x.id===d.autoId);if(a)a.faturaNumero=numero;}}
+ liquidacoes().forEach(l=>(l.docs||[]).forEach(x=>{if(x.doc===d.numero)x.doc=numero;}));}
+/* ao importar: liga automaticamente NDs abertas a faturas do mesmo cliente com o mesmo total (posteriores à ND) e faturas aos autos com o mesmo valor */
+function associarAutomatico(){let nd=0,au=0;const usadas=new Set(emitidos().filter(x=>x.tipo==='NDI'&&x.faturadaEm).map(x=>x.faturadaEm));
+ for(const d of emitidos().filter(x=>x.tipo==='NDI'&&x.estado==='N').sort((a,b)=>(a.data||'').localeCompare(b.data||''))){
+  const ft=emitidos().filter(x=>['FT','FR','FS'].includes(x.tipo)&&docAtivo(x)&&x.clienteId===d.clienteId&&!usadas.has(x.numero)&&Math.abs(x.total-d.total)<0.01&&(x.data||'')>=(d.data||'')).sort((a,b)=>(a.data||'').localeCompare(b.data||''))[0];
+  if(ft){ligarNDFatura(d,ft.numero);usadas.add(ft.numero);nd++;}}
+ for(const a of DB.autos.filter(x=>!x.faturaNumero&&num(x.valor)>0)){const ft=emitidos().find(x=>['FT','FR','FS'].includes(x.tipo)&&docAtivo(x)&&x.obraId===a.obraId&&Math.abs(x.base-num(a.valor))<0.01&&!DB.autos.some(y=>y.faturaNumero===x.numero));
+  if(ft){a.faturaNumero=ft.numero;au++;}}
+ return{nd,au};}
+function linkFaturaAuto(a){if(!a.faturaNumero)return'';const d=emitidos().find(x=>x.numero===a.faturaNumero);return d?` <span class="sub">→</span> ${linkDoc(d)}`:' <span class="sub">→ '+esc(a.faturaNumero)+'</span>';}
+function associarFaturaAuto(aid){const a=DB.autos.find(x=>x.id===aid);const l=emitidos().filter(x=>['FT','FR','FS'].includes(x.tipo)&&docAtivo(x)&&(!x.obraId||x.obraId===a.obraId)).sort((x,y)=>Math.abs(x.base-num(a.valor))-Math.abs(y.base-num(a.valor)));
+ if(!l.length){alert('Ainda não há faturas importadas do XD.');return;}const ops=l.slice(0,15);
+ const esc2=prompt('Fatura deste auto ('+fmtE(num(a.valor))+' s/ IVA). Escreva o número:\n'+ops.map(x=>x.numero+'  '+fmtData(x.data)+'  '+fmtE(x.base)+' s/ IVA').join('\n'),ops[0].numero);if(!esc2)return;
+ const ft=emitidos().find(x=>x.numero===esc2.trim().replace(/\s*\/\s*/,'/'));if(!ft){alert('Fatura não encontrada.');return;}a.faturaNumero=ft.numero;if(!ft.obraId)ft.obraId=a.obraId;persistir();render();}
+function cartaoConfigND(){return`<div class="card"><h2>Nota de Débito</h2><p>Modelo Excel (papel timbrado): <code>Dados\\modelos\\Modelo_ND.xlsx</code>. A primeira folha do ficheiro é usada como modelo.</p><p><button class="btn sec" onclick="trocarModeloND()">Escolher outro modelo…</button></p></div>`;}
+
+/* =========================================================
+   MÓDULO: Sincronização automática com o XD Gestão Comercial
+   No PC da MODIFICA, a tarefa do Windows "MODIFICA - Sincronizar XD"
+   (scripts em _APLICAÇÃO GESTÃO DE OBRAS\XD) lê a base do XD (só leitura)
+   a cada 10 minutos e escreve PK_MODIFICA\VENDAS MODIFICA\XD_SYNC\xd_sync.txt.
+   A aplicação lê esse ficheiro ao abrir e ao voltar a ela, e importa as
+   faturas, notas de crédito e recibos novos — sem SAF-T e sem duplicar.
+   ========================================================= */
+const XD_SYNC_DIR='VENDAS MODIFICA/XD_SYNC';let _xdUltimaLeitura=0,_xdEstado='';
+const numXD=(k,s,n)=>`${k} ${s}/${n}`;
+function lerSyncXD(txt){const L=txt.split(/\r?\n/);const arr=i=>{const l=(L[i]||'').trim();if(!l||l==='NULL')return[];try{return JSON.parse(l);}catch(e){throw new Error('Ficheiro do XD incompleto (linha '+(i+1)+').');}};
+ const H=arr(0),B=arr(1),R=arr(2),RH=arr(3),RB=arr(4);const n=v=>+v||0;
+ const porGuid=new Map(H.map(h=>[h.g,h]));const nomeDe=h=>numXD(h.k,h.s,h.n);
+ const cliId=(nif,ck)=>{const x=String(nif||'').replace(/\D/g,'');return x&&x!=='999999990'?x:'XD:'+ck;};
+ const clientes={};const docs=[];
+ const addCli=h=>{const id=cliId(h.nif,h.ck);if(!clientes[id])clientes[id]={id,nif:String(h.nif||''),nome:h.cn||'',morada:[h.m,h.cp,h.lo].filter(Boolean).join(', '),xdKey:h.ck};return id;};
+ const linhas=new Map();B.forEach(b=>{if(b.del)return;if(!linhas.has(b.g))linhas.set(b.g,[]);const base=n(b.tn)||n(b.ti);linhas.get(b.g).push({desc:[b.de,b.ob].filter(Boolean).join(' — '),qt:n(b.q),pu:n(b.np)||n(b.p),base:Math.round(base*100)/100,taxa:n(b.tx)});});
+ const refs=new Map();const addRef=(a,b)=>{if(!refs.has(a))refs.set(a,new Set());refs.get(a).add(b);};R.forEach(r=>{addRef(r.d,r.o);addRef(r.o,r.d);});
+ H.forEach(h=>{const tot=n(h.tot);const iva=n(h.tt)||n(h.tta);let base=n(h.tn)||n(h.ti);if(Math.abs(base+iva-tot)>0.02&&Math.abs(n(h.ti)+iva-tot)<=0.02)base=n(h.ti);
+  const rf=[...(refs.get(h.g)||[])].map(g=>porGuid.get(g)).filter(Boolean).filter(x=>h.t==='NC'?x.t!=='NC':x.t==='NC'?false:false).map(nomeDe);
+  docs.push({tipo:h.t,numero:nomeDe(h),atcud:h.atcud||'',data:h.d,vencimento:h.v||'',estado:h.del?'A':'N',clienteId:addCli(h),base:Math.round(base*100)/100,iva:Math.round(iva*100)/100,total:Math.round(tot*100)/100,retencao:Math.round(n(h.ret)*100)/100,linhas:linhas.get(h.g)||[],refs:rf,notas:h.obs||'',xdGuid:h.g});});
+ const corpos=new Map();RB.forEach(b=>{if(!corpos.has(b.h))corpos.set(b.h,[]);corpos.get(b.h).push(b);});
+ RH.forEach(r=>{const bs=corpos.get(r.id)||[];const tot=n(r.tot);const liq=bs.map(b=>{const d=b.dg&&porGuid.get(b.dg);const doc=d?nomeDe(d):numXD(b.k,b.s,b.n);let v=bs.length===1?tot:(n(b.net)>0&&n(b.net)<=n(b.tot)+0.01?n(b.net):n(b.tot));return{doc,valor:Math.round(v*100)/100};});
+  docs.push({tipo:'RG',numero:numXD(r.k,r.s,r.n),atcud:r.atcud||'',data:r.d,estado:r.del?'A':'N',clienteId:addCli(r),base:Math.round(tot*100)/100,iva:0,total:Math.round(tot*100)/100,retencao:0,liquida:liq,linhas:[],notas:r.obs||'',xdGuid:r.g});});
+ return{cab:{nif:NIF_MODIFICA},clientes,docs};}
+async function sincronizarXD(manual){const raiz=await arquivoDir(!!manual);if(!raiz){if(manual)alert('Ligue primeiro a pasta PK_MODIFICA (Faturação emitida › Importar do XD).');return null;}
+ let txt,est='';try{const d=await dirCaminho(raiz,XD_SYNC_DIR.split('/'),false);try{est=await(await(await d.getFileHandle('xd_estado.txt')).getFile()).text();}catch(e){}
+  const f=await(await d.getFileHandle('xd_sync.txt')).getFile();if(!manual&&DB.config.xdSyncMod===f.lastModified+':'+f.size){_xdEstado=est;return null;}txt=await f.text();DB.config.xdSyncMod=f.lastModified+':'+f.size;}
+ catch(e){_xdEstado=est||'';if(manual)alert('Ainda não há dados da sincronização com o XD.\n\nNo PC da MODIFICA, dê duplo clique em "INSTALAR SINCRONIZACAO XD.cmd" (pasta _APLICAÇÃO GESTÃO DE OBRAS\\XD).'+(est?'\n\nÚltimo estado: '+est:''));return null;}
+ _xdEstado=est;let s;try{s=lerSyncXD(txt);}catch(e){if(manual)alert(e.message);return null;}
+ const r=aplicarDocs(s,'xd');identificarClientesEntidades();const nc=conciliarRecibos();const as=associarAutomatico();let pdfs=0;try{pdfs=await procurarPDFs(true);}catch(e){}
+ DB.config.ultimaSyncXD=new Date().toISOString();_xdUltimaLeitura=Date.now();
+ if(r.novos||r.atual||nc||as.nd||as.au||pdfs||manual){persistir();render();}
+ const msg=`Do XD: ${r.novos} documento(s) novo(s), ${r.atual} atualizado(s)${as.nd?', '+as.nd+' ND associada(s) à fatura':''}${as.au?', '+as.au+' auto(s) com fatura':''}${pdfs?', '+pdfs+' PDF(s)':''}.`;
+ if(manual||r.novos)aviso(msg);return r;}
+function botaoSyncXD(){const t=DB.config.ultimaSyncXD;return`<button class="btn sec" onclick="sincronizarXD(true)">Atualizar do XD</button><span class="sub" style="align-self:center">${t?'Última leitura: '+fmtData(t.slice(0,10))+' '+t.slice(11,16):'Sincronização com o XD ainda não lida'}${/^ERRO/.test(_xdEstado)?' · <span class="neg">erro no PC: '+esc(_xdEstado.split('\n')[1]||'')+'</span>':''}</span>`;}
+/* automático: ao abrir e ao voltar à aplicação (no máximo a cada 2 minutos) */
+function agendarSyncXD(){setTimeout(()=>sincronizarXD(false).catch(()=>{}),1500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-_xdUltimaLeitura>120000)sincronizarXD(false).catch(()=>{});});setInterval(()=>{if(document.visibilityState==='visible')sincronizarXD(false).catch(()=>{});},300000);}
 
 </script>
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
