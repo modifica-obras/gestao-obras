@@ -192,7 +192,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.3';
+const VERSAO_APP='8.3.1';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -1321,7 +1321,10 @@ const mimeDe=n=>MIME[(String(n).split('.').pop()||'').toLowerCase()]||'applicati
 /* ---------- autenticação ---------- */
 async function nuvToken(){if(window.__TOKEN_TESTE__)return window.__TOKEN_TESTE__;
  try{const r=await NUV.msal.acquireTokenSilent({scopes:NUV_CFG.scopes,account:NUV.conta});return r.accessToken;}
- catch(e){await NUV.msal.acquireTokenRedirect({scopes:NUV_CFG.scopes,account:NUV.conta});throw new Error('A iniciar sessão…');}}
+ catch(e){await NUV.msal.acquireTokenRedirect({scopes:NUV_CFG.scopes,account:NUV.conta,loginHint:(NUV.conta&&NUV.conta.username)||ultimaConta()||undefined});throw new Error('A renovar a sessão…');}}
+/* lembrar a última conta usada neste aparelho: a renovação da sessão passa a ser automática (sem escolher conta nem escrever o e-mail) */
+const ultimaConta=()=>{try{return localStorage.getItem('obras_ultima_conta')||'';}catch(e){return'';}};
+const lembrarConta=u=>{try{if(u)localStorage.setItem('obras_ultima_conta',u);else localStorage.removeItem('obras_ultima_conta');}catch(e){}};
 /* ---------- Microsoft Graph ---------- */
 const GRAPH=()=>(window.__GRAPH_BASE__||'https://graph.microsoft.com/v1.0')+'/me/drive';
 const encCam=p=>p.split('/').map(encodeURIComponent).join('/');
@@ -1396,14 +1399,19 @@ function instalarNuvem(){
  dirHandle=raiz('gestao-obras');obrasHandle=raiz('obras-modifica');orcHandle=raiz('orcamentos-modifica');procHandle=raiz('processos-pk');entradaHandle=raiz('digitalizacoes');modo='pasta';}
 function ecraEntrar(erro){document.getElementById('app').innerHTML=`<div class="boas entrar"><div class="marca">modifica</div><h1>Gestão de Obras</h1>
  <p>Entre com a sua conta Microsoft 365 da Processo K. Os dados ficam no OneDrive da empresa e são os mesmos no PC, no iPhone e no Samsung.</p>
- ${erro?`<p class="neg">${esc(erro)}</p>`:''}<p><button class="btn grande" onclick="entrarNuvem()">Entrar com a conta Microsoft</button></p></div>`;}
-async function entrarNuvem(){try{await NUV.msal.loginRedirect({scopes:NUV_CFG.scopes,prompt:'select_account'});}catch(e){ecraEntrar(e.message);}}
-function sairNuvem(){if(!confirm('Terminar a sessão neste aparelho?'))return;NUV.msal.logoutRedirect({account:NUV.conta,postLogoutRedirectUri:URL_APP()});}
+ ${erro?`<p class="neg">${esc(erro)}</p>`:''}<p><button class="btn grande" onclick="entrarNuvem()">Entrar com a conta Microsoft</button></p>${ultimaConta()?`<p class="sub">Conta: ${esc(ultimaConta())} · <a onclick="entrarNuvem(1)">usar outra conta</a></p>`:''}
+ <p class="sub">Para não ter de entrar sempre: quando a Microsoft perguntar <b>“Manter a sessão iniciada?”</b>, responda <b>Sim</b>.</p></div>`;}
+async function entrarNuvem(outra){const u=outra?'':ultimaConta();try{await NUV.msal.loginRedirect(u?{scopes:NUV_CFG.scopes,loginHint:u}:{scopes:NUV_CFG.scopes,prompt:'select_account'});}catch(e){ecraEntrar(e.message);}}
+function sairNuvem(){if(!confirm('Terminar a sessão neste aparelho?'))return;lembrarConta('');NUV.msal.logoutRedirect({account:NUV.conta,postLogoutRedirectUri:URL_APP()});}
 async function iniciarNuvem(){try{await idb.open();}catch(e){}
  if(!window.__TOKEN_TESTE__){if(typeof msal==='undefined'){ecraEntrar('Não foi possível carregar o módulo de início de sessão.');return;}
   NUV.msal=new msal.PublicClientApplication({auth:{clientId:NUV_CFG.clientId,authority:'https://login.microsoftonline.com/'+NUV_CFG.tenant,redirectUri:URL_APP(),navigateToLoginRequestUrl:false},cache:{cacheLocation:'localStorage'}});
   try{await NUV.msal.initialize();const r=await NUV.msal.handleRedirectPromise();NUV.conta=(r&&r.account)||NUV.msal.getAllAccounts()[0]||null;}catch(e){ecraEntrar(e.message);return;}
-  if(!NUV.conta){ecraEntrar();return;}NUV.msal.setActiveAccount(NUV.conta);}
+  if(!NUV.conta){/* já entrou antes neste aparelho: renovar sozinho (uma tentativa por abertura) */
+   let tentou=false;try{tentou=sessionStorage.getItem('obras_auto')==='1';sessionStorage.setItem('obras_auto','1');}catch(e){}
+   if(ultimaConta()&&!tentou){ecraEntrar();document.querySelector('.boas.entrar p').textContent='A renovar a sessão…';entrarNuvem();return;}
+   ecraEntrar();return;}
+  try{sessionStorage.removeItem('obras_auto');}catch(e){}lembrarConta(NUV.conta.username);NUV.msal.setActiveAccount(NUV.conta);}
  instalarNuvem();document.getElementById('app').innerHTML='<div class="boas"><h1>Gestão de Obras</h1><p>A abrir os dados no OneDrive…</p></div>';
  try{const d=await lerDadosPasta(dirHandle);DB=d||novaBD();if(!d)await gravarAgora();
   if(!DB.config.pastaObrasCaminho)DB.config.pastaObrasCaminho=CAMINHO_OBRAS_PADRAO;arrancar();}
