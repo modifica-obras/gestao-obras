@@ -185,7 +185,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.0';
+const VERSAO_APP='8.1';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -1304,6 +1304,7 @@ function cartaoConfigEntrada(){return`<div class="card"><h2>Digitalizações</h2
 const NUV_CFG={clientId:'2a689cf4-4168-45cf-a029-c1c048357161',tenant:'5a5b147d-0d4b-4636-8443-8cb94d5d3f23',scopes:['User.Read','Files.ReadWrite']};
 const NUV_PASTAS={'gestao-obras':'PK_MODIFICA/OBRAS MODIFICA/_APLICAÇÃO GESTÃO DE OBRAS/Dados','obras-modifica':'PK_MODIFICA/OBRAS MODIFICA','orcamentos-modifica':'PK_MODIFICA/ORÇAMENTOS MODIFICA','processos-pk':'PK_MODIFICA/PROCESSOS','digitalizacoes':'PK_MODIFICA/_DIGITALIZAR AQUI'};
 const NUVEM=(()=>{try{const q=new URLSearchParams(location.search);if(q.has('local'))return false;return location.protocol==='https:'||q.has('nuvem');}catch(e){return false;}})();
+const URL_APP=()=>location.origin+location.pathname.replace(/index\.html$/,'');
 const NUV={msal:null,conta:null,etagDados:null,caminhoDados:NUV_PASTAS['gestao-obras']+'/dados.json'};
 const domErr=(nome,msg)=>{try{return new DOMException(msg||nome,nome);}catch(e){const x=new Error(msg||nome);x.name=nome;return x;}};
 const juntarCam=(a,b)=>a?a+'/'+b:b;
@@ -1390,10 +1391,10 @@ function ecraEntrar(erro){document.getElementById('app').innerHTML=`<div class="
  <p>Entre com a sua conta Microsoft 365 da Processo K. Os dados ficam no OneDrive da empresa e são os mesmos no PC, no iPhone e no Samsung.</p>
  ${erro?`<p class="neg">${esc(erro)}</p>`:''}<p><button class="btn grande" onclick="entrarNuvem()">Entrar com a conta Microsoft</button></p></div>`;}
 async function entrarNuvem(){try{await NUV.msal.loginRedirect({scopes:NUV_CFG.scopes,prompt:'select_account'});}catch(e){ecraEntrar(e.message);}}
-function sairNuvem(){if(!confirm('Terminar a sessão neste aparelho?'))return;NUV.msal.logoutRedirect({account:NUV.conta,postLogoutRedirectUri:location.origin+location.pathname});}
+function sairNuvem(){if(!confirm('Terminar a sessão neste aparelho?'))return;NUV.msal.logoutRedirect({account:NUV.conta,postLogoutRedirectUri:URL_APP()});}
 async function iniciarNuvem(){try{await idb.open();}catch(e){}
  if(!window.__TOKEN_TESTE__){if(typeof msal==='undefined'){ecraEntrar('Não foi possível carregar o módulo de início de sessão.');return;}
-  NUV.msal=new msal.PublicClientApplication({auth:{clientId:NUV_CFG.clientId,authority:'https://login.microsoftonline.com/'+NUV_CFG.tenant,redirectUri:location.origin+location.pathname,navigateToLoginRequestUrl:false},cache:{cacheLocation:'localStorage'}});
+  NUV.msal=new msal.PublicClientApplication({auth:{clientId:NUV_CFG.clientId,authority:'https://login.microsoftonline.com/'+NUV_CFG.tenant,redirectUri:URL_APP(),navigateToLoginRequestUrl:false},cache:{cacheLocation:'localStorage'}});
   try{await NUV.msal.initialize();const r=await NUV.msal.handleRedirectPromise();NUV.conta=(r&&r.account)||NUV.msal.getAllAccounts()[0]||null;}catch(e){ecraEntrar(e.message);return;}
   if(!NUV.conta){ecraEntrar();return;}NUV.msal.setActiveAccount(NUV.conta);}
  instalarNuvem();document.getElementById('app').innerHTML='<div class="boas"><h1>Gestão de Obras</h1><p>A abrir os dados no OneDrive…</p></div>';
