@@ -67,6 +67,7 @@ details{border-top:1px solid var(--ln);padding:10px 0}details summary{cursor:poi
 .qin{width:84px;text-align:right;padding:4px 6px}
 
 .chips{gap:6px;margin-bottom:10px}.chip{display:inline-block;padding:5px 11px;border:1px solid #d5dbe5;border-radius:16px;color:var(--tx);background:#fff;font-size:13px;cursor:pointer}.chip small{color:var(--sub)}.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}.chip.on small{color:#dbe6f6}.chip:hover{text-decoration:none}
+.sair{color:#ff9a8f!important;margin-top:10px;border-top:1px solid rgba(255,255,255,.15);padding-top:10px}
 .pessoa{border:1px solid #e3e6ea;border-radius:8px;padding:8px 10px;margin-bottom:6px}.pessoa.on{border-color:#2f6db5;background:#f3f8fe}.p-op{display:flex;gap:6px;margin-top:6px}.pessoa:not(.on) .p-op{display:none}
 .extra{display:grid;grid-template-columns:2fr .8fr .8fr 1fr auto;gap:6px;align-items:center;margin-bottom:6px}.previa{margin:10px 0}.previa .t td{padding:4px 6px}
 @media(max-width:760px){.extra{grid-template-columns:1fr 1fr}.extra .x-desc{grid-column:1/-1}}
@@ -192,7 +193,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.3.1';
+const VERSAO_APP='8.3.2';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -335,7 +336,7 @@ function render(){const np=entradaHandle?pendentes().length:0;const nav=[['paine
  const atual=state.view==='obra'?'obras':state.view==='orcamento'?'orcamentos':state.view;
  const titulo=(nav.find(n=>n[0]===atual)||['','Gestão de Obras'])[1].replace(/<[^>]+>/g,'').replace(/\d+$/,'').trim();
  document.getElementById('app').innerHTML=`<div class="layout"><header class="topo"><a class="menu" onclick="document.body.classList.toggle('menu-aberto')">☰</a><b>${esc(titulo)}</b>${np?`<a class="cont" onclick="ir('entrada')">${np}</a>`:''}</header>
- <aside onclick="if(event.target.tagName==='A')document.body.classList.remove('menu-aberto')"><div class="logo">Gestão de Obras<small>${esc(DB.config.empresa||'')}</small></div><nav>${nav.map(([k,l])=>`<a class="${atual===k?'on':''}" onclick="ir('${k}')">${l}</a>`).join('')}${entradaHandle?`<a onclick="novaDespesa()">＋ Nova despesa (foto ou ficheiro)</a>`:''}<a onclick="formDespesaManual()">＋ Despesa sem fatura</a><a onclick="formDiasTrabalho()">＋ Dias de trabalho</a></nav>
+ <aside onclick="if(event.target.tagName==='A')document.body.classList.remove('menu-aberto')"><div class="logo">Gestão de Obras<small>${esc(DB.config.empresa||'')}</small></div><nav>${nav.map(([k,l])=>`<a class="${atual===k?'on':''}" onclick="ir('${k}')">${l}</a>`).join('')}${entradaHandle?`<a onclick="novaDespesa()">＋ Nova despesa (foto ou ficheiro)</a>`:''}<a onclick="formDespesaManual()">＋ Despesa sem fatura</a><a onclick="formDiasTrabalho()">＋ Dias de trabalho</a>${NUVEM&&NUV.msal?'<a class="sair" onclick="sairNuvem()">⎋ Sair (terminar sessão)</a>':''}</nav>
  <div class="grav" id="grav"></div><div class="local">${NUVEM?'OneDrive da Processo K'+(NUV.conta?'<br>'+esc(NUV.conta.username||''):'')+(NUV.msal?' · <a onclick="sairNuvem()">sair</a>':''):modo==='pasta'?'Pasta: '+esc(dirHandle.name):'Dados só neste navegador'}<br>Versão ${typeof VERSAO_APP!=='undefined'?VERSAO_APP:''}</div></aside><main>${vista()}</main>${botaoNovaDespesa()}</div>`;estadoGrav(ultimoEstado);}
 function vista(){switch(state.view){case'entrada':return vEntrada();case'orcamentos':return vOrcamentos();case'orcamento':return vOrcamento();case'obras':return vObras();case'obra':return vObra();case'custos':return vCustos();case'encargos':return vEncargos();case'trabalhadores':state.fe={tipo:'Trabalhador',q:'',conf:false};return vEntidades();case'entidades':return vEntidades();case'config':return vConfig();default:return vPainel();}}
 function ir(v){state.view=v;render();window.scrollTo(0,0);}
@@ -527,7 +528,7 @@ function vConfig(){const c=DB.config;
  <p style="display:flex;gap:8px;flex-wrap:wrap">${'showDirectoryPicker'in window?`<button class="btn sec" onclick="escolherPasta()">${modo==='pasta'?'Mudar de pasta':'Passar a guardar numa pasta'}</button>`:''}<button class="btn sec" onclick="copiaSeguranca()">Descarregar cópia de segurança</button><button class="btn sec" onclick="document.getElementById('imp').click()">Restaurar cópia…</button><input type="file" id="imp" accept=".json" hidden onchange="restaurar(this.files[0])"></p>
  <p class="sub">A cópia de segurança contém todos os registos, mas não os ficheiros anexos.</p></div>
  <div class="card"><h2>Exportar para Excel</h2><p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" onclick="exportarObras()">Resumo das obras</button><button class="btn sec" onclick="exportarCustos(DB.custos,'custos_todos')">Todos os custos</button></p></div>
- ${cartaoConfigPastas()}${cartaoConfigOrc()}${cartaoConfigEntrada()}${cartaoConfigRH()}<div class="card ajuda"><h2>Como funciona</h2><p><b>1.</b> Crie a obra com o valor adjudicado e associe a pasta do projeto.</p><p><b>2.</b> No separador Orçamento, indique o custo previsto por categoria.</p><p><b>3.</b> Lance os custos à medida que chegam as faturas e as horas.</p><p><b>4.</b> Lance os encargos fixos da empresa em Encargos gerais (use “repetir” para 12 meses).</p><p><b>5.</b> Registe os autos e as faturas emitidas no separador Faturação.</p></div></div></div>`;}
+ ${cartaoConfigPastas()}${cartaoConfigOrc()}${cartaoConfigEntrada()}${cartaoConfigRH()}${NUVEM&&NUV.msal?`<div class="card"><h2>Sessão</h2><p>Ligado como <b>${esc((NUV.conta&&NUV.conta.username)||'')}</b>.</p><p><button class="btn sec" onclick="sairNuvem()">Sair (terminar sessão neste aparelho)</button></p></div>`:''}<div class="card ajuda"><h2>Como funciona</h2><p><b>1.</b> Crie a obra com o valor adjudicado e associe a pasta do projeto.</p><p><b>2.</b> No separador Orçamento, indique o custo previsto por categoria.</p><p><b>3.</b> Lance os custos à medida que chegam as faturas e as horas.</p><p><b>4.</b> Lance os encargos fixos da empresa em Encargos gerais (use “repetir” para 12 meses).</p><p><b>5.</b> Registe os autos e as faturas emitidas no separador Faturação.</p></div></div></div>`;}
 function guardarConfig(){const lin=id=>document.getElementById(id).value.split('\n').map(s=>s.trim()).filter(Boolean);const cat=lin('cfCat'),enc=lin('cfEnc');if(!cat.length||!enc.length){alert('Indique pelo menos uma categoria em cada lista.');return;}
  DB.config.empresa=document.getElementById('cfEmp').value.trim();const pad=document.getElementById('cfPad').value.trim();if(!/\{n+\}/.test(pad)){alert('O modelo do código tem de ter {n} (o número sequencial).');return;}DB.config.padraoCodigo=pad;DB.config.numeracaoAnual=document.getElementById('cfAnual').value;DB.config.categorias=cat;DB.config.catEncargos=enc;persistir();render();}
 function copiaSeguranca(){baixar('gestao-obras_copia_'+hoje()+'.json',new Blob([JSON.stringify(DB,null,1)],{type:'application/json'}));}
@@ -1402,7 +1403,7 @@ function ecraEntrar(erro){document.getElementById('app').innerHTML=`<div class="
  ${erro?`<p class="neg">${esc(erro)}</p>`:''}<p><button class="btn grande" onclick="entrarNuvem()">Entrar com a conta Microsoft</button></p>${ultimaConta()?`<p class="sub">Conta: ${esc(ultimaConta())} · <a onclick="entrarNuvem(1)">usar outra conta</a></p>`:''}
  <p class="sub">Para não ter de entrar sempre: quando a Microsoft perguntar <b>“Manter a sessão iniciada?”</b>, responda <b>Sim</b>.</p></div>`;}
 async function entrarNuvem(outra){const u=outra?'':ultimaConta();try{await NUV.msal.loginRedirect(u?{scopes:NUV_CFG.scopes,loginHint:u}:{scopes:NUV_CFG.scopes,prompt:'select_account'});}catch(e){ecraEntrar(e.message);}}
-function sairNuvem(){if(!confirm('Terminar a sessão neste aparelho?'))return;lembrarConta('');NUV.msal.logoutRedirect({account:NUV.conta,postLogoutRedirectUri:URL_APP()});}
+function sairNuvem(){if(!confirm('Terminar a sessão neste aparelho? Da próxima vez terá de entrar com o e-mail e a palavra-passe.'))return;lembrarConta('');NUV.msal.logoutRedirect({account:NUV.conta,postLogoutRedirectUri:URL_APP()});}
 async function iniciarNuvem(){try{await idb.open();}catch(e){}
  if(!window.__TOKEN_TESTE__){if(typeof msal==='undefined'){ecraEntrar('Não foi possível carregar o módulo de início de sessão.');return;}
   NUV.msal=new msal.PublicClientApplication({auth:{clientId:NUV_CFG.clientId,authority:'https://login.microsoftonline.com/'+NUV_CFG.tenant,redirectUri:URL_APP(),navigateToLoginRequestUrl:false},cache:{cacheLocation:'localStorage'}});
