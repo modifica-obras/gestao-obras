@@ -69,6 +69,7 @@ details{border-top:1px solid var(--ln);padding:10px 0}details summary{cursor:poi
 .chips{gap:6px;margin-bottom:10px}.chip{display:inline-block;padding:5px 11px;border:1px solid #d5dbe5;border-radius:16px;color:var(--tx);background:#fff;font-size:13px;cursor:pointer}.chip small{color:var(--sub)}.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}.chip.on small{color:#dbe6f6}.chip:hover{text-decoration:none}
 .sair{color:#ff9a8f!important;margin-top:10px;border-top:1px solid rgba(255,255,255,.15);padding-top:10px}
 td.mud{background:#fff6dc}.rolar{overflow-x:auto}details summary{cursor:pointer;color:#2f6db5;margin:10px 0}
+a.pdf{font-size:11px;font-weight:600;background:#fde8e6;color:#b42318;border-radius:4px;padding:1px 5px;margin-left:4px}tr.anul td{opacity:.55;text-decoration:line-through}tr.anul td:nth-child(3){text-decoration:none}
 .pessoa{border:1px solid #e3e6ea;border-radius:8px;padding:8px 10px;margin-bottom:6px}.pessoa.on{border-color:#2f6db5;background:#f3f8fe}.p-op{display:flex;gap:6px;margin-top:6px}.pessoa:not(.on) .p-op{display:none}
 .extra{display:grid;grid-template-columns:2fr .8fr .8fr 1fr auto;gap:6px;align-items:center;margin-bottom:6px}.previa{margin:10px 0}.previa .t td{padding:4px 6px}
 @media(max-width:760px){.extra{grid-template-columns:1fr 1fr}.extra .x-desc{grid-column:1/-1}}
@@ -194,7 +195,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.4';
+const VERSAO_APP='8.5';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -244,7 +245,7 @@ const idb={db:null,
 /* ---------- base de dados ---------- */
 function novaBD(){return{versao:1,config:{empresa:'',padraoCodigo:'OM_{nnn}',numeracaoAnual:'Não',estruturaPastas:null,pastaObrasCaminho:'',baseRateio:'custos',categorias:CAT_PADRAO.slice(),catEncargos:CAT_ENC_PADRAO.slice()},obras:[],custos:[],autos:[],encargos:[],trabalhadores:[],orcamentos:[]};}
 function normalizar(d){const n=novaBD();d=d&&typeof d==='object'?d:{};const r=Object.assign(n,d);r.config=Object.assign(novaBD().config,d.config||{});
- ['obras','custos','autos','encargos','trabalhadores','orcamentos','entidades'].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[];});r.orcamentos.forEach(o=>{o.docs=o.docs||[];});
+ ['obras','custos','autos','encargos','trabalhadores','orcamentos','entidades','emitidos'].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[];});if(!r.clientesSaft||typeof r.clientesSaft!=='object')r.clientesSaft={};r.orcamentos.forEach(o=>{o.docs=o.docs||[];});
  if(Array.isArray(r.config.estruturaPastas)&&!r.config.estruturaPastas.some(x=>x.includes('\\')))r.config.estruturaPastas=null;
  if(Array.isArray(r.config.estruturaOrc)&&!r.config.estruturaOrc.some(x=>/Atual/.test(x)))r.config.estruturaOrc=null;
  if(r.config.padraoCodigo==='OM{n}.{dd}.{mm}.{aaaa}'){r.config.padraoCodigo='OM_{nnn}';r.config.numeracaoAnual='Não';}
@@ -264,7 +265,7 @@ async function guardarFicheiro(obra,file,tipo,extra){if(tipo){const r=await guar
  if(modo==='pasta'){const pasta=slug(obra.codigo||obra.nome);const caminho='anexos/'+pasta+'/'+id.slice(-6)+'_'+limpo;await escreverCaminho(dirHandle,caminho,file);return{...base,ficheiro:caminho};}
  await idb.put('ficheiros',id,file);return{...base,ficheiro:'idb:'+id};}
 async function escreverCaminho(raiz,caminho,blob){const p=caminho.split('/');let d=raiz;for(let i=0;i<p.length-1;i++)d=await d.getDirectoryHandle(p[i],{create:true});await escrever(d,p[p.length-1],blob);}
-async function lerBlob(doc,raiz){if(doc.ficheiro.startsWith('obras:'))return await lerBlobObras(doc);if(doc.ficheiro.startsWith('orc:'))return await lerBlobDe(orcHandle,doc.ficheiro.slice(4));raiz=raiz||dirHandle;if(doc.ficheiro.startsWith('idb:'))return await idb.get('ficheiros',doc.ficheiro.slice(4));
+async function lerBlob(doc,raiz){if(doc.ficheiro.startsWith('arq:'))return await lerBlobArq(doc.ficheiro);if(doc.ficheiro.startsWith('obras:'))return await lerBlobObras(doc);if(doc.ficheiro.startsWith('orc:'))return await lerBlobDe(orcHandle,doc.ficheiro.slice(4));raiz=raiz||dirHandle;if(doc.ficheiro.startsWith('idb:'))return await idb.get('ficheiros',doc.ficheiro.slice(4));
  if(!raiz)return null;const p=doc.ficheiro.split('/');let d=raiz;for(let i=0;i<p.length-1;i++)d=await d.getDirectoryHandle(p[i]);return await(await d.getFileHandle(p[p.length-1])).getFile();}
 async function apagarFicheiro(doc){if(/^(obras|orc):/.test(doc.ficheiro))return;try{if(doc.ficheiro.startsWith('idb:'))await idb.del('ficheiros',doc.ficheiro.slice(4));
  else if(dirHandle){const p=doc.ficheiro.split('/');let d=dirHandle;for(let i=0;i<p.length-1;i++)d=await d.getDirectoryHandle(p[i]);await d.removeEntry(p[p.length-1]);}}catch(e){console.warn(e);}}
@@ -307,7 +308,7 @@ const opcoesCat=(lista,atual)=>{const l=lista.slice();if(atual&&!l.includes(atua
 
 /* ---------- arranque ---------- */
 async function iniciar(){try{await idb.open();}catch(e){document.getElementById('app').innerHTML='<div class="boas"><h1>Erro</h1><p>Este navegador não permite guardar dados. Abra o ficheiro no Microsoft Edge ou no Google Chrome.</p></div>';return;}
- modo=await idb.get('kv','modo');dirHandle=await idb.get('kv','dirHandle');try{obrasHandle=await idb.get('kv','obrasHandle')||null;orcHandle=await idb.get('kv','orcHandle')||null;procHandle=await idb.get('kv','procHandle')||null;entradaHandle=await idb.get('kv','entradaHandle')||null;}catch(e){}
+ modo=await idb.get('kv','modo');dirHandle=await idb.get('kv','dirHandle');try{obrasHandle=await idb.get('kv','obrasHandle')||null;orcHandle=await idb.get('kv','orcHandle')||null;procHandle=await idb.get('kv','procHandle')||null;arqHandle=await idb.get('kv','arqHandle')||null;entradaHandle=await idb.get('kv','entradaHandle')||null;}catch(e){}
  if(modo==='pasta'&&dirHandle){try{if(await dirHandle.queryPermission({mode:'readwrite'})==='granted'){await carregarPasta();return;}}catch(e){}ecraReabrir();}
  else if(modo==='local'){const t=await idb.get('kv','dados');DB=normalizar(t?JSON.parse(t):null);arrancar();}
  else ecraBoasVindas();}
@@ -333,13 +334,13 @@ async function usarLocal(){modo='local';await idb.put('kv','modo','local');const
 function arrancar(){render();estadoGrav(ultimoEstado||'Dados carregados');if(entradaHandle)lerFila(false).then(ok=>{if(ok)render();});}
 
 /* ---------- navegação ---------- */
-function render(){const np=entradaHandle?pendentes().length:0;const nav=[['painel','Painel'],['entrada','Caixa de entrada'+(np?` <span class="cont">${np}</span>`:'')],['orcamentos','Orçamentos'],['obras','Obras'],['custos','Custos'],['encargos','Encargos gerais'],['entidades','Entidades'],['config','Configurações']];
+function render(){const np=entradaHandle?pendentes().length:0;const nav=[['painel','Painel'],['entrada','Caixa de entrada'+(np?` <span class="cont">${np}</span>`:'')],['orcamentos','Orçamentos'],['obras','Obras'],['custos','Custos'],['encargos','Encargos gerais'],['entidades','Entidades'],['emitidos','Faturação emitida'],['config','Configurações']];
  const atual=state.view==='obra'?'obras':state.view==='orcamento'?'orcamentos':state.view;
  const titulo=(nav.find(n=>n[0]===atual)||['','Gestão de Obras'])[1].replace(/<[^>]+>/g,'').replace(/\d+$/,'').trim();
  document.getElementById('app').innerHTML=`<div class="layout"><header class="topo"><a class="menu" onclick="document.body.classList.toggle('menu-aberto')">☰</a><b>${esc(titulo)}</b>${np?`<a class="cont" onclick="ir('entrada')">${np}</a>`:''}</header>
  <aside onclick="if(event.target.tagName==='A')document.body.classList.remove('menu-aberto')"><div class="logo">Gestão de Obras<small>${esc(DB.config.empresa||'')}</small></div><nav>${nav.map(([k,l])=>`<a class="${atual===k?'on':''}" onclick="ir('${k}')">${l}</a>`).join('')}${entradaHandle?`<a onclick="novaDespesa()">＋ Nova despesa (foto ou ficheiro)</a>`:''}<a onclick="formDespesaManual()">＋ Despesa sem fatura</a><a onclick="formDiasTrabalho()">＋ Dias de trabalho</a>${NUVEM&&NUV.msal?'<a class="sair" onclick="sairNuvem()">⎋ Sair (terminar sessão)</a>':''}</nav>
  <div class="grav" id="grav"></div><div class="local">${NUVEM?'OneDrive da Processo K'+(NUV.conta?'<br>'+esc(NUV.conta.username||''):'')+(NUV.msal?' · <a onclick="sairNuvem()">sair</a>':''):modo==='pasta'?'Pasta: '+esc(dirHandle.name):'Dados só neste navegador'}<br>Versão ${typeof VERSAO_APP!=='undefined'?VERSAO_APP:''}</div></aside><main>${vista()}</main>${botaoNovaDespesa()}</div>`;estadoGrav(ultimoEstado);}
-function vista(){switch(state.view){case'entrada':return vEntrada();case'orcamentos':return vOrcamentos();case'orcamento':return vOrcamento();case'obras':return vObras();case'obra':return vObra();case'custos':return vCustos();case'encargos':return vEncargos();case'trabalhadores':state.fe={tipo:'Trabalhador',q:'',conf:false};return vEntidades();case'entidades':return vEntidades();case'config':return vConfig();default:return vPainel();}}
+function vista(){switch(state.view){case'entrada':return vEntrada();case'orcamentos':return vOrcamentos();case'orcamento':return vOrcamento();case'obras':return vObras();case'obra':return vObra();case'custos':return vCustos();case'encargos':return vEncargos();case'trabalhadores':state.fe={tipo:'Trabalhador',q:'',conf:false};return vEntidades();case'entidades':return vEntidades();case'emitidos':return vEmitidos();case'config':return vConfig();default:return vPainel();}}
 function ir(v){state.view=v;render();window.scrollTo(0,0);}
 function abrirObra(id){state.view='obra';state.obraId=id;state.obraTab='resumo';render();window.scrollTo(0,0);}
 function tabObra(t){state.obraTab=t;render();}
@@ -435,7 +436,7 @@ function tCustos(o){const l=custosDe(o.id).sort((a,b)=>(b.data||'').localeCompar
 function tFaturacao(o){const x=resumo(o),l=DB.autos.filter(a=>a.obraId===o.id).sort((a,b)=>(a.data||'').localeCompare(b.data||''));
  return`<div class="kpis">${kpi('Valor do contrato',fmtE(x.contrato))}${kpi('Faturado',fmtE(x.faturado),x.contrato?fmtN(x.faturado/x.contrato*100,0)+'%':'')}${kpi('Por faturar',fmtE(x.contrato-x.faturado))}</div>
  <div class="card"><div class="card-h"><h2>Autos de medição / faturas emitidas</h2><button class="btn" onclick="formAuto('${o.id}')">+ Auto / fatura</button></div>
- ${l.length?`<table class="t"><thead><tr><th>Data</th><th>Nº</th><th>Descrição</th><th class="n">Valor s/ IVA</th><th class="n">Acumulado</th><th></th></tr></thead><tbody>${(()=>{let ac=0;return l.map(a=>{ac+=num(a.valor);return`<tr><td>${fmtData(a.data)}</td><td>${esc(a.numero)}</td><td>${esc(a.descricao)}</td><td class="n">${fmtE(num(a.valor))}</td><td class="n">${fmtE(ac)}${x.contrato?' <span class="sub">('+fmtN(ac/x.contrato*100,0)+'%)</span>':''}</td><td class="acao"><a onclick="formAuto('${o.id}','${a.id}')">editar</a></td></tr>`;}).join('');})()}</tbody></table>`:vazio('Ainda sem faturação.')}</div>`;}
+ ${l.length?`<table class="t"><thead><tr><th>Data</th><th>Nº</th><th>Descrição</th><th class="n">Valor s/ IVA</th><th class="n">Acumulado</th><th></th></tr></thead><tbody>${(()=>{let ac=0;return l.map(a=>{ac+=num(a.valor);return`<tr><td>${fmtData(a.data)}</td><td>${esc(a.numero)}</td><td>${esc(a.descricao)}</td><td class="n">${fmtE(num(a.valor))}</td><td class="n">${fmtE(ac)}${x.contrato?' <span class="sub">('+fmtN(ac/x.contrato*100,0)+'%)</span>':''}</td><td class="acao"><a onclick="formAuto('${o.id}','${a.id}')">editar</a></td></tr>`;}).join('');})()}</tbody></table>`:vazio('Ainda sem faturação.')}</div>`+cartaoEmitidosObra(o);}
 function formAuto(oid,aid){const a=aid?DB.autos.find(x=>x.id===aid):null;const n=DB.autos.filter(x=>x.obraId===oid).length+1;
  modal({titulo:a?'Editar auto / fatura':'Auto de medição / fatura emitida',valores:a||{data:hoje(),numero:'Auto '+n},campos:[{k:'data',label:'Data',tipo:'date',req:1},{k:'numero',label:'Nº do auto / fatura'},{k:'valor',label:'Valor (sem IVA)',tipo:'num',req:1},{k:'descricao',label:'Descrição',larg:1}],
  aoGuardar:v=>{if(a)Object.assign(a,v);else DB.autos.push({id:uid(),obraId:oid,...v});},apagar:a?()=>{DB.autos=DB.autos.filter(x=>x.id!==aid);}:null});}
@@ -1333,7 +1334,7 @@ function cartaoConfigEntrada(){return`<div class="card"><h2>Digitalizações</h2
    aplicação funciona igual.
    ========================================================= */
 const NUV_CFG={clientId:'2a689cf4-4168-45cf-a029-c1c048357161',tenant:'5a5b147d-0d4b-4636-8443-8cb94d5d3f23',scopes:['User.Read','Files.ReadWrite']};
-const NUV_PASTAS={'gestao-obras':'PK_MODIFICA/OBRAS MODIFICA/_APLICAÇÃO GESTÃO DE OBRAS/Dados','obras-modifica':'PK_MODIFICA/OBRAS MODIFICA','orcamentos-modifica':'PK_MODIFICA/ORÇAMENTOS MODIFICA','processos-pk':'PK_MODIFICA/PROCESSOS','digitalizacoes':'PK_MODIFICA/_DIGITALIZAR AQUI'};
+const NUV_PASTAS={'gestao-obras':'PK_MODIFICA/OBRAS MODIFICA/_APLICAÇÃO GESTÃO DE OBRAS/Dados','obras-modifica':'PK_MODIFICA/OBRAS MODIFICA','orcamentos-modifica':'PK_MODIFICA/ORÇAMENTOS MODIFICA','processos-pk':'PK_MODIFICA/PROCESSOS','digitalizacoes':'PK_MODIFICA/_DIGITALIZAR AQUI','pk-modifica':'PK_MODIFICA'};
 const NUVEM=(()=>{try{const q=new URLSearchParams(location.search);if(q.has('local'))return false;return location.protocol==='https:'||q.has('nuvem');}catch(e){return false;}})();
 const URL_APP=()=>location.origin+location.pathname.replace(/index\.html$/,'');
 const NUV={msal:null,conta:null,etagDados:null,caminhoDados:NUV_PASTAS['gestao-obras']+'/dados.json'};
@@ -1420,7 +1421,7 @@ function instalarNuvem(){
  window.showDirectoryPicker=async o=>{const id=(o&&o.id)||'gestao-obras';if(id==='obra-existente'&&o.startIn){const h=await escolherPastaNuvem(o.startIn,'Escolher a pasta da obra');if(!h)throw domErr('AbortError');return h;}
   if(NUV_PASTAS[id])return raiz(id);const h=await escolherPastaNuvem(new GDir('PK_MODIFICA'),'Escolher pasta');if(!h)throw domErr('AbortError');return h;};
  const put=idb.put.bind(idb);idb.put=(s,k,v)=>v&&v.nuvem?Promise.resolve():put(s,k,v);
- dirHandle=raiz('gestao-obras');obrasHandle=raiz('obras-modifica');orcHandle=raiz('orcamentos-modifica');procHandle=raiz('processos-pk');entradaHandle=raiz('digitalizacoes');modo='pasta';}
+ dirHandle=raiz('gestao-obras');obrasHandle=raiz('obras-modifica');orcHandle=raiz('orcamentos-modifica');procHandle=raiz('processos-pk');entradaHandle=raiz('digitalizacoes');arqHandle=raiz('pk-modifica');modo='pasta';}
 function ecraEntrar(erro){document.getElementById('app').innerHTML=`<div class="boas entrar"><div class="marca">modifica</div><h1>Gestão de Obras</h1>
  <p>Entre com a sua conta Microsoft 365 da Processo K. Os dados ficam no OneDrive da empresa e são os mesmos no PC, no iPhone e no Samsung.</p>
  ${erro?`<p class="neg">${esc(erro)}</p>`:''}<p><button class="btn grande" onclick="entrarNuvem()">Entrar com a conta Microsoft</button></p>${ultimaConta()?`<p class="sub">Conta: ${esc(ultimaConta())} · <a onclick="entrarNuvem(1)">usar outra conta</a></p>`:''}
@@ -1750,6 +1751,177 @@ function cartaoConfigRH(){const g=rhCfg();const campo=(k,l,aj)=>`<label class="c
 function gravarRH(){const r={};for(const k of Object.keys(RH_PADRAO)){const el=document.getElementById('rh_'+k);if(el)r[k]=num(el.value);}r.refeicaoForma=rhCfg().refeicaoForma;DB.config.rh=r;persistir();aviso('Valores de pessoal gravados.');}
 
 (NUVEM?iniciarNuvem:iniciar)();
+
+/* =========================================================
+   MÓDULO: Documentos emitidos aos clientes (XD Gestão Comercial)
+   - Importa o ficheiro SAF-T (PT) exportado do XD: faturas (FT/FS/FR),
+     notas de crédito (NC), notas de débito (ND), recibos (RG/RC) e clientes.
+   - Liga cada documento ao PDF arquivado no OneDrive (FATURAS MODIFICA\ano,
+     RECIBOS MODIFICA\ano, NOTAS DE CRÉDITO\MODIFICA\ano…), pelo número.
+   - Contas correntes de clientes (débito, crédito, saldo, faturas pendentes).
+   - Associação dos documentos às obras (por cliente ou documento a documento).
+   ========================================================= */
+const TIPO_EMIT={FT:'Fatura',FS:'Fatura simplificada',FR:'Fatura-recibo',ND:'Nota de débito',NC:'Nota de crédito',RG:'Recibo',RC:'Recibo'};
+const ARQ_PADRAO={FT:'FATURAS MODIFICA/{ano}',FS:'FATURAS MODIFICA/{ano}',FR:'FATURAS MODIFICA/{ano}',ND:'NOTAS DE DÉBITO/{ano}',NC:'NOTAS DE CRÉDITO/MODIFICA/{ano}',RG:'RECIBOS MODIFICA/{ano}',RC:'RECIBOS MODIFICA/{ano}',saft:'VENDAS MODIFICA/SAF-T'};
+const NIF_MODIFICA='506007685';
+let arqHandle=null;
+const emitidos=()=>(DB.emitidos=DB.emitidos||[]);
+const clientesSaft=()=>(DB.clientesSaft=DB.clientesSaft||{});
+const arqCfg=()=>Object.assign({},ARQ_PADRAO,DB.config.arquivoEmit||{});
+const ehDebito=d=>['FT','FS','FR','ND'].includes(d.tipo);
+const ehRecibo=d=>['RG','RC'].includes(d.tipo);
+const anulado=d=>d.estado==='A'||d.estado==='F'&&false;
+const chaveNum=s=>{const m=/^([A-Za-zÇç]+)\s*([0-9A-Za-z]+)\s*\/\s*(\d+)$/.exec(String(s).trim());return m?(m[1].toUpperCase()+'|'+m[2].toUpperCase()+'|'+(+m[3])):'';};
+const chaveFich=n=>{let b=String(n).replace(/\.pdf$/i,'').replace(/^(fatura|factura|recibo|nota de cr[eé]dito|nota de d[eé]bito)\s*n\.?\s*[ºo°]?\s*/i,'');
+ const m=/^([A-Za-zÇç]+)[\s_]*([0-9A-Za-z]+)[\s_\-]+(\d+)(?:[\s_\-].*)?$/.exec(b.trim());return m?(m[1].toUpperCase()+'|'+m[2].toUpperCase()+'|'+(+m[3])):'';};
+const nomePDF=d=>d.numero.replace(/\s*\/\s*/,'_').replace(/[\\:*?"<>|]/g,'_')+'.pdf';
+/* ---------- leitura do SAF-T ---------- */
+function decodXML(buf){const ini=new TextDecoder('ascii').decode(buf.slice(0,200));const m=/encoding="([^"]+)"/i.exec(ini);let enc=(m?m[1]:'utf-8').toLowerCase();
+ try{return new TextDecoder(enc).decode(buf);}catch(e){return new TextDecoder('windows-1252').decode(buf);}}
+function lerSaft(buf){const doc=new DOMParser().parseFromString(decodXML(buf),'application/xml');if(doc.getElementsByTagName('parsererror').length)throw new Error('O ficheiro não é um XML válido.');
+ const $=(e,t)=>{const x=e.getElementsByTagNameNS('*',t)[0];return x?x.textContent.trim():'';};const $$=(e,t)=>[...e.getElementsByTagNameNS('*',t)];
+ const filhos=(e,t)=>[...e.children].filter(c=>c.localName===t);const n=v=>+String(v||'0').replace(',','.')||0;
+ const raiz=doc.documentElement;if(raiz.localName!=='AuditFile')throw new Error('Não parece um ficheiro SAF-T (falta AuditFile).');
+ const h=$$(raiz,'Header')[0];const cab={nif:$(h,'TaxRegistrationNumber'),empresa:$(h,'CompanyName'),ano:$(h,'FiscalYear'),inicio:$(h,'StartDate'),fim:$(h,'EndDate'),software:$(h,'ProductID')};
+ const clientes={};$$(raiz,'Customer').forEach(c=>{const ba=filhos(c,'BillingAddress')[0];clientes[$(c,'CustomerID')]={id:$(c,'CustomerID'),nif:$(c,'CustomerTaxID'),nome:$(c,'CompanyName'),
+  morada:ba?[$(ba,'AddressDetail'),$(ba,'PostalCode'),$(ba,'City')].filter(Boolean).join(', '):'',email:$(c,'Email'),telefone:$(c,'Telephone')};});
+ const docs=[];
+ $$(raiz,'Invoice').forEach(i=>{const st=filhos(i,'DocumentStatus')[0];const tot=filhos(i,'DocumentTotals')[0];const refs=new Set();
+  const linhas=filhos(i,'Line').map(l=>{$$(l,'Reference').forEach(r=>{if(r.textContent.trim())refs.add(r.textContent.trim());});$$(l,'OriginatingON').forEach(r=>{if(r.textContent.trim())refs.add(r.textContent.trim());});
+   const cr=n($(l,'CreditAmount')),db=n($(l,'DebitAmount'));return{codigo:$(l,'ProductCode'),desc:$(l,'ProductDescription')||$(l,'Description'),qt:n($(l,'Quantity')),un:$(l,'UnitOfMeasure'),pu:n($(l,'UnitPrice')),base:r2(cr||db),taxa:n($(l,'TaxPercentage')),isencao:$(l,'TaxExemptionReason')};});
+  const ret=$$(i,'WithholdingTaxAmount').reduce((s,x)=>s+n(x.textContent),0);
+  docs.push({tipo:$(i,'InvoiceType'),numero:$(i,'InvoiceNo'),atcud:$(i,'ATCUD'),data:$(i,'InvoiceDate'),estado:$(st,'InvoiceStatus'),clienteId:$(i,'CustomerID'),
+   base:n($(tot,'NetTotal')),iva:n($(tot,'TaxPayable')),total:n($(tot,'GrossTotal')),retencao:r2(ret),linhas,refs:[...refs].filter(r=>r!==$(i,'InvoiceNo'))});});
+ $$(raiz,'Payment').forEach(p=>{const st=filhos(p,'DocumentStatus')[0];const tot=filhos(p,'DocumentTotals')[0];const pm=filhos(p,'PaymentMethod')[0];
+  const liq=filhos(p,'Line').map(l=>({doc:$(l,'OriginatingON'),valor:r2(n($(l,'CreditAmount'))-n($(l,'DebitAmount')))})).filter(x=>x.doc);
+  const ret=$$(p,'WithholdingTaxAmount').reduce((s,x)=>s+n(x.textContent),0);
+  docs.push({tipo:$(p,'PaymentType')||'RG',numero:$(p,'PaymentRefNo'),atcud:$(p,'ATCUD'),data:$(p,'TransactionDate'),estado:$(st,'PaymentStatus'),clienteId:$(p,'CustomerID'),
+   base:n($(tot,'NetTotal')),iva:n($(tot,'TaxPayable')),total:n($(tot,'GrossTotal')),retencao:r2(ret),meio:pm?$(pm,'PaymentMechanism'):'',liquida:liq,linhas:[]});});
+ return{cab,clientes,docs};}
+/* ---------- pasta do arquivo (PK_MODIFICA) ---------- */
+async function arquivoDir(pedir){if(NUVEM)return arqHandle;return await permissao(arqHandle,pedir);}
+async function ligarArquivo(){try{const h=await window.showDirectoryPicker({id:'pk-modifica',mode:'readwrite'});arqHandle=h;await idb.put('kv','arqHandle',h);render();}catch(e){}}
+async function carregarArqHandle(){if(NUVEM)return;try{arqHandle=await idb.get('kv','arqHandle')||null;}catch(e){}}
+const MECANISMO={TB:'Transferência bancária',NU:'Numerário',CH:'Cheque',CC:'Cartão de crédito',CD:'Cartão de débito',MB:'Multibanco',OU:'Outro'};
+/* ---------- importar ---------- */
+async function importarSaft(ficheiros){ficheiros=[...(ficheiros||[])];if(!ficheiros.length){alert('Escolha o ficheiro SAF-T exportado do XD.');return;}
+ let novos=0,atual=0,nCli=0;const rel=[];
+ for(const f of ficheiros){let s;try{s=lerSaft(await f.arrayBuffer());}catch(e){alert(f.name+': '+e.message);continue;}
+  if(s.cab.nif&&s.cab.nif!==NIF_MODIFICA&&!confirm(`O ficheiro ${f.name} é da empresa ${s.cab.empresa} (NIF ${s.cab.nif}), não da MODIFICA. Importar mesmo assim?`))continue;
+  for(const c of Object.values(s.clientes)){if(!clientesSaft()[c.id])nCli++;clientesSaft()[c.id]=Object.assign(clientesSaft()[c.id]||{},c);}
+  for(const d of s.docs){const ex=emitidos().find(x=>x.numero===d.numero);if(ex){const keep={id:ex.id,obraId:ex.obraId,pdf:ex.pdf,notas:ex.notas};Object.assign(ex,d,keep);atual++;}
+   else{const c=clientesSaft()[d.clienteId];const ob=DB.config.clienteObra&&DB.config.clienteObra[d.clienteId];emitidos().push({id:uid(),...d,obraId:ob||obraPorCliente(c)||''});novos++;}}
+  rel.push(`${f.name}: ${s.cab.inicio||''} a ${s.cab.fim||''}, ${s.docs.length} documentos`);
+  try{const raiz=await arquivoDir(true);if(raiz){const d=await dirCaminho(raiz,arqCfg().saft.split('/'),true);await escrever(d,f.name,f);}}catch(e){console.warn('SAF-T não arquivado',e);}}
+ identificarClientesEntidades();let pdfs=0;try{pdfs=await procurarPDFs(true);}catch(e){console.warn(e);}
+ DB.config.ultimoSaft=hoje();persistir();render();
+ alert(`Importação concluída.\n\n${rel.join('\n')}\n\nDocumentos novos: ${novos}\nDocumentos atualizados: ${atual}\nClientes novos: ${nCli}\nPDFs encontrados no arquivo: ${pdfs}`);}
+function obraPorCliente(c){if(!c)return'';const nif=String(c.nif||'').replace(/\D/g,'');const nm=normTxt(c.nome||'');
+ const l=DB.obras.filter(o=>(nif&&String(o.nif||'').replace(/\D/g,'')===nif)||(nm&&o.cliente&&normTxt(o.cliente)===nm));return l.length===1?l[0].id:'';}
+function identificarClientesEntidades(){if(typeof entidades!=='function')return;for(const c of Object.values(clientesSaft())){if(!c.nome||/consumidor final/i.test(c.nome))continue;
+ const e=entPorNomeOuNif(c.nome,c.nif);if(e){c.entidadeId=e.id;if(!e.nif&&c.nif&&c.nif!=='999999990')e.nif=c.nif;if(!e.morada&&c.morada)e.morada=c.morada;continue;}
+ const n={id:uid(),tipo:'Cliente / Dono de obra',nome:c.nome,nif:c.nif==='999999990'?'':c.nif,morada:c.morada,email:c.email||'',telefone:c.telefone||'',ativo:'Sim',tarifas:[],porConfirmar:true,origem:'SAF-T XD',criadoEm:hoje()};entidades().push(n);c.entidadeId=n.id;}}
+/* ---------- PDFs no arquivo ---------- */
+async function listarPDFs(raiz,cam){const m=new Map();let d;try{d=await dirCaminho(raiz,cam.split('/'),false);}catch(e){return m;}
+ for await(const[nome,h]of d.entries()){if(h.kind==='file'&&/\.pdf$/i.test(nome)){const k=chaveFich(nome);if(k&&(!m.has(k)||/original|assinad/i.test(nome)===false))m.set(k,nome);}}return m;}
+async function procurarPDFs(silencioso){const raiz=await arquivoDir(!silencioso);if(!raiz){if(!silencioso)alert('Ligue primeiro a pasta PK_MODIFICA (em Faturação emitida › Importar).');return 0;}
+ const cfg=arqCfg();const grupos=new Map();for(const d of emitidos()){if(d.pdf&&d.pdf.ficheiro)continue;const cam=(cfg[d.tipo]||cfg.FT).replace('{ano}',String(d.data||'').slice(0,4));if(!grupos.has(cam))grupos.set(cam,[]);grupos.get(cam).push(d);}
+ let n=0;for(const[cam,l]of grupos){const m=await listarPDFs(raiz,cam);for(const d of l){const f=m.get(chaveNum(d.numero));if(f){d.pdf={ficheiro:'arq:'+cam+'/'+f,nome:f};n++;}}}
+ if(!silencioso){persistir();render();alert(n?`Ligados ${n} PDF(s) aos documentos.`:'Não foram encontrados PDFs novos com o número dos documentos.');}return n;}
+async function lerBlobArq(ficheiro){const raiz=await arquivoDir(true);if(!raiz)throw new Error('Sem acesso à pasta PK_MODIFICA.');return await lerBlobDe(raiz,ficheiro.slice(4));}
+async function verPDF(id,descarregar){const d=emitidos().find(x=>x.id===id);if(!d||!d.pdf){alert('Este documento ainda não tem PDF.');return;}
+ let b;try{b=await lerBlobArq(d.pdf.ficheiro);}catch(e){alert('Não foi possível abrir o PDF: '+e.message);return;}
+ if(descarregar)baixar(d.pdf.nome,b);else abrirDocumento({nome:d.pdf.nome,mime:'application/pdf'},b.type?b:new Blob([b],{type:'application/pdf'}));}
+function anexarPDF(id){const d=emitidos().find(x=>x.id===id);const inp=document.createElement('input');inp.type='file';inp.accept='application/pdf';
+ inp.onchange=async()=>{const f=inp.files[0];if(!f)return;const raiz=await arquivoDir(true);if(!raiz){alert('Ligue primeiro a pasta PK_MODIFICA.');return;}
+  const cam=(arqCfg()[d.tipo]||arqCfg().FT).replace('{ano}',String(d.data||'').slice(0,4));const dir=await dirCaminho(raiz,cam.split('/'),true);const nome=nomePDF(d);
+  let existe=false;try{await dir.getFileHandle(nome);existe=true;}catch(e){}if(existe&&!confirm(`Já existe "${nome}" na pasta ${cam.replace(/\//g,'\\')}. Substituir?`))return;
+  await escrever(dir,nome,f);d.pdf={ficheiro:'arq:'+cam+'/'+nome,nome};persistir();render();aviso('PDF arquivado em '+cam.replace(/\//g,'\\')+'\\'+nome);};inp.click();}
+/* ---------- contas correntes ---------- */
+function contaCorrente(cid){const docs=emitidos().filter(d=>d.clienteId===cid&&!anulado(d)).sort((a,b)=>(a.data||'').localeCompare(b.data||'')||a.numero.localeCompare(b.numero,'pt',{numeric:true}));
+ let saldo=0;const mov=docs.map(d=>{let deb=0,cred=0;if(ehDebito(d))deb=d.total;if(d.tipo==='NC')cred=d.total;if(ehRecibo(d))cred=d.total;if(d.tipo==='FR')cred=d.total;saldo=r2(saldo+deb-cred);return{d,deb,cred,saldo};});
+ const pend=docs.filter(d=>ehDebito(d)&&d.tipo!=='FR').map(d=>{const nc=docs.filter(x=>x.tipo==='NC'&&(x.refs||[]).includes(d.numero)).reduce((s,x)=>s+x.total,0);
+  const pg=docs.filter(ehRecibo).reduce((s,x)=>s+(x.liquida||[]).filter(l=>l.doc===d.numero).reduce((a,l)=>a+l.valor,0),0);return{d,nc:r2(nc),pago:r2(pg),pend:r2(d.total-nc-pg-(d.retencao||0))};}).filter(x=>x.pend>0.009);
+ return{docs,mov,pend,deb:r2(mov.reduce((s,m)=>s+m.deb,0)),cred:r2(mov.reduce((s,m)=>s+m.cred,0)),saldo};}
+function pagamentosDe(d){return emitidos().filter(x=>ehRecibo(x)&&!anulado(x)&&(x.liquida||[]).some(l=>l.doc===d.numero)).map(x=>({r:x,valor:(x.liquida||[]).filter(l=>l.doc===d.numero).reduce((s,l)=>s+l.valor,0)}));}
+const nomeCli=id=>{const c=clientesSaft()[id];return c?c.nome:id||'—';};
+/* ---------- interface ---------- */
+function linkDoc(d){return`<a onclick="verDocEmit('${d.id}')"><b>${esc(d.numero)}</b></a>${d.pdf?` <a class="pdf" title="Ver o PDF" onclick="verPDF('${d.id}')">PDF</a> <a title="Descarregar o PDF" onclick="verPDF('${d.id}',1)">⬇</a>`:` <a class="sub" title="Anexar o PDF deste documento" onclick="anexarPDF('${d.id}')">+PDF</a>`}`;}
+function vEmitidos(){const t=state.emTab||'docs';const n=emitidos().length;
+ const tabs=[['docs','Documentos'+(n?` (${n})`:'')],['cc','Contas correntes'],['imp','Importar do XD']];
+ return`<h1>Faturação emitida</h1><p class="sub">Faturas, recibos, notas de crédito e de débito emitidos pela MODIFICA no XD Gestão Comercial${DB.config.ultimoSaft?' · última importação em '+fmtData(DB.config.ultimoSaft):''}.</p>
+ <div class="tabs">${tabs.map(([k,l])=>`<a class="${t===k?'on':''}" onclick="state.emTab='${k}';state.emCli='';render()">${l}</a>`).join('')}</div>
+ ${t==='cc'?(state.emCli?vExtrato(state.emCli):vContasCorrentes()):t==='imp'?vImportarXD():vDocsEmit()}`;}
+function filtrosEmit(){return state.fem=state.fem||{ano:'',tipo:'',cli:'',obra:'',q:''};}
+function docsFiltrados(){const f=filtrosEmit();const q=normTxt(f.q||'');return emitidos().filter(d=>(!f.ano||String(d.data).startsWith(f.ano))&&(!f.tipo||d.tipo===f.tipo||(f.tipo==='REC'&&ehRecibo(d)))&&(!f.cli||d.clienteId===f.cli)&&(!f.obra||(f.obra==='-'?!d.obraId:d.obraId===f.obra))&&(!q||normTxt(d.numero+' '+nomeCli(d.clienteId)+' '+(d.linhas||[]).map(l=>l.desc).join(' ')).includes(q)))
+ .sort((a,b)=>(b.data||'').localeCompare(a.data||'')||b.numero.localeCompare(a.numero,'pt',{numeric:true}));}
+function vDocsEmit(){if(!emitidos().length)return`<div class="card">${vazio('Ainda não há documentos importados.')}<p><button class="btn" onclick="state.emTab='imp';render()">Importar do XD</button></p></div>`;
+ const f=filtrosEmit();const anos=[...new Set(emitidos().map(d=>String(d.data).slice(0,4)))].sort().reverse();const cls=Object.values(clientesSaft()).filter(c=>emitidos().some(d=>d.clienteId===c.id)).sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
+ const l=docsFiltrados();const tot=k=>r2(l.filter(d=>!anulado(d)).reduce((s,d)=>s+(d.tipo==='NC'?-1:1)*(ehRecibo(d)?0:d[k]),0));const semPdf=l.filter(d=>!d.pdf).length;
+ return`<div class="card"><div class="filtros">
+ <label>Ano<select onchange="state.fem.ano=this.value;render()"><option value="">Todos</option>${anos.map(a=>`<option ${f.ano===a?'selected':''}>${a}</option>`).join('')}</select></label>
+ <label>Tipo<select onchange="state.fem.tipo=this.value;render()"><option value="">Todos</option>${[['FT','Faturas'],['FR','Faturas-recibo'],['NC','Notas de crédito'],['ND','Notas de débito'],['REC','Recibos']].map(([v,t])=>`<option value="${v}" ${f.tipo===v?'selected':''}>${t}</option>`).join('')}</select></label>
+ <label>Cliente<select onchange="state.fem.cli=this.value;render()"><option value="">Todos</option>${cls.map(c=>`<option value="${esc(c.id)}" ${f.cli===c.id?'selected':''}>${esc(c.nome)}</option>`).join('')}</select></label>
+ <label>Obra<select onchange="state.fem.obra=this.value;render()"><option value="">Todas</option><option value="-" ${f.obra==='-'?'selected':''}>Sem obra</option>${DB.obras.map(o=>`<option value="${o.id}" ${f.obra===o.id?'selected':''}>${esc(nomeObra(o.id))}</option>`).join('')}</select></label>
+ <label>Procurar<input value="${esc(f.q)}" placeholder="número, cliente, descrição" onchange="state.fem.q=this.value;render()"></label></div>
+ <p class="sub">${l.length} documento(s) · faturado ${fmtE(tot('base'))} s/ IVA (${fmtE(tot('total'))} c/ IVA)${semPdf?` · <b>${semPdf}</b> sem PDF — <a onclick="procurarPDFs()">procurar no arquivo</a>`:''}</p>
+ <div class="rolar"><table class="t"><thead><tr><th>Data</th><th>Documento</th><th>Tipo</th><th>Cliente</th><th>Obra</th><th class="n">S/ IVA</th><th class="n">Total</th><th class="n">Por receber</th></tr></thead><tbody>
+ ${l.map(d=>{const p=ehDebito(d)&&d.tipo!=='FR'&&!anulado(d)?r2(d.total-emitidos().filter(x=>x.tipo==='NC'&&!anulado(x)&&(x.refs||[]).includes(d.numero)).reduce((s,x)=>s+x.total,0)-pagamentosDe(d).reduce((s,x)=>s+x.valor,0)-(d.retencao||0)):0;
+  return`<tr class="${anulado(d)?'anul':''}"><td>${fmtData(d.data)}</td><td>${linkDoc(d)}</td><td>${esc(TIPO_EMIT[d.tipo]||d.tipo)}${anulado(d)?' <span class="neg">anulado</span>':''}</td><td><a onclick="state.emTab='cc';state.emCli='${esc(d.clienteId)}';render()">${esc(nomeCli(d.clienteId))}</a></td>
+  <td>${d.obraId?`<a onclick="abrirObra('${d.obraId}')">${esc(nomeObra(d.obraId))}</a>`:'<span class="sub">—</span>'}</td><td class="n">${ehRecibo(d)?'':fmtE((d.tipo==='NC'?-1:1)*d.base)}</td><td class="n">${fmtE((d.tipo==='NC'?-1:1)*d.total)}</td><td class="n">${p>0.009?`<b>${fmtE(p)}</b>`:''}</td></tr>`;}).join('')}</tbody></table></div></div>`;}
+function vContasCorrentes(){const ids=[...new Set(emitidos().map(d=>d.clienteId))];if(!ids.length)return`<div class="card">${vazio('Importe primeiro o SAF-T do XD.')}</div>`;
+ const l=ids.map(id=>({id,cc:contaCorrente(id)})).filter(x=>x.cc.docs.length).sort((a,b)=>b.cc.saldo-a.cc.saldo||nomeCli(a.id).localeCompare(nomeCli(b.id),'pt'));const tot=l.reduce((s,x)=>s+x.cc.saldo,0);
+ return`<div class="card"><div class="card-h"><h2>Contas correntes de clientes</h2><button class="btn sec" onclick="exportarCC()">Exportar Excel</button></div>
+ <p class="sub">Saldo = faturas e notas de débito − notas de crédito − recibos (valores com IVA). Total por receber: <b>${fmtE(tot)}</b></p>
+ <div class="rolar"><table class="t"><thead><tr><th>Cliente</th><th>NIF</th><th>Obra(s)</th><th class="n">Débito</th><th class="n">Crédito</th><th class="n">Saldo</th><th class="n">Faturas pendentes</th></tr></thead><tbody>
+ ${l.map(({id,cc})=>{const c=clientesSaft()[id]||{};const obs=[...new Set(cc.docs.map(d=>d.obraId).filter(Boolean))];return`<tr class="cl" onclick="state.emCli='${esc(id)}';render()"><td><b>${esc(c.nome||id)}</b></td><td>${esc(c.nif||'')}</td><td>${obs.map(o=>esc(nomeObra(o))).join(', ')||'<span class="sub">—</span>'}</td>
+ <td class="n">${fmtE(cc.deb)}</td><td class="n">${fmtE(cc.cred)}</td><td class="n"><b class="${cc.saldo>0.009?'neg':''}">${fmtE(cc.saldo)}</b></td><td class="n">${cc.pend.length||''}</td></tr>`;}).join('')}</tbody></table></div></div>`;}
+function vExtrato(id){const c=clientesSaft()[id]||{id,nome:id};const cc=contaCorrente(id);const ob=(DB.config.clienteObra||{})[id]||'';
+ return`<p><a onclick="state.emCli='';render()">← Contas correntes</a></p><div class="card"><div class="card-h"><h2>${esc(c.nome)}</h2><div class="acoes"><button class="btn sec" onclick="exportarCC('${esc(id)}')">Exportar Excel</button><button class="btn sec" onclick="window.print()">Imprimir</button></div></div>
+ <p class="sub">NIF ${esc(c.nif||'—')} · ${esc(c.morada||'')}</p>
+ <div class="kpis">${kpi('Débito',fmtE(cc.deb),'faturas e notas de débito')}${kpi('Crédito',fmtE(cc.cred),'recibos e notas de crédito')}${kpi('Saldo',fmtE(cc.saldo),cc.saldo>0.009?'por receber':'em dia')}</div>
+ <p><label>Obra deste cliente <select onchange="ligarClienteObra('${esc(id)}',this.value)"><option value="">— nenhuma / várias —</option>${DB.obras.map(o=>`<option value="${o.id}" ${ob===o.id?'selected':''}>${esc(nomeObra(o.id))}</option>`).join('')}</select></label> <span class="sub">Os documentos deste cliente sem obra passam para a obra escolhida.</span></p></div>
+ ${cc.pend.length?`<div class="card"><h2>Faturas pendentes</h2><table class="t"><thead><tr><th>Data</th><th>Documento</th><th class="n">Total</th><th class="n">Notas de crédito</th><th class="n">Recebido</th><th class="n">Por receber</th><th class="n">Dias</th></tr></thead><tbody>
+ ${cc.pend.map(p=>`<tr><td>${fmtData(p.d.data)}</td><td>${linkDoc(p.d)}</td><td class="n">${fmtE(p.d.total)}</td><td class="n">${p.nc?fmtE(-p.nc):''}</td><td class="n">${p.pago?fmtE(p.pago):''}</td><td class="n"><b>${fmtE(p.pend)}</b></td><td class="n">${Math.max(0,Math.round((Date.now()-new Date(p.d.data+'T12:00:00'))/864e5))}</td></tr>`).join('')}</tbody></table></div>`:''}
+ <div class="card"><h2>Extrato de conta corrente</h2><div class="rolar"><table class="t"><thead><tr><th>Data</th><th>Documento</th><th>Tipo</th><th>Obra</th><th class="n">Débito</th><th class="n">Crédito</th><th class="n">Saldo</th></tr></thead><tbody>
+ ${cc.mov.map(m=>`<tr><td>${fmtData(m.d.data)}</td><td>${linkDoc(m.d)}</td><td>${esc(TIPO_EMIT[m.d.tipo]||m.d.tipo)}</td><td>${m.d.obraId?esc(nomeObra(m.d.obraId)):''}</td><td class="n">${m.deb?fmtE(m.deb):''}</td><td class="n">${m.cred?fmtE(m.cred):''}</td><td class="n">${fmtE(m.saldo)}</td></tr>`).join('')}
+ <tr class="tot"><td colspan="4">Totais</td><td class="n">${fmtE(cc.deb)}</td><td class="n">${fmtE(cc.cred)}</td><td class="n">${fmtE(cc.saldo)}</td></tr></tbody></table></div></div>`;}
+function ligarClienteObra(cid,oid){DB.config.clienteObra=DB.config.clienteObra||{};if(oid)DB.config.clienteObra[cid]=oid;else delete DB.config.clienteObra[cid];
+ let n=0;if(oid)emitidos().forEach(d=>{if(d.clienteId===cid&&!d.obraId){d.obraId=oid;n++;}});persistir();render();if(n)aviso(n+' documento(s) associados à obra '+nomeObra(oid));}
+function verDocEmit(id){const d=emitidos().find(x=>x.id===id);const c=clientesSaft()[d.clienteId]||{};const pg=pagamentosDe(d);
+ const ncs=emitidos().filter(x=>x.tipo==='NC'&&(x.refs||[]).includes(d.numero));const ref=n=>{const x=emitidos().find(y=>y.numero===n);return x?`<a onclick="verDocEmit('${x.id}')">${esc(n)}</a>`:esc(n);};
+ fecharModal();document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><form class="modal" id="mform" style="width:760px" onsubmit="return false"><h2>${esc(TIPO_EMIT[d.tipo]||d.tipo)} ${esc(d.numero)}${anulado(d)?' <span class="neg">(anulado)</span>':''}</h2>
+ <p>${d.pdf?`<button type="button" class="btn" onclick="verPDF('${d.id}')">Ver PDF</button> <button type="button" class="btn sec" onclick="verPDF('${d.id}',1)">Descarregar PDF</button> <span class="sub">${esc(d.pdf.ficheiro.slice(4).replace(/\//g,'\\'))}</span>`:`<span class="sub">Sem PDF no arquivo.</span> <button type="button" class="btn sec" onclick="anexarPDF('${d.id}')">Anexar PDF…</button>`}</p>
+ <table class="t"><tbody><tr><td>Data</td><td>${fmtData(d.data)}</td></tr><tr><td>Cliente</td><td><b>${esc(c.nome||d.clienteId)}</b> · NIF ${esc(c.nif||'')}</td></tr>${d.atcud?`<tr><td>ATCUD</td><td>${esc(d.atcud)}</td></tr>`:''}${d.meio?`<tr><td>Meio de pagamento</td><td>${esc(MECANISMO[d.meio]||d.meio)}</td></tr>`:''}
+ ${(d.refs||[]).length?`<tr><td>Referente a</td><td>${d.refs.map(ref).join(', ')}</td></tr>`:''}${(d.liquida||[]).length?`<tr><td>Liquida</td><td>${d.liquida.map(l=>ref(l.doc)+' ('+fmtE(l.valor)+')').join(', ')}</td></tr>`:''}
+ ${pg.length?`<tr><td>Recebimentos</td><td>${pg.map(p=>`<a onclick="verDocEmit('${p.r.id}')">${esc(p.r.numero)}</a> de ${fmtData(p.r.data)}: ${fmtE(p.valor)}`).join('<br>')}</td></tr>`:''}
+ ${ncs.length?`<tr><td>Notas de crédito</td><td>${ncs.map(x=>`<a onclick="verDocEmit('${x.id}')">${esc(x.numero)}</a>: ${fmtE(x.total)}`).join('<br>')}</td></tr>`:''}
+ <tr><td>Obra</td><td><select id="emObra"><option value="">— sem obra —</option>${DB.obras.map(o=>`<option value="${o.id}" ${d.obraId===o.id?'selected':''}>${esc(nomeObra(o.id))}</option>`).join('')}</select></td></tr></tbody></table>
+ ${(d.linhas||[]).length?`<h3>Linhas</h3><div class="rolar"><table class="t"><thead><tr><th>Descrição</th><th class="n">Qt.</th><th class="n">P. unit.</th><th class="n">S/ IVA</th><th class="n">IVA</th></tr></thead><tbody>${d.linhas.map(l=>`<tr><td>${esc(l.desc)}</td><td class="n">${fmtN(l.qt,2)} ${esc(l.un||'')}</td><td class="n">${fmtE(l.pu)}</td><td class="n">${fmtE(l.base)}</td><td class="n">${fmtN(l.taxa,0)}%</td></tr>`).join('')}</tbody></table></div>`:''}
+ <table class="t"><tbody><tr><td>Total sem IVA</td><td class="n">${fmtE(d.base)}</td></tr><tr><td>IVA</td><td class="n">${fmtE(d.iva)}</td></tr>${d.retencao?`<tr><td>Retenção na fonte</td><td class="n">${fmtE(-d.retencao)}</td></tr>`:''}<tr class="tot"><td>Total</td><td class="n">${fmtE(d.total)}</td></tr></tbody></table>
+ <div class="mbtns"><span style="flex:1"></span><button type="button" class="btn sec" onclick="fecharModal()">Fechar</button><button type="button" class="btn" id="mOk">Guardar</button></div></form></div>`);
+ document.getElementById('mOk').onclick=()=>{d.obraId=document.getElementById('emObra').value;fecharModal();persistir();render();};}
+function vImportarXD(){const cfg=arqCfg();const ligado=NUVEM||arqHandle;
+ return`<div class="grid2"><div class="card"><h2>1. Exportar do XD</h2><p>No <b>XD Gestão Comercial</b>, exporte o ficheiro <b>SAF-T (PT)</b> do período que quer trazer (por exemplo, o ano inteiro ou o mês que acabou). É o mesmo ficheiro que se envia à AT e ao contabilista.</p>
+ <p class="sub">Pode importar o mesmo período várias vezes: os documentos já importados são atualizados, não ficam repetidos. As associações às obras e os PDFs mantêm-se.</p>
+ <h2>2. Importar aqui</h2><div class="upload"><input type="file" id="fichSaft" accept=".xml,text/xml" multiple><button class="btn" onclick="importarSaft(document.getElementById('fichSaft').files)">Importar</button></div>
+ <p class="sub">O ficheiro fica guardado em <code>PK_MODIFICA\\${esc(cfg.saft.replace(/\//g,'\\'))}</code>.</p></div>
+ <div class="card"><h2>Arquivo dos PDFs</h2><p>${ligado?`Pasta <b>PK_MODIFICA</b> ligada.`:'<span class="neg">Pasta PK_MODIFICA ainda não ligada.</span>'} ${NUVEM?'':`<button class="btn ${ligado?'sec':''}" onclick="ligarArquivo()">${ligado?'Mudar…':'Ligar PK_MODIFICA…'}</button>`}</p>
+ <p>Os PDFs são procurados pelo número do documento (por ex. <code>FAC 1/72</code> → <code>FAC 1_72.pdf</code> ou <code>FAC 1-72.pdf</code>) nestas pastas:</p>
+ <table class="t"><tbody>${[['FT','Faturas'],['NC','Notas de crédito'],['ND','Notas de débito'],['RG','Recibos'],['saft','Ficheiros SAF-T']].map(([k,l])=>`<tr><td>${l}</td><td><input class="arqcam" data-k="${k}" value="${esc(cfg[k])}" style="width:100%"></td></tr>`).join('')}</tbody></table>
+ <p class="sub">{ano} é substituído pelo ano do documento. Os PDFs que faltarem podem ser anexados documento a documento (ficam gravados na pasta certa com o nome do número).</p>
+ <p><button class="btn sec" onclick="gravarArqCfg()">Gravar pastas</button> <button class="btn" onclick="procurarPDFs()">Procurar PDFs agora</button></p></div></div>`;}
+function gravarArqCfg(){const c={};document.querySelectorAll('.arqcam').forEach(i=>{c[i.dataset.k]=i.value.trim().replace(/\\/g,'/');});if(c.FT){c.FS=c.FR=c.FT;}if(c.RG)c.RC=c.RG;DB.config.arquivoEmit=c;persistir();aviso('Pastas gravadas.');}
+function exportarCC(cid){const ids=cid?[cid]:[...new Set(emitidos().map(d=>d.clienteId))];const L=[['Cliente','NIF','Data','Documento','Tipo','Obra','Débito','Crédito','Saldo']];
+ ids.forEach(id=>{const c=clientesSaft()[id]||{};contaCorrente(id).mov.forEach(m=>L.push([c.nome||id,c.nif||'',fmtData(m.d.data),m.d.numero,TIPO_EMIT[m.d.tipo]||m.d.tipo,m.d.obraId?nomeObra(m.d.obraId):'',m.deb?fmtInput(m.deb):'',m.cred?fmtInput(m.cred):'',fmtInput(m.saldo)]));});
+ baixarCSV('conta_corrente'+(cid?'_'+slug(nomeCli(cid)):'')+'_'+hoje()+'.csv',L);}
+/* resumo na obra (separador Faturação) */
+function cartaoEmitidosObra(o){const l=emitidos().filter(d=>d.obraId===o.id&&!anulado(d)).sort((a,b)=>(a.data||'').localeCompare(b.data||''));
+ if(!l.length)return`<div class="card"><h2>Documentos emitidos no XD</h2><p class="sub">Ainda não há documentos do XD associados a esta obra. Em <a onclick="ir('emitidos')">Faturação emitida</a>, importe o SAF-T e associe o cliente a esta obra.</p></div>`;
+ const fat=r2(l.filter(ehDebito).reduce((s,d)=>s+d.base,0)-l.filter(d=>d.tipo==='NC').reduce((s,d)=>s+d.base,0));const fatT=r2(l.filter(ehDebito).reduce((s,d)=>s+d.total,0)-l.filter(d=>d.tipo==='NC').reduce((s,d)=>s+d.total,0));
+ const rec=r2(l.filter(d=>ehRecibo(d)||d.tipo==='FR').reduce((s,d)=>s+d.total,0));
+ return`<div class="card"><h2>Documentos emitidos no XD</h2><div class="kpis">${kpi('Faturado (XD)',fmtE(fat),'sem IVA · '+fmtE(fatT)+' com IVA')}${kpi('Recebido',fmtE(rec),'com IVA')}${kpi('Por receber',fmtE(r2(fatT-rec)),'com IVA')}</div>
+ <div class="rolar"><table class="t"><thead><tr><th>Data</th><th>Documento</th><th>Tipo</th><th>Cliente</th><th class="n">S/ IVA</th><th class="n">Total</th></tr></thead><tbody>${l.map(d=>`<tr><td>${fmtData(d.data)}</td><td>${linkDoc(d)}</td><td>${esc(TIPO_EMIT[d.tipo]||d.tipo)}</td><td>${esc(nomeCli(d.clienteId))}</td><td class="n">${ehRecibo(d)?'':fmtE((d.tipo==='NC'?-1:1)*d.base)}</td><td class="n">${fmtE((d.tipo==='NC'?-1:1)*d.total)}</td></tr>`).join('')}</tbody></table></div></div>`;}
 
 </script>
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
