@@ -111,7 +111,7 @@ table.ponto .prev{color:#8a6d1f;font-style:italic}
  .btn{padding:10px 14px}
  input,select,textarea{font-size:16px!important}
 }
-@media print{@page{size:A4;margin:0}body.printing #print .folha{box-shadow:none;margin:0;page-break-after:always}body.printing #app,body.printing .ov{display:none!important}body.printing #print{display:block}body{background:#fff}#print .kpis{grid-template-columns:repeat(3,1fr)}#print .card,#print .kpi{border-color:#ccc;break-inside:avoid}}
+@media print{@page{size:A4;margin:0}body.printing #print .folha{box-shadow:none;margin:0;page-break-after:always}body.printing #app,body.printing .ov,body.printing #toast{display:none!important}body.printing #print{display:block}body{background:#fff}#print .kpis{grid-template-columns:repeat(3,1fr)}#print .card,#print .kpi{border-color:#ccc;break-inside:avoid}}
 
 /* ---- Processo K ---- */
 aside{background:#2a1416}nav a:hover{background:#3d2023}nav a.on{background:#5a2a2e;border-left-color:#ff8f86}.logo{color:#fff}.logo b{color:#ff6b5e}
@@ -221,7 +221,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='1.1';
+const VERSAO_APP='1.2';
 
 /* =========================================================
    Gestão de Processos — PROCESSO K (aplicação local, um só ficheiro)
@@ -790,7 +790,9 @@ async function gerarPH(){const ph=state.phEd;const F=faltasPH(ph);if(F.length&&!
   render();aviso(`Documento gravado${doc.ficheiro.startsWith('arq:')?' em '+esc(cam.replace(/\//g,'\\')):''}. <a onclick="abrirDocId('${doc.id}',true)">Abrir no Word</a> · <a onclick="partilharDocId('${doc.id}')">Partilhar</a>`,15000);}
  catch(e){console.error(e);alert('Não foi possível gerar o documento: '+e.message);}}
 
-/* ---------- ver / imprimir com o papel timbrado ---------- */
+/* ---------- ver / imprimir com o papel timbrado ----------
+   O papel timbrado é a imagem de página inteira do cabeçalho do Modelo_PH.docx. Margens do texto: 30 mm em cima
+   (título da empresa até 23 mm) e 54 mm em baixo (logótipo PROCESSO K a partir de 247 mm e rodapé com a morada). */
 let TIMBRADO=null;
 async function papelTimbrado(){if(TIMBRADO!==null)return TIMBRADO;try{const z=await JSZip.loadAsync(await lerModelo('Modelo_PH.docx'));const r=await z.file('word/_rels/header1.xml.rels').async('string');const m=/Target="media\/([^"]+)"/.exec(r);
  const f=m?'word/media/'+m[1]:Object.keys(z.files).filter(n=>n.startsWith('word/media/')).sort((a,b)=>z.files[b]._data.uncompressedSize-z.files[a]._data.uncompressedSize)[0];
@@ -814,10 +816,10 @@ function htmlPH(ph,ass){const c=ctxPH(ph);let n=0;const gs=c.grupos;
  <div style="text-align:right;margin-top:10mm">${ass?`<img src="${ass}" style="width:50mm"><br>`:''}Ricardo Pereira<br>(Diretor Geral)</div></div>`;}
 const subHTML=s=>`<div style="border:1px solid #000;padding:2px 6px;display:flex;justify-content:space-between;font-weight:bold;margin-top:8px"><span>${esc(s.S_LABEL)}</span><span>= ${esc(s.S_VALOR)}</span></div><p style="margin:6px 0 10px"><b>São:</b> ${esc(s.S_EXT)}</p>`;
 async function mostrarImpressao(html,titulo){const fundo=await papelTimbrado();
- document.getElementById('print').innerHTML=`<style>#print .pagina{font:10pt Arial,sans-serif;color:#000}#print .quebra{break-before:page}#print .fundo{position:fixed;left:0;top:0;width:210mm;height:297mm;z-index:-1}#print table.doc{width:100%;border-collapse:collapse}#print table.doc td{padding:0 20mm}#print thead td{height:42mm}#print tfoot td{height:30mm}</style>
+ document.getElementById('print').innerHTML=`<style>#print .pagina{font:10pt Arial,sans-serif;color:#000}#print .quebra{break-before:page}#print{-webkit-print-color-adjust:exact;print-color-adjust:exact}#print .fundo{position:fixed;left:0;top:0;width:210mm;height:297mm;z-index:-1}#print table.doc{width:100%;border-collapse:collapse}#print table.doc td{padding:0 20mm}#print thead td{height:30mm}#print tfoot td{height:54mm}</style>
  ${fundo?`<img class="fundo" src="${fundo}">`:''}<table class="doc"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td>${html}</td></tr></tbody></table>`;
  fecharModal();document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><div class="modal" style="width:900px;background:#eceff3"><div class="card-h"><h2>${esc(titulo)}</h2><div class="acoes"><button class="btn" onclick="imprimirAgora()">Imprimir / guardar PDF</button><button class="btn sec" onclick="fecharModal()">Fechar</button></div></div>
- <p class="sub">Na janela de impressão escolha "Guardar como PDF" para ter o PDF. Use margens "Nenhuma" e ative "Gráficos de fundo".</p><div class="folha" style="${fundo?`background-image:url(${fundo})`:''};padding:42mm 20mm 30mm">${html.replace(/class="pagina quebra"/,'class="pagina" style="border-top:2px dashed #ccc;margin-top:20mm;padding-top:10mm"')}</div></div></div>`);}
+ <p class="sub">Na janela de impressão escolha "Guardar como PDF" para ter o PDF. Use margens "Nenhuma" e ative "Gráficos de fundo".</p><div class="folha" style="${fundo?`background-image:url(${fundo})`:''};padding:30mm 20mm 54mm">${html.replace(/class="pagina quebra"/,'class="pagina" style="border-top:2px dashed #ccc;margin-top:20mm;padding-top:10mm"')}</div></div></div>`);}
 function imprimirAgora(){document.body.classList.add('printing');const fim=()=>{document.body.classList.remove('printing');window.removeEventListener('afterprint',fim);};window.addEventListener('afterprint',fim);window.print();}
 async function verPH(){const ph=state.phEd;await mostrarImpressao(htmlPH(ph,await imagemAssinatura()),ph.ref);}
 
