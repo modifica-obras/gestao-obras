@@ -71,6 +71,9 @@ details{border-top:1px solid var(--ln);padding:10px 0}details summary{cursor:poi
 td.mud{background:#fff6dc}.rolar{overflow-x:auto}details summary{cursor:pointer;color:#2f6db5;margin:10px 0}
 a.pdf{font-size:11px;font-weight:600;background:#fde8e6;color:#b42318;border-radius:4px;padding:1px 5px;margin-left:4px}tr.anul td{opacity:.55;text-decoration:line-through}tr.anul td:nth-child(3){text-decoration:none}
 .linDoc{display:grid;grid-template-columns:3fr .6fr .6fr 1fr .9fr auto;gap:6px;align-items:center;margin-bottom:6px}@media(max-width:760px){.linDoc{grid-template-columns:1fr 1fr 1fr}.linDoc .l-desc{grid-column:1/-1}}
+.lp{display:grid;grid-template-columns:1.6fr 1fr 1.2fr .5fr 1.6fr auto;gap:6px;align-items:center;padding:6px 4px;border-bottom:1px solid #eef0f2}.lp:not(.on){opacity:.65}.lp .sub{font-size:11px}
+@media(max-width:760px){.lp{grid-template-columns:1fr 1fr}.lp-n{grid-column:1/-1}.lp-o{grid-column:1/-1}}
+table.ponto td,table.ponto th{padding:3px 4px;font-size:12px;min-width:22px}table.ponto td{cursor:pointer}table.ponto .fds{background:#f3f1ea}table.ponto .fer{background:#fde8e6}.aviso-ponto{border-left:4px solid #e2652b;display:flex;gap:12px;align-items:center;justify-content:space-between}
 .pessoa{border:1px solid #e3e6ea;border-radius:8px;padding:8px 10px;margin-bottom:6px}.pessoa.on{border-color:#2f6db5;background:#f3f8fe}.p-op{display:flex;gap:6px;margin-top:6px}.pessoa:not(.on) .p-op{display:none}
 .extra{display:grid;grid-template-columns:2fr .8fr .8fr 1fr auto;gap:6px;align-items:center;margin-bottom:6px}.previa{margin:10px 0}.previa .t td{padding:4px 6px}
 @media(max-width:760px){.extra{grid-template-columns:1fr 1fr}.extra .x-desc{grid-column:1/-1}}
@@ -196,7 +199,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.8';
+const VERSAO_APP='8.9';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -246,7 +249,7 @@ const idb={db:null,
 /* ---------- base de dados ---------- */
 function novaBD(){return{versao:1,config:{empresa:'',padraoCodigo:'OM_{nnn}',numeracaoAnual:'Não',estruturaPastas:null,pastaObrasCaminho:'',baseRateio:'custos',categorias:CAT_PADRAO.slice(),catEncargos:CAT_ENC_PADRAO.slice()},obras:[],custos:[],autos:[],encargos:[],trabalhadores:[],orcamentos:[]};}
 function normalizar(d){const n=novaBD();d=d&&typeof d==='object'?d:{};const r=Object.assign(n,d);r.config=Object.assign(novaBD().config,d.config||{});
- ['obras','custos','autos','encargos','trabalhadores','orcamentos','entidades','emitidos','liquidacoes'].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[];});if(!r.clientesSaft||typeof r.clientesSaft!=='object')r.clientesSaft={};r.orcamentos.forEach(o=>{o.docs=o.docs||[];});
+ ['obras','custos','autos','encargos','trabalhadores','orcamentos','entidades','emitidos','liquidacoes','ponto'].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[];});if(!r.clientesSaft||typeof r.clientesSaft!=='object')r.clientesSaft={};r.orcamentos.forEach(o=>{o.docs=o.docs||[];});
  if(Array.isArray(r.config.estruturaPastas)&&!r.config.estruturaPastas.some(x=>x.includes('\\')))r.config.estruturaPastas=null;
  if(Array.isArray(r.config.estruturaOrc)&&!r.config.estruturaOrc.some(x=>/Atual/.test(x)))r.config.estruturaOrc=null;
  if(r.config.padraoCodigo==='OM{n}.{dd}.{mm}.{aaaa}'){r.config.padraoCodigo='OM_{nnn}';r.config.numeracaoAnual='Não';}
@@ -332,16 +335,16 @@ async function copiarAnexos(novo){let falhas=0;for(const o of DB.obras.concat(DB
  const cam=d.ficheiro.startsWith('idb:')?'anexos/'+slug(o.codigo||o.nome)+'/'+d.id.slice(-6)+'_'+d.nome.replace(/[\\/:*?"<>|]/g,'_'):d.ficheiro;await escreverCaminho(novo,cam,b);d.ficheiro=cam;}catch(e){falhas++;}}
  if(falhas)alert(falhas+' anexo(s) não puderam ser copiados.');}
 async function usarLocal(){modo='local';await idb.put('kv','modo','local');const t=await idb.get('kv','dados');DB=normalizar(t?JSON.parse(t):null);arrancar();}
-function arrancar(){render();if(!window.__syncXDAgendado){window.__syncXDAgendado=1;if(typeof agendarSyncXD==='function')agendarSyncXD();}estadoGrav(ultimoEstado||'Dados carregados');if(entradaHandle)lerFila(false).then(ok=>{if(ok)render();});}
+function arrancar(){render();if(!window.__syncXDAgendado){window.__syncXDAgendado=1;verificarLinkPonto();if(typeof agendarSyncXD==='function')agendarSyncXD();}estadoGrav(ultimoEstado||'Dados carregados');if(entradaHandle)lerFila(false).then(ok=>{if(ok)render();});}
 
 /* ---------- navegação ---------- */
-function render(){const np=entradaHandle?pendentes().length:0;const nav=[['painel','Painel'],['entrada','Caixa de entrada'+(np?` <span class="cont">${np}</span>`:'')],['orcamentos','Orçamentos'],['obras','Obras'],['custos','Custos'],['encargos','Encargos gerais'],['entidades','Entidades'],['emitidos','Faturação emitida'],['config','Configurações']];
+function render(){const np=entradaHandle?pendentes().length:0;const nav=[['painel','Painel'],['entrada','Caixa de entrada'+(np?` <span class="cont">${np}</span>`:'')],['orcamentos','Orçamentos'],['obras','Obras'],['custos','Custos'],['encargos','Encargos gerais'],['entidades','Entidades'],['emitidos','Faturação emitida'],['ponto','Registo de ponto'],['config','Configurações']];
  const atual=state.view==='obra'?'obras':state.view==='orcamento'?'orcamentos':state.view;
  const titulo=(nav.find(n=>n[0]===atual)||['','Gestão de Obras'])[1].replace(/<[^>]+>/g,'').replace(/\d+$/,'').trim();
  document.getElementById('app').innerHTML=`<div class="layout"><header class="topo"><a class="menu" onclick="document.body.classList.toggle('menu-aberto')">☰</a><b>${esc(titulo)}</b>${np?`<a class="cont" onclick="ir('entrada')">${np}</a>`:''}</header>
- <aside onclick="if(event.target.tagName==='A')document.body.classList.remove('menu-aberto')"><div class="logo">Gestão de Obras<small>${esc(DB.config.empresa||'')}</small></div><nav>${nav.map(([k,l])=>`<a class="${atual===k?'on':''}" onclick="ir('${k}')">${l}</a>`).join('')}${entradaHandle?`<a onclick="novaDespesa()">＋ Nova despesa (foto ou ficheiro)</a>`:''}<a onclick="formDespesaManual()">＋ Despesa sem fatura</a><a onclick="formDiasTrabalho()">＋ Dias de trabalho</a>${NUVEM&&NUV.msal?'<a class="sair" onclick="sairNuvem()">⎋ Sair (terminar sessão)</a>':''}</nav>
+ <aside onclick="if(event.target.tagName==='A')document.body.classList.remove('menu-aberto')"><div class="logo">Gestão de Obras<small>${esc(DB.config.empresa||'')}</small></div><nav>${nav.map(([k,l])=>`<a class="${atual===k?'on':''}" onclick="ir('${k}')">${l}</a>`).join('')}${entradaHandle?`<a onclick="novaDespesa()">＋ Nova despesa (foto ou ficheiro)</a>`:''}<a onclick="formDespesaManual()">＋ Despesa sem fatura</a><a onclick="formRegistoDiario()">＋ Registo de ponto (hoje)</a><a onclick="formDiasTrabalho()">＋ Dias de trabalho</a>${NUVEM&&NUV.msal?'<a class="sair" onclick="sairNuvem()">⎋ Sair (terminar sessão)</a>':''}</nav>
  <div class="grav" id="grav"></div><div class="local">${NUVEM?'OneDrive da Processo K'+(NUV.conta?'<br>'+esc(NUV.conta.username||''):'')+(NUV.msal?' · <a onclick="sairNuvem()">sair</a>':''):modo==='pasta'?'Pasta: '+esc(dirHandle.name):'Dados só neste navegador'}<br>Versão ${typeof VERSAO_APP!=='undefined'?VERSAO_APP:''}</div></aside><main>${vista()}</main>${botaoNovaDespesa()}</div>`;estadoGrav(ultimoEstado);}
-function vista(){switch(state.view){case'entrada':return vEntrada();case'orcamentos':return vOrcamentos();case'orcamento':return vOrcamento();case'obras':return vObras();case'obra':return vObra();case'custos':return vCustos();case'encargos':return vEncargos();case'trabalhadores':state.fe={tipo:'Trabalhador',q:'',conf:false};return vEntidades();case'entidades':return vEntidades();case'emitidos':return vEmitidos();case'config':return vConfig();default:return vPainel();}}
+function vista(){switch(state.view){case'entrada':return vEntrada();case'orcamentos':return vOrcamentos();case'orcamento':return vOrcamento();case'obras':return vObras();case'obra':return vObra();case'custos':return vCustos();case'encargos':return vEncargos();case'trabalhadores':state.fe={tipo:'Trabalhador',q:'',conf:false};return vEntidades();case'entidades':return vEntidades();case'emitidos':return vEmitidos();case'ponto':return vPonto();case'config':return vConfig();default:return vPainel();}}
 function ir(v){state.view=v;render();window.scrollTo(0,0);}
 function abrirObra(id){state.view='obra';state.obraId=id;state.obraTab='resumo';render();window.scrollTo(0,0);}
 function tabObra(t){state.obraTab=t;render();}
@@ -352,7 +355,7 @@ function vPainel(){const r=calcularRateio(),m=hoje().slice(0,7);const ativas=DB.
  const cart=ativas.reduce((s,o)=>s+contrato(o),0),porFat=ativas.reduce((s,o)=>s+contrato(o)-faturado(o.id),0);
  const nI=Object.entries(r.meses).filter(([,x])=>x.naoImputado>0).sort();
  const lista=DB.obras.filter(o=>o.estado!=='Cancelada'&&o.estado!=='Concluída').sort(ordemObras);
- return`<h1>Painel</h1><div class="kpis">${kpi('Obras ativas',ativas.length,'adjudicadas e em curso')}${kpi('Valor em carteira',fmtE(cart),'contratos das obras ativas')}${kpi('Por faturar',fmtE(porFat),'nas obras ativas')}${kpi('Custos diretos',fmtE(cMes),fmtMes(m))}${kpi('Encargos gerais',fmtE(eMes),fmtMes(m))}</div>
+ return avisoPontoHoje()+`<h1>Painel</h1><div class="kpis">${kpi('Obras ativas',ativas.length,'adjudicadas e em curso')}${kpi('Valor em carteira',fmtE(cart),'contratos das obras ativas')}${kpi('Por faturar',fmtE(porFat),'nas obras ativas')}${kpi('Custos diretos',fmtE(cMes),fmtMes(m))}${kpi('Encargos gerais',fmtE(eMes),fmtMes(m))}</div>
  ${nI.length?`<div class="aviso">Há encargos gerais por imputar em ${nI.map(([k,x])=>fmtMes(k)+' ('+fmtE(x.naoImputado)+')').join(', ')}: nesse mês nenhuma obra tem ${{custos:'custos',faturacao:'faturação',horas:'horas de mão de obra'}[DB.config.baseRateio]} registados.</div>`:''}
  <div class="card"><div class="card-h"><h2>Obras em andamento</h2><button class="btn" onclick="formObra()">+ Nova obra</button></div>${tabelaObras(lista,r)}</div>`;}
 function tabelaObras(l,r){if(!l.length)return vazio('Sem obras. Crie a primeira em “+ Nova obra”.');
@@ -1674,7 +1677,7 @@ function custoHoraDe(e){if(!e)return 0;if(e.contrato&&e.vinculado==='Sim'&&num(e
 /* ---------- secção "contrato" na ficha do trabalhador ---------- */
 function htmlContrato(e){const c=Object.assign({},e.contrato||{});const g=rhCfg();
  return`<div id="secContrato"><h3>Ligação à MODIFICA e custo por hora</h3>
- <div class="campos"><label class="campo"><span>Trabalhador vinculado à MODIFICA?</span><select name="vinculado"><option value="Sim" ${e.vinculado!=='Não'?'selected':''}>Sim — contrato de trabalho com a MODIFICA</option><option value="Não" ${e.vinculado==='Não'?'selected':''}>Não — independente / prestador / de outra empresa</option></select></label>
+ <div class="campos"><label class="campo"><span>N.º (registo de ponto)</span><input name="numeroPonto" value="${esc(e.numeroPonto||'')}"></label><label class="campo"><span>Trabalhador vinculado à MODIFICA?</span><select name="vinculado"><option value="Sim" ${e.vinculado!=='Não'?'selected':''}>Sim — contrato de trabalho com a MODIFICA</option><option value="Não" ${e.vinculado==='Não'?'selected':''}>Não — independente / prestador / de outra empresa</option></select></label>
  <label class="campo"><span>Custo por hora (fixo)</span><input name="custoHoraManual" inputmode="decimal" placeholder="deixe vazio para calcular" value="${c.custoHoraManual?esc(fmtInput(num(c.custoHoraManual))):''}"><small>Se preencher, é este o valor usado.</small></label></div>
  <div id="blocoVinc"><div class="campos"><label class="campo larg"><span>Categoria (tabela da construção)</span><select name="categoria"><option value="">— escolher para preencher o salário mínimo da categoria —</option>${TABELA_CCT.linhas.map(([n,v])=>`<option value="${esc(n)}" data-v="${v}" ${c.categoria===n?'selected':''}>${esc(n)} — ${fmtE(v)}</option>`).join('')}</select><small>${esc(TABELA_CCT.fonte)}</small></label>
  <label class="campo"><span>Salário base mensal (contrato)</span><input name="salario" inputmode="decimal" value="${c.salario?esc(fmtInput(num(c.salario))):''}"></label>
@@ -1700,7 +1703,7 @@ function ligarContrato(f){const sec=f.querySelector('#secContrato');if(!sec)retu
  E.categoria.onchange=()=>{const o=E.categoria.selectedOptions[0];if(o&&o.dataset.v)E.salario.value=fmtInput(+o.dataset.v);calc();};
  E.tipo.addEventListener('change',mostrar);E.vinculado.onchange=mostrar;sec.addEventListener('input',calc);mostrar();}
 /* depois de gravar a ficha: guardar contrato e atualizar o preço por hora */
-function gravarContrato(e,f){if(!ehPessoal(e)||!f.querySelector('#secContrato'))return;e.vinculado=f.elements.vinculado.value;e.contrato=lerContrato(f);
+function gravarContrato(e,f){if(!ehPessoal(e)||!f.querySelector('#secContrato'))return;e.numeroPonto=(f.elements.numeroPonto&&f.elements.numeroPonto.value.trim())||'';e.vinculado=f.elements.vinculado.value;e.contrato=lerContrato(f);
  const ch=custoHoraDe(e);if(ch){e.tarifas=e.tarifas||[];let t=e.tarifas.find(x=>x.unidade==='h');if(!t){t={id:uid(),descricao:'Custo por hora',unidade:'h',iva:0};e.tarifas.unshift(t);}t.preco=ch;if(!t.descricao)t.descricao='Custo por hora';}sincTrabalhador(e);}
 
 /* ---------- registo de dias de trabalho ---------- */
@@ -1736,8 +1739,7 @@ function formDiasTrabalho(oidPre){if(!DB.obras.length){alert('Crie primeiro uma 
   const sem=ps.filter(p=>!p.ch);if(sem.length&&!confirm('Sem custo por hora: '+sem.map(p=>p.e.nome).join(', ')+'. Registar as horas com valor 0 (pode corrigir depois na ficha)?'))return;
   if(ps.some(p=>!p.h)){alert('Indique o número de horas.');return;}const oid=E.obraId.value;let n=0,tot=0;
   for(const d of ds)for(const p of ps){const per=PERIODOS.find(x=>x[0]===p.per);const lbl=p.per==='manha+tarde'?'manhã e tarde':p.per==='horas'?fmtN(p.h,1)+' h':per[1].toLowerCase();
-   const v=r2(p.h*p.ch);DB.custos.push({id:uid(),obraId:oid,data:d,categoria:catMO,descricao:`Mão de obra — ${p.e.nome} (${lbl})`,fornecedor:p.e.nome,entidadeId:p.e.id,trabalhadorId:p.e.trabId||'',qtd:p.h,unidade:'h',precoUnit:p.ch,valor:v,iva:0,
-    presenca:{periodo:p.per,horas:p.h,vinculado:p.e.vinculado||''},origem:'dias de trabalho',semDocumento:p.e.vinculado!=='Não'});n++;tot+=v;
+   const v=r2(p.h*p.ch);gravarPonto({data:d,entidadeId:p.e.id,estado:'trabalho',periodo:p.per,horas:p.h,obraId:oid});n++;tot+=v;
    const od=num(p.e.contrato&&p.e.contrato.outrosDia);if(od){DB.custos.push({id:uid(),obraId:oid,data:d,categoria:catDesl,descricao:`Outros custos diários — ${p.e.nome}`,fornecedor:p.e.nome,entidadeId:p.e.id,qtd:1,unidade:'dia',precoUnit:od,valor:od,iva:0,origem:'dias de trabalho',semDocumento:true});tot+=od;}}
   for(const x of xs){if(x.modo==='dia')for(const d of ds)DB.custos.push({id:uid(),obraId:oid,data:d,categoria:x.cat,descricao:x.desc||x.cat,qtd:1,unidade:'dia',precoUnit:x.val,valor:x.val,iva:0,origem:'dias de trabalho',semDocumento:true});
    else DB.custos.push({id:uid(),obraId:oid,data:ds[0],categoria:x.cat,descricao:x.desc||x.cat,valor:x.val,iva:0,origem:'dias de trabalho',semDocumento:true});tot+=x.modo==='dia'?x.val*ds.length:x.val;}
@@ -2313,6 +2315,176 @@ async function importarSaftsAuto(manual){const fs=await ficheirosSaft();if(!fs.l
  DB.config.ultimoSaft=hoje();persistir();render();
  const msg=`SAF-T (pasta AT): ${lidos} ficheiro(s) lido(s) · ${tot.novos} documento(s) novo(s) · ${tot.atual} atualizado(s)${as.nd?' · '+as.nd+' ND associada(s)':''}${as.au?' · '+as.au+' auto(s) com fatura':''}${pdfs?' · '+pdfs+' PDF(s)':''}${erros.length?'\nErros: '+erros.join('; '):''}`;
  if(manual)alert(msg);else if(tot.novos)aviso(msg);return tot;}
+
+/* =========================================================
+   MÓDULO: Registo de Ponto
+   - Registo diário de quem esteve ao serviço: data, trabalhador/sujeito,
+     estado (trabalho, falta, férias, feriado, baixa, folga, formação),
+     período (dia, manhã 4 h, tarde 4 h, manhã e tarde, n.º de horas) e obra.
+   - Cada linha de trabalho cria/atualiza automaticamente o custo de mão de
+     obra na obra (horas × custo por hora da ficha); apagar retira o custo.
+   - Mapa mensal no ecrã (trabalhadores × dias) e exportação para Excel no
+     modelo do Ricardo (Dados\modelos\Modelo_Ponto.xlsx): mapa do mês (uma
+     folha por trabalhador) ou mapa do trabalhador (uma folha por mês).
+   - Lembrete: aviso na aplicação quando falta o registo do dia; o endereço
+     ?ponto=hoje abre logo o registo do dia (usado pelo lembrete diário).
+   ========================================================= */
+const ESTADOS_PONTO=[['trabalho','Trabalhou'],['falta','Falta'],['ferias','Férias'],['feriado','Feriado'],['baixa','Baixa'],['folga','Folga'],['formacao','Formação']];
+const ROT_PONTO={falta:'FALTA',ferias:'FÉRIAS',feriado:'FERIADO',baixa:'BAIXA',folga:'FOLGA',formacao:'FORMAÇÃO'};
+const PER_PONTO=[['dia','Dia completo'],['manha','Manhã (4 h)'],['tarde','Tarde (4 h)'],['manha+tarde','Manhã e tarde'],['horas','N.º de horas']];
+const ponto=()=>(DB.ponto=DB.ponto||[]);
+const horario=()=>Object.assign({manhaIni:'08:00',manhaFim:'12:00',tardeIni:'13:00',tardeFim:'17:00'},DB.config.horario||{});
+const pessoasPonto=()=>entidades().filter(e=>ehPessoal(e)&&e.ativo!=='Não').sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
+/* feriados nacionais (Portugal) */
+function pascoa(a){const b=a%19,c=Math.floor(a/100),d=a%100,e=Math.floor(c/4),f=c%4,g=Math.floor((c+8)/25),h=Math.floor((c-g+1)/3),i=(19*b+c-e-h+15)%30,k=Math.floor(d/4),l=d%4,m=(32+2*f+2*k-i-l)%7,n=Math.floor((b+11*i+22*m)/451),mes=Math.floor((i+m-7*n+114)/31),dia=(i+m-7*n+114)%31+1;return new Date(Date.UTC(a,mes-1,dia));}
+const _fer={};function feriados(ano){if(_fer[ano])return _fer[ano];const iso=d=>d.toISOString().slice(0,10);const p=pascoa(ano);const add=(d,n)=>new Date(d.getTime()+n*864e5);
+ const m={[iso(add(p,-2))]:'Sexta-feira Santa',[iso(p)]:'Páscoa',[iso(add(p,60))]:'Corpo de Deus'};
+ [['01-01','Ano Novo'],['04-25','Dia da Liberdade'],['05-01','Dia do Trabalhador'],['06-10','Dia de Portugal'],['08-15','Assunção'],['10-05','Implantação da República'],['11-01','Todos os Santos'],['12-01','Restauração da Independência'],['12-08','Imaculada Conceição'],['12-25','Natal']].forEach(([d,n])=>m[ano+'-'+d]=n);
+ (DB.config.feriadosLocais||[{dia:'06-24',nome:'S. João (Gondomar/Porto)'}]).forEach(f=>m[ano+'-'+f.dia]=f.nome);return _fer[ano]=m;}
+const feriadoDe=iso=>feriados(+iso.slice(0,4))[iso]||'';
+const fimDeSemana=iso=>{const w=new Date(iso+'T12:00:00').getDay();return w===0||w===6;};
+/* ---------- gravar uma linha de ponto (e o custo na obra) ---------- */
+function horasPonto(e,per,h){const hd=(e&&e.contrato&&num(e.contrato.horasSemana)||rhCfg().horasSemana)/5;return per==='dia'?hd:per==='manha'||per==='tarde'?4:per==='manha+tarde'?8:num(h);}
+function aplicarCustoPonto(p){const e=entPorId(p.entidadeId);const catMO=DB.config.categorias.find(x=>/m[ãa]o de obra/i.test(x))||DB.config.categorias[0];
+ let c=p.custoId&&DB.custos.find(x=>x.id===p.custoId);
+ if(p.estado!=='trabalho'||!p.obraId||!p.horas){if(c)DB.custos=DB.custos.filter(x=>x!==c);p.custoId='';return;}
+ const ch=custoHoraDe(e);const per=PER_PONTO.find(x=>x[0]===p.periodo);const lbl=p.periodo==='horas'?fmtN(p.horas,1)+' h':(per?per[1].replace(/ \(4 h\)/,'').toLowerCase():'');
+ if(!c){c={id:uid(),origem:'registo de ponto',pontoId:p.id};DB.custos.push(c);}
+ Object.assign(c,{obraId:p.obraId,data:p.data,categoria:c.categoria||catMO,descricao:`Mão de obra — ${e?e.nome:'?'} (${lbl})`,fornecedor:e?e.nome:'',entidadeId:p.entidadeId,trabalhadorId:e&&e.trabId||'',qtd:p.horas,unidade:'h',precoUnit:ch,valor:r2(p.horas*ch),iva:0,
+  presenca:{periodo:p.periodo,horas:p.horas,vinculado:e&&e.vinculado||''},semDocumento:!e||e.vinculado!=='Não'});p.custoId=c.id;}
+function gravarPonto(linha){let p=linha.id&&ponto().find(x=>x.id===linha.id);if(!p){p={id:uid(),criadoEm:hoje()};ponto().push(p);}
+ const{id:_i,...resto}=linha;Object.assign(p,resto);if(p.estado!=='trabalho'){p.horas=0;p.obraId='';}aplicarCustoPonto(p);return p;}
+function apagarPonto(p){if(p.custoId)DB.custos=DB.custos.filter(x=>x.id!==p.custoId);DB.ponto=ponto().filter(x=>x!==p);}
+/* ---------- registo diário ---------- */
+function formRegistoDiario(dataPre){const pessoas=pessoasPonto();if(!pessoas.length){if(confirm('Ainda não há trabalhadores nas Entidades. Criar agora?'))formEntidade(null,{tipo:'Trabalhador',vinculado:'Sim'});return;}
+ const obras=DB.obras.filter(o=>!['Cancelada','Concluída'].includes(o.estado)).sort(ordemObras);let data=dataPre||hoje();
+ const ultObra=id=>{const l=ponto().filter(x=>x.entidadeId===id&&x.obraId).sort((a,b)=>(b.data||'').localeCompare(a.data||''));return l.length?l[0].obraId:'';};
+ let linhas=[];const carregar=()=>{const ex=ponto().filter(x=>x.data===data);linhas=[];
+  pessoas.forEach(e=>{const l=ex.filter(x=>x.entidadeId===e.id);if(l.length)l.forEach(x=>linhas.push({...x}));else{const fer=feriadoDe(data);linhas.push({entidadeId:e.id,estado:fer?'feriado':fimDeSemana(data)?'':'trabalho',periodo:'dia',horas:horasPonto(e,'dia'),obraId:ultObra(e.id),novo:1,registar:!fimDeSemana(data)&&!fer&&false});}});};
+ carregar();
+ fecharModal();document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><form class="modal" id="mform" autocomplete="off" style="width:820px"><h2>Registo de ponto do dia</h2>
+ <div class="campos"><label class="campo"><span>Data</span><input type="date" name="data" value="${data}"></label><div class="campo" id="infoDia" style="align-self:end"></div></div>
+ <p class="sub">Marque quem esteve ao serviço. Cada linha com obra lança o custo de mão de obra nessa obra. Para dividir o dia por duas obras, use "+ linha".</p>
+ <div id="linhasPonto"></div><div id="prevPonto" class="previa"></div>
+ <div class="mbtns"><button type="button" class="btn sec" id="todosObra">Todos na mesma obra…</button><span style="flex:1"></span><button type="button" class="btn sec" onclick="fecharModal()">Cancelar</button><button type="submit" class="btn" id="mOk">Gravar o dia</button></div></form></div>`);
+ const f=document.getElementById('mform'),box=f.querySelector('#linhasPonto');
+ const optObras=sel=>`<option value="">— obra —</option>${obras.map(o=>`<option value="${o.id}" ${sel===o.id?'selected':''}>${esc(nomeObra(o.id))}</option>`).join('')}`;
+ const desenhar=()=>{const fer=feriadoDe(data);f.querySelector('#infoDia').innerHTML=`<b>${new Date(data+'T12:00:00').toLocaleDateString('pt-PT',{weekday:'long'})}</b>${fer?' · <span class="neg">Feriado: '+esc(fer)+'</span>':''}${fimDeSemana(data)?' · fim de semana':''}`;
+  box.innerHTML=linhas.map((l,i)=>{const e=entPorId(l.entidadeId);const prim=i===0||linhas[i-1].entidadeId!==l.entidadeId;return`<div class="lp ${l.estado?'on':''}" data-i="${i}">
+   <div class="lp-n">${prim?`<b>${esc(e.nome)}</b><div class="sub">${custoHoraDe(e)?fmtE(custoHoraDe(e))+'/h':'<span class="neg">sem custo/h</span>'}</div>`:'<span class="sub">↳ mais uma linha</span>'}</div>
+   <select class="lp-e"><option value="">— não registar —</option>${ESTADOS_PONTO.map(([k,t])=>`<option value="${k}" ${l.estado===k?'selected':''}>${t}</option>`).join('')}</select>
+   <select class="lp-p" ${l.estado!=='trabalho'?'disabled':''}>${PER_PONTO.map(([k,t])=>`<option value="${k}" ${l.periodo===k?'selected':''}>${t}</option>`).join('')}</select>
+   <input class="lp-h" inputmode="decimal" value="${l.estado==='trabalho'?esc(fmtInput(num(l.horas))):''}" ${l.estado!=='trabalho'||l.periodo!=='horas'?'readonly':''} placeholder="h">
+   <select class="lp-o" ${l.estado!=='trabalho'?'disabled':''}>${optObras(l.obraId)}</select>
+   <span>${prim?`<a class="lp-mais" title="Dividir por outra obra">+ linha</a>`:`<a class="lp-x">✕</a>`}</span></div>`;}).join('');prev();};
+ const ler=()=>{box.querySelectorAll('.lp').forEach(d=>{const l=linhas[+d.dataset.i];l.estado=d.querySelector('.lp-e').value;l.periodo=d.querySelector('.lp-p').value;l.obraId=d.querySelector('.lp-o').value;
+  const e=entPorId(l.entidadeId);l.horas=l.periodo==='horas'?num(d.querySelector('.lp-h').value):horasPonto(e,l.periodo);});};
+ const prev=()=>{let h=0,v=0,n=new Set();linhas.forEach(l=>{if(l.estado==='trabalho'){const e=entPorId(l.entidadeId);h+=num(l.horas);v+=num(l.horas)*custoHoraDe(e);n.add(l.entidadeId);}});
+  f.querySelector('#prevPonto').innerHTML=`<p><b>${n.size}</b> pessoa(s) a trabalhar · <b>${fmtN(h,1)} h</b> · custo de mão de obra <b>${fmtE(r2(v))}</b></p>`;};
+ box.addEventListener('change',e=>{ler();desenhar();});box.addEventListener('input',e=>{if(e.target.classList.contains('lp-h')){ler();prev();}});
+ box.addEventListener('click',e=>{const d=e.target.closest('.lp');if(!d)return;const i=+d.dataset.i;ler();
+  if(e.target.classList.contains('lp-mais')){const l=linhas[i];if(l.estado==='trabalho'&&l.periodo==='dia'){l.periodo='manha';l.horas=4;}linhas.splice(i+1,0,{entidadeId:l.entidadeId,estado:'trabalho',periodo:'tarde',horas:4,obraId:'',novo:1});desenhar();}
+  if(e.target.classList.contains('lp-x')){linhas.splice(i,1);desenhar();}});
+ f.elements.data.onchange=()=>{data=f.elements.data.value||hoje();carregar();desenhar();};
+ f.querySelector('#todosObra').onclick=()=>{ler();const o=prompt('Número da obra para todos os que trabalharam (ex.: OM_001):\n'+obras.map(o=>nomeObra(o.id)).join('\n'));if(!o)return;const ob=obras.find(x=>normTxt(nomeObra(x.id)).includes(normTxt(o)));if(!ob){alert('Obra não encontrada.');return;}
+  linhas.forEach(l=>{if(l.estado==='trabalho')l.obraId=ob.id;});desenhar();};
+ desenhar();
+ f.onsubmit=ev=>{ev.preventDefault();ler();const falta=linhas.filter(l=>l.estado==='trabalho'&&!l.obraId);if(falta.length&&!confirm(`${falta.length} linha(s) de trabalho sem obra: ficam registadas no ponto mas sem custo numa obra. Continuar?`))return;
+  const sem=linhas.filter(l=>l.estado==='trabalho'&&!custoHoraDe(entPorId(l.entidadeId)));if(sem.length&&!confirm('Sem custo por hora: '+[...new Set(sem.map(l=>entPorId(l.entidadeId).nome))].join(', ')+'. O custo fica a 0 € até preencher a ficha. Continuar?'))return;
+  const existentes=ponto().filter(x=>x.data===data);const manter=new Set();let n=0;
+  linhas.forEach(l=>{if(!l.estado)return;const p=gravarPonto({id:l.id,data,entidadeId:l.entidadeId,estado:l.estado,periodo:l.periodo,horas:l.estado==='trabalho'?num(l.horas):0,obraId:l.obraId});manter.add(p.id);n++;});
+  existentes.forEach(p=>{if(!manter.has(p.id))apagarPonto(p);});
+  fecharModal();persistir();render();aviso(`Registo de ${fmtData(data)} gravado (${n} linha(s)).`);};}
+/* ---------- vista mensal ---------- */
+function vPonto(){const m=state.pontoMes=state.pontoMes||hoje().slice(0,7);const[ano,mes]=m.split('-').map(Number);const nd=new Date(ano,mes,0).getDate();
+ const dias=[...Array(nd)].map((_,i)=>`${m}-${String(i+1).padStart(2,'0')}`);const ps=pessoasPonto();const reg=ponto().filter(p=>p.data.startsWith(m));
+ const extra=[...new Set(reg.map(p=>p.entidadeId))].filter(id=>!ps.some(e=>e.id===id)).map(entPorId).filter(Boolean);const todas=[...ps,...extra];
+ const cel=(e,d)=>{const l=reg.filter(p=>p.entidadeId===e.id&&p.data===d);if(!l.length)return'';const t=l.filter(p=>p.estado==='trabalho');if(t.length)return fmtN(t.reduce((s,p)=>s+num(p.horas),0),1).replace(/,0$/,'');const x=l[0].estado;return{falta:'F',ferias:'Fé',feriado:'Fd',baixa:'B',folga:'Fo',formacao:'Fm'}[x]||'';};
+ const totH=e=>reg.filter(p=>p.entidadeId===e.id&&p.estado==='trabalho').reduce((s,p)=>s+num(p.horas),0);
+ const totV=e=>reg.filter(p=>p.entidadeId===e.id&&p.custoId).reduce((s,p)=>{const c=DB.custos.find(x=>x.id===p.custoId);return s+(c?num(c.valor):0);},0);
+ const mesesNav=d=>{const x=new Date(ano,mes-1+d,1);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');};
+ const porObra={};reg.filter(p=>p.custoId).forEach(p=>{const c=DB.custos.find(x=>x.id===p.custoId);if(c){porObra[p.obraId]=porObra[p.obraId]||{h:0,v:0};porObra[p.obraId].h+=num(p.horas);porObra[p.obraId].v+=num(c.valor);}});
+ return`<h1>Registo de ponto</h1>${avisoPontoHoje()}
+ <div class="card"><div class="card-h"><div><a onclick="state.pontoMes='${mesesNav(-1)}';render()">◀</a> <b style="font-size:17px;margin:0 8px">${MESES_PT[mes-1]} ${ano}</b> <a onclick="state.pontoMes='${mesesNav(1)}';render()">▶</a></div>
+ <div class="acoes"><button class="btn" onclick="formRegistoDiario()">+ Registo do dia</button><button class="btn sec" onclick="exportarPontoMes('${m}')">Exportar mapa do mês</button><button class="btn sec" onclick="exportarPontoTrabalhador()">Exportar mapa do trabalhador…</button></div></div>
+ <p class="sub">Horas por dia (toque num dia para registar ou corrigir). F falta · Fé férias · Fd feriado · B baixa · Fo folga · Fm formação.</p>
+ <div class="rolar"><table class="t ponto"><thead><tr><th>Trabalhador</th>${dias.map(d=>{const dd=+d.slice(8);const cls=feriadoDe(d)?'fer':fimDeSemana(d)?'fds':'';return`<th class="n ${cls}" title="${esc(feriadoDe(d))}"><a onclick="formRegistoDiario('${d}')">${dd}</a></th>`;}).join('')}<th class="n">Horas</th><th class="n">Custo</th></tr></thead><tbody>
+ ${todas.map(e=>`<tr><td><b>${esc(e.nome)}</b>${e.vinculado==='Não'?' <span class="sub">ext.</span>':''}</td>${dias.map(d=>{const v=cel(e,d);const cls=feriadoDe(d)?'fer':fimDeSemana(d)?'fds':'';return`<td class="n ${cls}" onclick="formRegistoDiario('${d}')">${v}</td>`;}).join('')}<td class="n"><b>${fmtN(totH(e),1)}</b></td><td class="n">${fmtE(r2(totV(e)))}</td></tr>`).join('')}
+ </tbody></table></div></div>
+ <div class="card"><h2>Mão de obra por obra — ${MESES_PT[mes-1]} ${ano}</h2>${Object.keys(porObra).length?`<table class="t"><tbody>${Object.entries(porObra).map(([o,x])=>`<tr><td><a onclick="abrirObra('${o}')">${esc(nomeObra(o))}</a></td><td class="n">${fmtN(x.h,1)} h</td><td class="n"><b>${fmtE(r2(x.v))}</b></td></tr>`).join('')}</tbody></table>`:vazio('Sem horas registadas neste mês.')}</div>
+ <div class="card"><h2>Horário de referência</h2><p class="sub">Usado para as horas de entrada e saída no mapa: manhã ${esc(horario().manhaIni)}–${esc(horario().manhaFim)}, tarde ${esc(horario().tardeIni)}–${esc(horario().tardeFim)}. <a onclick="editarHorario()">alterar</a></p></div>`;}
+function editarHorario(){const h=horario();const t=prompt('Horário (manhã e tarde), no formato 08:00-12:00 13:00-17:00',`${h.manhaIni}-${h.manhaFim} ${h.tardeIni}-${h.tardeFim}`);if(!t)return;const m=/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})\s+(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/.exec(t);if(!m){alert('Formato não reconhecido.');return;}
+ DB.config.horario={manhaIni:m[1].padStart(5,'0'),manhaFim:m[2].padStart(5,'0'),tardeIni:m[3].padStart(5,'0'),tardeFim:m[4].padStart(5,'0')};persistir();render();}
+function faltaRegistoHoje(){const d=hoje();if(fimDeSemana(d)||feriadoDe(d)||!pessoasPonto().length)return false;return!ponto().some(p=>p.data===d);}
+function avisoPontoHoje(){return faltaRegistoHoje()&&new Date().getHours()>=12?`<div class="card aviso-ponto"><b>Falta o registo de ponto de hoje.</b> <button class="btn" onclick="formRegistoDiario()">Registar agora</button></div>`:'';}
+/* ---------- exportação Excel no modelo ---------- */
+async function lerModeloPonto(){if(!dirHandle)throw new Error('Sem acesso à pasta de dados.');try{const d=await dirHandle.getDirectoryHandle('modelos');return await(await(await d.getFileHandle('Modelo_Ponto.xlsx')).getFile()).arrayBuffer();}
+ catch(e){throw new Error('Falta o modelo do Registo de Ponto (Dados\\modelos\\Modelo_Ponto.xlsx).');}}
+const hm=v=>{const[h,m]=String(v).split(':').map(Number);return h*60+(m||0);};const mh=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(Math.round(x%60)).padStart(2,'0');
+function horasEntradaSaida(linhas){const H=horario();let m=null,t=null;const add=(per,h)=>{if(per==='manha'){m=[H.manhaIni,H.manhaFim];}else if(per==='tarde'){t=[H.tardeIni,H.tardeFim];}else if(per==='dia'||per==='manha+tarde'){m=[H.manhaIni,H.manhaFim];t=[H.tardeIni,H.tardeFim];}
+  else{const dm=hm(H.manhaFim)-hm(H.manhaIni);if(h<=dm)m=[H.manhaIni,mh(hm(H.manhaIni)+h*60)];else{m=[H.manhaIni,H.manhaFim];t=[H.tardeIni,mh(hm(H.tardeIni)+(h*60-dm))];}}};
+ linhas.forEach(l=>add(l.periodo,num(l.horas)));return{m,t};}
+async function gerarXlsxPonto(paginas){/* paginas: [{nomeFolha, trabalhador, numero, ano, mes}] */
+ const x=await abrirXlsx(await lerModeloPonto());const zip=x.zip;const base=x.sheets[0];const baseXml=await x.txt(base.path);
+ const baseRels=await x.txt(base.path.replace('worksheets/','worksheets/_rels/')+'.rels')||'';const drwM=/Target="\.\.\/drawings\/(drawing\d+\.xml)"/.exec(baseRels);
+ const drwXml=drwM?await x.txt('xl/drawings/'+drwM[1]):'';const drwRels=drwM?await x.txt('xl/drawings/_rels/'+drwM[1]+'.rels'):'';
+ let ct=await x.txt('[Content_Types].xml');let rels=await x.txt('xl/_rels/workbook.xml.rels');let wb=await x.txt('xl/workbook.xml');
+ /* retirar todas as folhas e desenhos do modelo */
+ for(const s of x.sheets){rels=rels.replace(new RegExp('<Relationship [^>]*Id="'+s.rid+'"[^>]*/>'),'');ct=ct.replace(new RegExp('<Override PartName="/'+s.path.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'"[^>]*/>'),'');
+  const r=await x.txt(s.path.replace('worksheets/','worksheets/_rels/')+'.rels');const dm=r&&/Target="\.\.\/drawings\/(drawing\d+\.xml)"/.exec(r);
+  if(dm){zip.remove('xl/drawings/'+dm[1]);zip.remove('xl/drawings/_rels/'+dm[1]+'.rels');ct=ct.replace(new RegExp('<Override PartName="/xl/drawings/'+dm[1]+'"[^>]*/>'),'');}
+  zip.remove(s.path);zip.remove(s.path.replace('worksheets/','worksheets/_rels/')+'.rels');}
+ if(zip.file('xl/calcChain.xml')){zip.remove('xl/calcChain.xml');rels=rels.replace(/<Relationship [^>]*Target="calcChain.xml"[^>]*\/>/,'');ct=ct.replace(/<Override PartName="\/xl\/calcChain.xml"[^>]*\/>/,'');}
+ if(zip.file('docProps/app.xml')){zip.remove('docProps/app.xml');ct=ct.replace(/<Override PartName="\/docProps\/app.xml"[^>]*\/>/,'');zip.file('_rels/.rels',(await x.txt('_rels/.rels')).replace(/<Relationship [^>]*Target="docProps\/app.xml"[^>]*\/>/,''));}
+ const usados=new Set();const nomeF=n=>{let b=String(n).replace(/[\[\]:*?\/\\]/g,' ').slice(0,31).trim()||'Folha';let k=b,i=2;while(usados.has(k.toLowerCase()))k=(b.slice(0,28)+' '+i++);usados.add(k.toLowerCase());return k;};
+ let sheetsXml='',defs='';
+ paginas.forEach((pg,i)=>{const n=i+1;const sp=`xl/worksheets/sheet${n}.xml`;let s=preencherFolhaPonto(baseXml,pg);if(i>0)s=s.replace(/\s*tabSelected="1"/,'');
+  s=s.replace(/(<pageSetup[^>]*?)\s+r:id="[^"]*"/,'$1');zip.file(sp,s);
+  if(drwM){const dn=`drawing${n}.xml`;zip.file('xl/drawings/'+dn,drwXml);zip.file('xl/drawings/_rels/'+dn+'.rels',drwRels);
+   const rid=/Id="([^"]+)"[^>]*Target="\.\.\/drawings\//.exec(baseRels)||/Target="\.\.\/drawings\/[^"]+"[^>]*Id="([^"]+)"/.exec(baseRels);
+   zip.file(`xl/worksheets/_rels/sheet${n}.xml.rels`,`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="${rid?rid[1]:'rId2'}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/${dn}"/></Relationships>`);
+   ct=ct.replace('</Types>',`<Override PartName="/xl/drawings/${dn}" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>`);}
+  ct=ct.replace('</Types>',`<Override PartName="/${sp}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`);
+  rels=rels.replace('</Relationships>',`<Relationship Id="rIdP${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${n}.xml"/></Relationships>`);
+  const nm=nomeF(pg.nomeFolha);const q="'"+nm.replace(/'/g,"''")+"'";sheetsXml+=`<sheet name="${xmlEsc(nm)}" sheetId="${n}" r:id="rIdP${n}"/>`;
+  defs+=`<definedName name="Ano" localSheetId="${i}">${xmlEsc(q)}!$O$9</definedName><definedName name="Mes" localSheetId="${i}">${xmlEsc(q)}!$J$9</definedName><definedName name="_xlnm.Print_Area" localSheetId="${i}">${xmlEsc(q)}!$A$1:$S$47</definedName>`;});
+ wb=wb.replace(/<sheets>[\s\S]*?<\/sheets>/,'<sheets>'+sheetsXml+'</sheets>').replace(/<definedNames>[\s\S]*?<\/definedNames>/,'<definedNames>'+defs+'</definedNames>');
+ if(!/<definedNames>/.test(wb))wb=wb.replace('</sheets>','</sheets><definedNames>'+defs+'</definedNames>');
+ wb=wb.replace(/<calcPr([^>]*)\/>/,(a,b)=>'<calcPr'+b.replace(/\s*(fullCalcOnLoad|calcCompleted)="[^"]*"/g,'')+' fullCalcOnLoad="1"/>').replace(/activeTab="\d+"/,'activeTab="0"').replace(/firstSheet="\d+"/,'');
+ zip.file('xl/workbook.xml',wb);zip.file('xl/_rels/workbook.xml.rels',rels);zip.file('[Content_Types].xml',ct);
+ return await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',compression:'DEFLATE'});}
+function preencherFolhaPonto(xml,pg){const{trabalhador:e,ano,mes}=pg;const nd=new Date(ano,mes,0).getDate();let s=xml;
+ s=celula(s,'D5',e.nome);s=celula(s,'P5',pg.numero||'');s=celula(s,'J9',MESES_PT[mes-1]);s=celula(s,'O9',ano);
+ const reg=ponto().filter(p=>p.entidadeId===e.id&&p.data.startsWith(`${ano}-${String(mes).padStart(2,'0')}`));let totH=0;const obrasMes=new Set();
+ for(let d=1;d<=31;d++){const r=12+d;const iso=`${ano}-${String(mes).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  /* coluna A: data fixa (sem a fórmula do modelo) */
+  s=s.replace(new RegExp('<c r="A'+r+'"([^>]*?)(/>|>[\\s\\S]*?</c>)'),(a,at)=>d<=nd?`<c r="A${r}"${at.replace(/\s+t="[^"]*"/,'')}><v>${serialData(iso)}</v></c>`:`<c r="A${r}"${at.replace(/\s+t="[^"]*"/,'')}/>`);
+  if(d>nd){['B','C','G','I','J','L','O'].forEach(c=>s=celula(s,c+r,''));continue;}
+  const l=reg.filter(p=>p.data===iso);const tr=l.filter(p=>p.estado==='trabalho');const fer=feriadoDe(iso);let V={C:'',G:'',I:'',J:'',L:'',O:''};
+  if(tr.length){const h=tr.reduce((a,p)=>a+num(p.horas),0);totH+=h;const es=horasEntradaSaida(tr);V.C=h;if(es.m){V.G=es.m[0];V.I=es.m[1];}else{V.G='---';V.I='---';}if(es.t){V.J=es.t[0];V.L=es.t[1];}else{V.J='---';V.L='---';}
+   V.O=[...new Set(tr.map(p=>p.obraId).filter(Boolean))].map(o=>{obrasMes.add(o);const ob=obraPorId(o);return ob?(ob.codigo?ob.codigo+' ':'')+ob.nome:'';}).join(' / ')||'';}
+  else if(l.length){V={C:ROT_PONTO[l[0].estado]||'',G:'---',I:'---',J:'---',L:'---',O:'---'};}
+  else if(fer){V={C:'FERIADO',G:'---',I:'---',J:'---',L:'---',O:'---'};}
+  else if(fimDeSemana(iso)){V={C:'---',G:'---',I:'---',J:'---',L:'---',O:'---'};}
+  s=celula(s,'B'+r,d);for(const[k,v]of Object.entries(V))s=celula(s,k+r,v);}
+ s=celula(s,'A44',`Total de horas no mês: ${fmtN(totH,1)} h`);
+ return s;}
+async function exportarPontoMes(m){const[ano,mes]=m.split('-').map(Number);const ids=[...new Set(ponto().filter(p=>p.data.startsWith(m)).map(p=>p.entidadeId))];
+ const ps=pessoasPonto().filter(e=>ids.includes(e.id)||true).filter(e=>ids.includes(e.id));if(!ps.length){alert('Não há registos neste mês.');return;}
+ try{const b=await gerarXlsxPonto(ps.map(e=>({nomeFolha:e.nome,trabalhador:e,numero:e.numeroPonto||'',ano,mes})));const nome=`Registo de Ponto - ${MESES_PT[mes-1]} ${ano}.xlsx`;await guardarMapaPonto(nome,b,ano);}catch(e){console.error(e);alert(e.message);}}
+async function exportarPontoTrabalhador(){const ps=pessoasPonto().filter(e=>ponto().some(p=>p.entidadeId===e.id));if(!ps.length){alert('Ainda não há registos de ponto.');return;}
+ fecharModal();document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><form class="modal" id="mform"><h2>Mapa do trabalhador</h2><div class="campos">
+ <label class="campo larg"><span>Trabalhador</span><select name="e">${ps.map(e=>`<option value="${e.id}">${esc(e.nome)}</option>`).join('')}</select></label>
+ <label class="campo"><span>Ano</span><input name="ano" inputmode="numeric" value="${hoje().slice(0,4)}"></label><label class="campo"><span>Meses</span><select name="meses"><option value="todos">Todos os meses com registos</option>${MESES_PT.map((n,i)=>`<option value="${i+1}">${n}</option>`).join('')}</select></label></div>
+ <div class="mbtns"><span style="flex:1"></span><button type="button" class="btn sec" onclick="fecharModal()">Cancelar</button><button type="submit" class="btn">Exportar</button></div></form></div>`);
+ const f=document.getElementById('mform');f.onsubmit=async ev=>{ev.preventDefault();const e=entPorId(f.elements.e.value);const ano=+f.elements.ano.value;let meses;
+  if(f.elements.meses.value==='todos'){meses=[...new Set(ponto().filter(p=>p.entidadeId===e.id&&p.data.startsWith(ano+'-')).map(p=>+p.data.slice(5,7)))].sort((a,b)=>a-b);}else meses=[+f.elements.meses.value];
+  if(!meses.length){alert('Sem registos deste trabalhador em '+ano+'.');return;}fecharModal();
+  try{const b=await gerarXlsxPonto(meses.map(m=>({nomeFolha:MESES_PT[m-1]+' '+ano,trabalhador:e,numero:e.numeroPonto||'',ano,mes:m})));await guardarMapaPonto(`Registo de Ponto - ${e.nome} - ${meses.length===1?MESES_PT[meses[0]-1]+' ':''}${ano}.xlsx`,b,ano);}catch(err){console.error(err);alert(err.message);}};}
+async function guardarMapaPonto(nome,blob,ano){let onde='';try{const raiz=await arquivoDir(false);if(raiz){const d=await dirCaminho(raiz,['REGISTO DO PONTO',String(ano)],true);await escrever(d,nome,new File([blob],nome));onde='PK_MODIFICA\\REGISTO DO PONTO\\'+ano;}}catch(e){console.warn(e);}
+ baixar(nome,blob);aviso(onde?`Mapa gravado em ${onde} e descarregado.`:'Mapa descarregado.');}
+/* abrir o registo do dia pelo endereço (?ponto=hoje) — usado pelo lembrete */
+function verificarLinkPonto(){try{const u=new URL(location.href);const v=u.searchParams.get('ponto');if(!v)return;u.searchParams.delete('ponto');history.replaceState(null,'',u.toString());setTimeout(()=>{state.view='ponto';render();formRegistoDiario(v==='hoje'?hoje():v);},400);}catch(e){}}
 
 </script>
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
