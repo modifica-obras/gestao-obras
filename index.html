@@ -196,7 +196,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.7';
+const VERSAO_APP='8.8';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -1335,7 +1335,7 @@ function cartaoConfigEntrada(){return`<div class="card"><h2>Digitalizações</h2
    aplicação funciona igual.
    ========================================================= */
 const NUV_CFG={clientId:'2a689cf4-4168-45cf-a029-c1c048357161',tenant:'5a5b147d-0d4b-4636-8443-8cb94d5d3f23',scopes:['User.Read','Files.ReadWrite']};
-const NUV_PASTAS={'gestao-obras':'PK_MODIFICA/OBRAS MODIFICA/_APLICAÇÃO GESTÃO DE OBRAS/Dados','obras-modifica':'PK_MODIFICA/OBRAS MODIFICA','orcamentos-modifica':'PK_MODIFICA/ORÇAMENTOS MODIFICA','processos-pk':'PK_MODIFICA/PROCESSOS','digitalizacoes':'PK_MODIFICA/_DIGITALIZAR AQUI','pk-modifica':'PK_MODIFICA'};
+const NUV_PASTAS={'gestao-obras':'PK_MODIFICA/OBRAS MODIFICA/_APLICAÇÃO GESTÃO DE OBRAS/Dados','obras-modifica':'PK_MODIFICA/OBRAS MODIFICA','orcamentos-modifica':'PK_MODIFICA/ORÇAMENTOS MODIFICA','processos-pk':'PK_MODIFICA/PROCESSOS','digitalizacoes':'PK_MODIFICA/_DIGITALIZAR AQUI','pk-modifica':'PK_MODIFICA','at':'AT'};
 const NUVEM=(()=>{try{const q=new URLSearchParams(location.search);if(q.has('local'))return false;return location.protocol==='https:'||q.has('nuvem');}catch(e){return false;}})();
 const URL_APP=()=>location.origin+location.pathname.replace(/index\.html$/,'');
 const NUV={msal:null,conta:null,etagDados:null,caminhoDados:NUV_PASTAS['gestao-obras']+'/dados.json'};
@@ -1422,7 +1422,7 @@ function instalarNuvem(){
  window.showDirectoryPicker=async o=>{const id=(o&&o.id)||'gestao-obras';if(id==='obra-existente'&&o.startIn){const h=await escolherPastaNuvem(o.startIn,'Escolher a pasta da obra');if(!h)throw domErr('AbortError');return h;}
   if(NUV_PASTAS[id])return raiz(id);const h=await escolherPastaNuvem(new GDir('PK_MODIFICA'),'Escolher pasta');if(!h)throw domErr('AbortError');return h;};
  const put=idb.put.bind(idb);idb.put=(s,k,v)=>v&&v.nuvem?Promise.resolve():put(s,k,v);
- dirHandle=raiz('gestao-obras');obrasHandle=raiz('obras-modifica');orcHandle=raiz('orcamentos-modifica');procHandle=raiz('processos-pk');entradaHandle=raiz('digitalizacoes');arqHandle=raiz('pk-modifica');modo='pasta';}
+ dirHandle=raiz('gestao-obras');obrasHandle=raiz('obras-modifica');orcHandle=raiz('orcamentos-modifica');procHandle=raiz('processos-pk');entradaHandle=raiz('digitalizacoes');arqHandle=raiz('pk-modifica');atHandle=raiz('at');modo='pasta';}
 function ecraEntrar(erro){document.getElementById('app').innerHTML=`<div class="boas entrar"><div class="marca">modifica</div><h1>Gestão de Obras</h1>
  <p>Entre com a sua conta Microsoft 365 da Processo K. Os dados ficam no OneDrive da empresa e são os mesmos no PC, no iPhone e no Samsung.</p>
  ${erro?`<p class="neg">${esc(erro)}</p>`:''}<p><button class="btn grande" onclick="entrarNuvem()">Entrar com a conta Microsoft</button></p>${ultimaConta()?`<p class="sub">Conta: ${esc(ultimaConta())} · <a onclick="entrarNuvem(1)">usar outra conta</a></p>`:''}
@@ -1778,25 +1778,31 @@ const chaveFich=n=>{let b=String(n).replace(/\.pdf$/i,'').replace(/^(fatura|fact
 const nomePDF=d=>d.numero.replace(/\s*\/\s*/,'_').replace(/[\\:*?"<>|]/g,'_')+'.pdf';
 /* ---------- leitura do SAF-T ---------- */
 function decodXML(buf){const ini=new TextDecoder('ascii').decode(buf.slice(0,200));const m=/encoding="([^"]+)"/i.exec(ini);let enc=(m?m[1]:'utf-8').toLowerCase();
+ if(/utf-?8/.test(enc)){try{return new TextDecoder('utf-8',{fatal:true}).decode(buf);}catch(e){return new TextDecoder('windows-1252').decode(buf);}}
  try{return new TextDecoder(enc).decode(buf);}catch(e){return new TextDecoder('windows-1252').decode(buf);}}
+/* XD: CustomerID "NIF.chave.0" → NIF; Eticadata: NIF */
+const idCliSaft=v=>{v=String(v||'').trim();const m=/^(\d{9})(\.|$)/.exec(v);return m?m[1]:v;};
 function lerSaft(buf){const doc=new DOMParser().parseFromString(decodXML(buf),'application/xml');if(doc.getElementsByTagName('parsererror').length)throw new Error('O ficheiro não é um XML válido.');
  const $=(e,t)=>{const x=e.getElementsByTagNameNS('*',t)[0];return x?x.textContent.trim():'';};const $$=(e,t)=>[...e.getElementsByTagNameNS('*',t)];
  const filhos=(e,t)=>[...e.children].filter(c=>c.localName===t);const n=v=>+String(v||'0').replace(',','.')||0;
  const raiz=doc.documentElement;if(raiz.localName!=='AuditFile')throw new Error('Não parece um ficheiro SAF-T (falta AuditFile).');
  const h=$$(raiz,'Header')[0];const cab={nif:$(h,'TaxRegistrationNumber'),empresa:$(h,'CompanyName'),ano:$(h,'FiscalYear'),inicio:$(h,'StartDate'),fim:$(h,'EndDate'),software:$(h,'ProductID')};
- const clientes={};$$(raiz,'Customer').forEach(c=>{const ba=filhos(c,'BillingAddress')[0];clientes[$(c,'CustomerID')]={id:$(c,'CustomerID'),nif:$(c,'CustomerTaxID'),nome:$(c,'CompanyName'),
+ const clientes={};$$(raiz,'Customer').forEach(c=>{const ba=filhos(c,'BillingAddress')[0];clientes[idCliSaft($(c,'CustomerID'))]={id:idCliSaft($(c,'CustomerID')),nif:$(c,'CustomerTaxID'),nome:$(c,'CompanyName'),
   morada:ba?[$(ba,'AddressDetail'),$(ba,'PostalCode'),$(ba,'City')].filter(Boolean).join(', '):'',email:$(c,'Email'),telefone:$(c,'Telephone')};});
  const docs=[];
  $$(raiz,'Invoice').forEach(i=>{const st=filhos(i,'DocumentStatus')[0];const tot=filhos(i,'DocumentTotals')[0];const refs=new Set();
   const linhas=filhos(i,'Line').map(l=>{$$(l,'Reference').forEach(r=>{if(r.textContent.trim())refs.add(r.textContent.trim());});$$(l,'OriginatingON').forEach(r=>{if(r.textContent.trim())refs.add(r.textContent.trim());});
    const cr=n($(l,'CreditAmount')),db=n($(l,'DebitAmount'));return{codigo:$(l,'ProductCode'),desc:$(l,'ProductDescription')||$(l,'Description'),qt:n($(l,'Quantity')),un:$(l,'UnitOfMeasure'),pu:n($(l,'UnitPrice')),base:r2(cr||db),taxa:n($(l,'TaxPercentage')),isencao:$(l,'TaxExemptionReason')};});
   const ret=$$(i,'WithholdingTaxAmount').reduce((s,x)=>s+n(x.textContent),0);
-  docs.push({tipo:$(i,'InvoiceType'),numero:$(i,'InvoiceNo'),atcud:$(i,'ATCUD'),data:$(i,'InvoiceDate'),estado:$(st,'InvoiceStatus'),clienteId:$(i,'CustomerID'),
+  docs.push({tipo:$(i,'InvoiceType'),numero:$(i,'InvoiceNo'),atcud:$(i,'ATCUD'),data:$(i,'InvoiceDate'),estado:$(st,'InvoiceStatus'),clienteId:idCliSaft($(i,'CustomerID')),
    base:n($(tot,'NetTotal')),iva:n($(tot,'TaxPayable')),total:n($(tot,'GrossTotal')),retencao:r2(ret),linhas,refs:[...refs].filter(r=>r!==$(i,'InvoiceNo'))});});
  $$(raiz,'Payment').forEach(p=>{const st=filhos(p,'DocumentStatus')[0];const tot=filhos(p,'DocumentTotals')[0];const pm=filhos(p,'PaymentMethod')[0];
-  const liq=filhos(p,'Line').map(l=>({doc:$(l,'OriginatingON'),valor:r2(n($(l,'CreditAmount'))-n($(l,'DebitAmount')))})).filter(x=>x.doc);
+  /* o CreditAmount das linhas do recibo é sem IVA: converte-se para o valor com IVA e acerta-se ao total do recibo */
+  let liq=filhos(p,'Line').map(l=>{const tx=filhos(l,'Tax')[0];const pct=tx?n($(tx,'TaxPercentage')):0;return{doc:$(l,'OriginatingON'),valor:r2((n($(l,'CreditAmount'))-n($(l,'DebitAmount')))*(1+pct/100))};}).filter(x=>x.doc);
+  const gT=n($(tot,'GrossTotal'));const sL=liq.reduce((s,x)=>s+x.valor,0);
+  if(liq.length===1)liq[0].valor=r2(gT);else if(sL&&Math.abs(sL-gT)>0.009){liq=liq.map(x=>({...x,valor:r2(x.valor*gT/sL)}));}
   const ret=$$(p,'WithholdingTaxAmount').reduce((s,x)=>s+n(x.textContent),0);
-  docs.push({tipo:$(p,'PaymentType')||'RG',numero:$(p,'PaymentRefNo'),atcud:$(p,'ATCUD'),data:$(p,'TransactionDate'),estado:$(st,'PaymentStatus'),clienteId:$(p,'CustomerID'),
+  docs.push({tipo:$(p,'PaymentType')||'RG',numero:$(p,'PaymentRefNo'),atcud:$(p,'ATCUD'),data:$(p,'TransactionDate'),estado:$(st,'PaymentStatus'),clienteId:idCliSaft($(p,'CustomerID')),
    base:n($(tot,'NetTotal')),iva:n($(tot,'TaxPayable')),total:n($(tot,'GrossTotal')),retencao:r2(ret),meio:pm?$(pm,'PaymentMechanism'):'',liquida:liq,linhas:[]});});
  return{cab,clientes,docs};}
 /* ---------- pasta do arquivo (PK_MODIFICA) ---------- */
@@ -2260,7 +2266,7 @@ function cartaoConfigND(){return`<div class="card"><h2>Nota de Débito</h2><p>Mo
    A aplicação lê esse ficheiro ao abrir e ao voltar a ela, e importa as
    faturas, notas de crédito e recibos novos — sem SAF-T e sem duplicar.
    ========================================================= */
-const XD_SYNC_DIR='VENDAS MODIFICA/XD_SYNC';let _xdUltimaLeitura=0,_xdEstado='';
+const XD_SYNC_DIR='VENDAS MODIFICA/XD_SYNC';let atHandle=null;let _xdUltimaLeitura=0,_xdEstado='';
 const numXD=(k,s,n)=>`${k} ${s}/${n}`;
 function lerSyncXD(txt){const L=txt.split(/\r?\n/);const arr=i=>{const l=(L[i]||'').trim();if(!l||l==='NULL')return[];try{return JSON.parse(l);}catch(e){throw new Error('Ficheiro do XD incompleto (linha '+(i+1)+').');}};
  const H=arr(0),B=arr(1),R=arr(2),RH=arr(3),RB=arr(4);const n=v=>+v||0;
@@ -2287,9 +2293,26 @@ async function sincronizarXD(manual){const raiz=await arquivoDir(!!manual);if(!r
  if(r.novos||r.atual||nc||as.nd||as.au||pdfs||manual){persistir();render();}
  const msg=`Do XD: ${r.novos} documento(s) novo(s), ${r.atual} atualizado(s)${as.nd?', '+as.nd+' ND associada(s) à fatura':''}${as.au?', '+as.au+' auto(s) com fatura':''}${pdfs?', '+pdfs+' PDF(s)':''}.`;
  if(manual||r.novos)aviso(msg);return r;}
-function botaoSyncXD(){const t=DB.config.ultimaSyncXD;return`<button class="btn sec" onclick="sincronizarXD(true)">Atualizar do XD</button><span class="sub" style="align-self:center">${t?'Última leitura: '+fmtData(t.slice(0,10))+' '+t.slice(11,16):'Sincronização com o XD ainda não lida'}${/^ERRO/.test(_xdEstado)?' · <span class="neg">erro no PC: '+esc(_xdEstado.split('\n')[1]||'')+'</span>':''}</span>`;}
+function botaoSyncXD(){const t=DB.config.ultimaSyncXD;return`<button class="btn sec" onclick="importarSaftsAuto(true)">Ler SAF-T da pasta AT</button><button class="btn sec" onclick="sincronizarXD(true)">Atualizar do XD</button><span class="sub" style="align-self:center">${t?'Última leitura: '+fmtData(t.slice(0,10))+' '+t.slice(11,16):'Sincronização com o XD ainda não lida'}${/^ERRO/.test(_xdEstado)?' · <span class="neg">erro no PC: '+esc(_xdEstado.split('\n')[1]||'')+'</span>':''}</span>`;}
 /* automático: ao abrir e ao voltar à aplicação (no máximo a cada 2 minutos) */
-function agendarSyncXD(){setTimeout(()=>sincronizarXD(false).catch(()=>{}),1500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-_xdUltimaLeitura>120000)sincronizarXD(false).catch(()=>{});});setInterval(()=>{if(document.visibilityState==='visible')sincronizarXD(false).catch(()=>{});},300000);}
+function agendarSyncXD(){setTimeout(()=>sincronizarXD(false).catch(()=>{}).then(()=>importarSaftsAuto(false)).catch(e=>console.warn(e)),1500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-_xdUltimaLeitura>120000)sincronizarXD(false).catch(()=>{});});setInterval(()=>{if(document.visibilityState==='visible')sincronizarXD(false).catch(()=>{});},300000);}
+
+/* ---------- SAF-T mensais da pasta AT (OneDrive\AT\FICHEIROS SAF-T\{ano}\MODIFICA\{mês}) e VENDAS MODIFICA\SAF-T ---------- */
+async function ficheirosSaft(){const out=[];
+ const percorrer=async(dir,cam,prof)=>{if(!dir||prof>3)return;let it;try{it=dir.entries();}catch(e){return;}
+  for await(const[nome,h]of it){if(h.kind==='file'&&/\.xml$/i.test(nome)&&/saf/i.test(nome))out.push({h,cam:cam+'/'+nome});else if(h.kind==='directory')await percorrer(h,cam+'/'+nome,prof+1);}};
+ if(atHandle){try{const base=await dirCaminho(atHandle,['FICHEIROS SAF-T'],false);for await(const[ano,h]of base.entries()){if(h.kind!=='directory'||!(+ano>=2025))continue;
+   try{const m=await h.getDirectoryHandle('MODIFICA');await percorrer(m,'AT/FICHEIROS SAF-T/'+ano+'/MODIFICA',0);}catch(e){}}}catch(e){}}
+ const raiz=await arquivoDir(false);if(raiz){try{const d=await dirCaminho(raiz,arqCfg().saft.split('/'),false);await percorrer(d,'PK_MODIFICA/'+arqCfg().saft,0);}catch(e){}}
+ return out;}
+async function importarSaftsAuto(manual){const fs=await ficheirosSaft();if(!fs.length){if(manual)alert('Não encontrei ficheiros SAF-T na pasta AT\\FICHEIROS SAF-T\\(ano)\\MODIFICA nem em VENDAS MODIFICA\\SAF-T.');return null;}
+ DB.config.saftLidos=DB.config.saftLidos||{};let lidos=0,tot={novos:0,atual:0,nCli:0};const erros=[];
+ for(const x of fs.sort((a,b)=>a.cam.localeCompare(b.cam))){let f;try{f=await x.h.getFile();}catch(e){continue;}const sig=f.size+':'+f.lastModified;if(DB.config.saftLidos[x.cam]===sig&&!manual)continue;
+  try{const s=lerSaft(await f.arrayBuffer());if(s.cab.nif&&s.cab.nif!==NIF_MODIFICA)continue;const r=aplicarDocs(s,'saft');tot.novos+=r.novos;tot.atual+=r.atual;tot.nCli+=r.nCli;DB.config.saftLidos[x.cam]=sig;lidos++;}catch(e){erros.push(x.cam.split('/').pop()+': '+e.message);}}
+ if(!lidos&&!manual)return null;identificarClientesEntidades();const nc=conciliarRecibos();const as=associarAutomatico();let pdfs=0;try{pdfs=await procurarPDFs(true);}catch(e){}
+ DB.config.ultimoSaft=hoje();persistir();render();
+ const msg=`SAF-T (pasta AT): ${lidos} ficheiro(s) lido(s) · ${tot.novos} documento(s) novo(s) · ${tot.atual} atualizado(s)${as.nd?' · '+as.nd+' ND associada(s)':''}${as.au?' · '+as.au+' auto(s) com fatura':''}${pdfs?' · '+pdfs+' PDF(s)':''}${erros.length?'\nErros: '+erros.join('; '):''}`;
+ if(manual)alert(msg);else if(tot.novos)aviso(msg);return tot;}
 
 </script>
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
