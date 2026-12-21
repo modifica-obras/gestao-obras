@@ -74,6 +74,8 @@ a.pdf{font-size:11px;font-weight:600;background:#fde8e6;color:#b42318;border-rad
 .lp{display:grid;grid-template-columns:1.6fr 1fr 1.2fr .5fr 1.6fr auto;gap:6px;align-items:center;padding:6px 4px;border-bottom:1px solid #eef0f2}.lp:not(.on){opacity:.65}.lp .sub{font-size:11px}
 @media(max-width:760px){.lp{grid-template-columns:1fr 1fr}.lp-n{grid-column:1/-1}.lp-o{grid-column:1/-1}}
 table.ponto td,table.ponto th{padding:3px 4px;font-size:12px;min-width:22px}table.ponto td{cursor:pointer}table.ponto .fds{background:#f3f1ea}table.ponto .fer{background:#fde8e6}.aviso-ponto{border-left:4px solid #e2652b;display:flex;gap:12px;align-items:center;justify-content:space-between}
+table.ponto .prev{color:#8a6d1f;font-style:italic}
+.chkfer label{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:14px}.chkfer input{margin-top:3px}
 .pessoa{border:1px solid #e3e6ea;border-radius:8px;padding:8px 10px;margin-bottom:6px}.pessoa.on{border-color:#2f6db5;background:#f3f8fe}.p-op{display:flex;gap:6px;margin-top:6px}.pessoa:not(.on) .p-op{display:none}
 .extra{display:grid;grid-template-columns:2fr .8fr .8fr 1fr auto;gap:6px;align-items:center;margin-bottom:6px}.previa{margin:10px 0}.previa .t td{padding:4px 6px}
 @media(max-width:760px){.extra{grid-template-columns:1fr 1fr}.extra .x-desc{grid-column:1/-1}}
@@ -199,7 +201,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.9';
+const VERSAO_APP='8.10';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -249,7 +251,7 @@ const idb={db:null,
 /* ---------- base de dados ---------- */
 function novaBD(){return{versao:1,config:{empresa:'',padraoCodigo:'OM_{nnn}',numeracaoAnual:'Não',estruturaPastas:null,pastaObrasCaminho:'',baseRateio:'custos',categorias:CAT_PADRAO.slice(),catEncargos:CAT_ENC_PADRAO.slice()},obras:[],custos:[],autos:[],encargos:[],trabalhadores:[],orcamentos:[]};}
 function normalizar(d){const n=novaBD();d=d&&typeof d==='object'?d:{};const r=Object.assign(n,d);r.config=Object.assign(novaBD().config,d.config||{});
- ['obras','custos','autos','encargos','trabalhadores','orcamentos','entidades','emitidos','liquidacoes','ponto'].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[];});if(!r.clientesSaft||typeof r.clientesSaft!=='object')r.clientesSaft={};r.orcamentos.forEach(o=>{o.docs=o.docs||[];});
+ ['obras','custos','autos','encargos','trabalhadores','orcamentos','entidades','emitidos','liquidacoes','ponto','ferias'].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[];});if(!r.clientesSaft||typeof r.clientesSaft!=='object')r.clientesSaft={};r.orcamentos.forEach(o=>{o.docs=o.docs||[];});
  if(Array.isArray(r.config.estruturaPastas)&&!r.config.estruturaPastas.some(x=>x.includes('\\')))r.config.estruturaPastas=null;
  if(Array.isArray(r.config.estruturaOrc)&&!r.config.estruturaOrc.some(x=>/Atual/.test(x)))r.config.estruturaOrc=null;
  if(r.config.padraoCodigo==='OM{n}.{dd}.{mm}.{aaaa}'){r.config.padraoCodigo='OM_{nnn}';r.config.numeracaoAnual='Não';}
@@ -344,7 +346,7 @@ function render(){const np=entradaHandle?pendentes().length:0;const nav=[['paine
  document.getElementById('app').innerHTML=`<div class="layout"><header class="topo"><a class="menu" onclick="document.body.classList.toggle('menu-aberto')">☰</a><b>${esc(titulo)}</b>${np?`<a class="cont" onclick="ir('entrada')">${np}</a>`:''}</header>
  <aside onclick="if(event.target.tagName==='A')document.body.classList.remove('menu-aberto')"><div class="logo">Gestão de Obras<small>${esc(DB.config.empresa||'')}</small></div><nav>${nav.map(([k,l])=>`<a class="${atual===k?'on':''}" onclick="ir('${k}')">${l}</a>`).join('')}${entradaHandle?`<a onclick="novaDespesa()">＋ Nova despesa (foto ou ficheiro)</a>`:''}<a onclick="formDespesaManual()">＋ Despesa sem fatura</a><a onclick="formRegistoDiario()">＋ Registo de ponto (hoje)</a><a onclick="formDiasTrabalho()">＋ Dias de trabalho</a>${NUVEM&&NUV.msal?'<a class="sair" onclick="sairNuvem()">⎋ Sair (terminar sessão)</a>':''}</nav>
  <div class="grav" id="grav"></div><div class="local">${NUVEM?'OneDrive da Processo K'+(NUV.conta?'<br>'+esc(NUV.conta.username||''):'')+(NUV.msal?' · <a onclick="sairNuvem()">sair</a>':''):modo==='pasta'?'Pasta: '+esc(dirHandle.name):'Dados só neste navegador'}<br>Versão ${typeof VERSAO_APP!=='undefined'?VERSAO_APP:''}</div></aside><main>${vista()}</main>${botaoNovaDespesa()}</div>`;estadoGrav(ultimoEstado);}
-function vista(){switch(state.view){case'entrada':return vEntrada();case'orcamentos':return vOrcamentos();case'orcamento':return vOrcamento();case'obras':return vObras();case'obra':return vObra();case'custos':return vCustos();case'encargos':return vEncargos();case'trabalhadores':state.fe={tipo:'Trabalhador',q:'',conf:false};return vEntidades();case'entidades':return vEntidades();case'emitidos':return vEmitidos();case'ponto':return vPonto();case'config':return vConfig();default:return vPainel();}}
+function vista(){switch(state.view){case'entrada':return vEntrada();case'orcamentos':return vOrcamentos();case'orcamento':return vOrcamento();case'obras':return vObras();case'obra':return vObra();case'custos':return vCustos();case'encargos':return vEncargos();case'trabalhadores':state.fe={tipo:'Trabalhador',q:'',conf:false};return vEntidades();case'entidades':return vEntidades();case'emitidos':return vEmitidos();case'ponto':return vPonto();case'ferias':return vFerias();case'config':return vConfig();default:return vPainel();}}
 function ir(v){state.view=v;render();window.scrollTo(0,0);}
 function abrirObra(id){state.view='obra';state.obraId=id;state.obraTab='resumo';render();window.scrollTo(0,0);}
 function tabObra(t){state.obraTab=t;render();}
@@ -2337,10 +2339,24 @@ const horario=()=>Object.assign({manhaIni:'08:00',manhaFim:'12:00',tardeIni:'13:
 const pessoasPonto=()=>entidades().filter(e=>ehPessoal(e)&&e.ativo!=='Não').sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
 /* feriados nacionais (Portugal) */
 function pascoa(a){const b=a%19,c=Math.floor(a/100),d=a%100,e=Math.floor(c/4),f=c%4,g=Math.floor((c+8)/25),h=Math.floor((c-g+1)/3),i=(19*b+c-e-h+15)%30,k=Math.floor(d/4),l=d%4,m=(32+2*f+2*k-i-l)%7,n=Math.floor((b+11*i+22*m)/451),mes=Math.floor((i+m-7*n+114)/31),dia=(i+m-7*n+114)%31+1;return new Date(Date.UTC(a,mes-1,dia));}
-const _fer={};function feriados(ano){if(_fer[ano])return _fer[ano];const iso=d=>d.toISOString().slice(0,10);const p=pascoa(ano);const add=(d,n)=>new Date(d.getTime()+n*864e5);
+/* feriados: nacionais + (opcionais) Carnaval, S. João (Porto, 24/06), Gondomar (2.ª-feira a seguir ao 1.º domingo de outubro) + dias acrescentados − dias retirados */
+const cfgFeriados=()=>Object.assign({carnaval:true,porto:true,gondomar:true,extra:[],removidos:[]},DB.config.feriados||{});
+function feriadoGondomar(ano){const d=new Date(Date.UTC(ano,9,1));while(d.getUTCDay()!==0)d.setUTCDate(d.getUTCDate()+1);d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);}
+const _fer={};function feriados(ano){const c=cfgFeriados();const k=ano+JSON.stringify(c);if(_fer[k])return _fer[k];const iso=d=>d.toISOString().slice(0,10);const p=pascoa(ano);const add=(d,n)=>new Date(d.getTime()+n*864e5);
  const m={[iso(add(p,-2))]:'Sexta-feira Santa',[iso(p)]:'Páscoa',[iso(add(p,60))]:'Corpo de Deus'};
- [['01-01','Ano Novo'],['04-25','Dia da Liberdade'],['05-01','Dia do Trabalhador'],['06-10','Dia de Portugal'],['08-15','Assunção'],['10-05','Implantação da República'],['11-01','Todos os Santos'],['12-01','Restauração da Independência'],['12-08','Imaculada Conceição'],['12-25','Natal']].forEach(([d,n])=>m[ano+'-'+d]=n);
- (DB.config.feriadosLocais||[{dia:'06-24',nome:'S. João (Gondomar/Porto)'}]).forEach(f=>m[ano+'-'+f.dia]=f.nome);return _fer[ano]=m;}
+ [['01-01','Ano Novo'],['04-25','Dia da Liberdade'],['05-01','Dia do Trabalhador'],['06-10','Dia de Portugal'],['08-15','Assunção de Nossa Senhora'],['10-05','Implantação da República'],['11-01','Todos os Santos'],['12-01','Restauração da Independência'],['12-08','Imaculada Conceição'],['12-25','Natal']].forEach(([d,n])=>m[ano+'-'+d]=n);
+ if(c.carnaval)m[iso(add(p,-47))]='Carnaval';if(c.porto)m[ano+'-06-24']=m[ano+'-06-24']||'S. João (feriado municipal do Porto)';
+ if(c.gondomar){const g=feriadoGondomar(ano);m[g]=m[g]?m[g]+' + feriado municipal de Gondomar':'Feriado municipal de Gondomar (N.ª Sr.ª do Rosário)';}
+ (c.extra||[]).filter(x=>String(x.data).startsWith(ano+'-')).forEach(x=>m[x.data]=x.nome||'Feriado');(c.removidos||[]).forEach(d=>{delete m[d];});return _fer[k]=m;}
+function tipoFeriado(nome){return/municipal|S\. João/.test(nome)?'municipal':/Carnaval/.test(nome)?'facultativo':'nacional';}
+/* ---------- mapa de férias ---------- */
+const ferias=()=>(DB.ferias=DB.ferias||[]);
+function diasUteis(de,ate){const out=[];let d=new Date(de+'T12:00:00');const f=new Date((ate||de)+'T12:00:00');while(d<=f){const x=d.toISOString().slice(0,10);if(!fimDeSemana(x)&&!feriadoDe(x))out.push(x);d.setDate(d.getDate()+1);}return out;}
+function feriasPlaneadas(eid,iso){return ferias().some(f=>f.entidadeId===eid&&f.de<=iso&&(f.ate||f.de)>=iso);}
+function diasFeriasAno(eid,ano){return ferias().filter(f=>f.entidadeId===eid&&(f.de.startsWith(ano)||String(f.ate||'').startsWith(ano))).reduce((s,f)=>s+diasUteis(f.de<ano+'-01-01'?ano+'-01-01':f.de,(f.ate||f.de)>ano+'-12-31'?ano+'-12-31':(f.ate||f.de)).length,0);}
+const direitoFerias=e=>num(e&&e.contrato&&e.contrato.ferias)||rhCfg().ferias||22;
+/* estado "previsto" de um dia sem registo: férias marcadas no mapa, feriado ou fim de semana */
+function estadoPrevisto(eid,iso){if(feriasPlaneadas(eid,iso)&&!fimDeSemana(iso)&&!feriadoDe(iso))return'ferias';if(feriadoDe(iso))return'feriado';return'';}
 const feriadoDe=iso=>feriados(+iso.slice(0,4))[iso]||'';
 const fimDeSemana=iso=>{const w=new Date(iso+'T12:00:00').getDay();return w===0||w===6;};
 /* ---------- gravar uma linha de ponto (e o custo na obra) ---------- */
@@ -2360,7 +2376,7 @@ function formRegistoDiario(dataPre){const pessoas=pessoasPonto();if(!pessoas.len
  const obras=DB.obras.filter(o=>!['Cancelada','Concluída'].includes(o.estado)).sort(ordemObras);let data=dataPre||hoje();
  const ultObra=id=>{const l=ponto().filter(x=>x.entidadeId===id&&x.obraId).sort((a,b)=>(b.data||'').localeCompare(a.data||''));return l.length?l[0].obraId:'';};
  let linhas=[];const carregar=()=>{const ex=ponto().filter(x=>x.data===data);linhas=[];
-  pessoas.forEach(e=>{const l=ex.filter(x=>x.entidadeId===e.id);if(l.length)l.forEach(x=>linhas.push({...x}));else{const fer=feriadoDe(data);linhas.push({entidadeId:e.id,estado:fer?'feriado':fimDeSemana(data)?'':'trabalho',periodo:'dia',horas:horasPonto(e,'dia'),obraId:ultObra(e.id),novo:1,registar:!fimDeSemana(data)&&!fer&&false});}});};
+  pessoas.forEach(e=>{const l=ex.filter(x=>x.entidadeId===e.id);if(l.length)l.forEach(x=>linhas.push({...x}));else{const fer=feriadoDe(data);const prev=estadoPrevisto(e.id,data);linhas.push({entidadeId:e.id,estado:prev||(fimDeSemana(data)?'':'trabalho'),periodo:'dia',horas:horasPonto(e,'dia'),obraId:ultObra(e.id),novo:1,registar:!fimDeSemana(data)&&!fer&&false});}});};
  carregar();
  fecharModal();document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><form class="modal" id="mform" autocomplete="off" style="width:820px"><h2>Registo de ponto do dia</h2>
  <div class="campos"><label class="campo"><span>Data</span><input type="date" name="data" value="${data}"></label><div class="campo" id="infoDia" style="align-self:end"></div></div>
@@ -2372,7 +2388,7 @@ function formRegistoDiario(dataPre){const pessoas=pessoasPonto();if(!pessoas.len
  const desenhar=()=>{const fer=feriadoDe(data);f.querySelector('#infoDia').innerHTML=`<b>${new Date(data+'T12:00:00').toLocaleDateString('pt-PT',{weekday:'long'})}</b>${fer?' · <span class="neg">Feriado: '+esc(fer)+'</span>':''}${fimDeSemana(data)?' · fim de semana':''}`;
   box.innerHTML=linhas.map((l,i)=>{const e=entPorId(l.entidadeId);const prim=i===0||linhas[i-1].entidadeId!==l.entidadeId;return`<div class="lp ${l.estado?'on':''}" data-i="${i}">
    <div class="lp-n">${prim?`<b>${esc(e.nome)}</b><div class="sub">${custoHoraDe(e)?fmtE(custoHoraDe(e))+'/h':'<span class="neg">sem custo/h</span>'}</div>`:'<span class="sub">↳ mais uma linha</span>'}</div>
-   <select class="lp-e"><option value="">— não registar —</option>${ESTADOS_PONTO.map(([k,t])=>`<option value="${k}" ${l.estado===k?'selected':''}>${t}</option>`).join('')}</select>
+   ${l.novo&&estadoPrevisto(l.entidadeId,data)?`<span class="sub" style="grid-column:1/-1">${estadoPrevisto(l.entidadeId,data)==='ferias'?'Férias marcadas no mapa':'Feriado'} — se trabalhou, escolha "Trabalhou".</span>`:''}<select class="lp-e"><option value="">— não registar —</option>${ESTADOS_PONTO.map(([k,t])=>`<option value="${k}" ${l.estado===k?'selected':''}>${t}</option>`).join('')}</select>
    <select class="lp-p" ${l.estado!=='trabalho'?'disabled':''}>${PER_PONTO.map(([k,t])=>`<option value="${k}" ${l.periodo===k?'selected':''}>${t}</option>`).join('')}</select>
    <input class="lp-h" inputmode="decimal" value="${l.estado==='trabalho'?esc(fmtInput(num(l.horas))):''}" ${l.estado!=='trabalho'||l.periodo!=='horas'?'readonly':''} placeholder="h">
    <select class="lp-o" ${l.estado!=='trabalho'?'disabled':''}>${optObras(l.obraId)}</select>
@@ -2399,14 +2415,14 @@ function formRegistoDiario(dataPre){const pessoas=pessoasPonto();if(!pessoas.len
 function vPonto(){const m=state.pontoMes=state.pontoMes||hoje().slice(0,7);const[ano,mes]=m.split('-').map(Number);const nd=new Date(ano,mes,0).getDate();
  const dias=[...Array(nd)].map((_,i)=>`${m}-${String(i+1).padStart(2,'0')}`);const ps=pessoasPonto();const reg=ponto().filter(p=>p.data.startsWith(m));
  const extra=[...new Set(reg.map(p=>p.entidadeId))].filter(id=>!ps.some(e=>e.id===id)).map(entPorId).filter(Boolean);const todas=[...ps,...extra];
- const cel=(e,d)=>{const l=reg.filter(p=>p.entidadeId===e.id&&p.data===d);if(!l.length)return'';const t=l.filter(p=>p.estado==='trabalho');if(t.length)return fmtN(t.reduce((s,p)=>s+num(p.horas),0),1).replace(/,0$/,'');const x=l[0].estado;return{falta:'F',ferias:'Fé',feriado:'Fd',baixa:'B',folga:'Fo',formacao:'Fm'}[x]||'';};
+ const cel=(e,d)=>{const l=reg.filter(p=>p.entidadeId===e.id&&p.data===d);if(!l.length){const pv=estadoPrevisto(e.id,d);return pv==='ferias'?'<span class="prev">Fé</span>':'';}const t=l.filter(p=>p.estado==='trabalho');if(t.length)return fmtN(t.reduce((s,p)=>s+num(p.horas),0),1).replace(/,0$/,'');const x=l[0].estado;return{falta:'F',ferias:'Fé',feriado:'Fd',baixa:'B',folga:'Fo',formacao:'Fm'}[x]||'';};
  const totH=e=>reg.filter(p=>p.entidadeId===e.id&&p.estado==='trabalho').reduce((s,p)=>s+num(p.horas),0);
  const totV=e=>reg.filter(p=>p.entidadeId===e.id&&p.custoId).reduce((s,p)=>{const c=DB.custos.find(x=>x.id===p.custoId);return s+(c?num(c.valor):0);},0);
  const mesesNav=d=>{const x=new Date(ano,mes-1+d,1);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');};
  const porObra={};reg.filter(p=>p.custoId).forEach(p=>{const c=DB.custos.find(x=>x.id===p.custoId);if(c){porObra[p.obraId]=porObra[p.obraId]||{h:0,v:0};porObra[p.obraId].h+=num(p.horas);porObra[p.obraId].v+=num(c.valor);}});
  return`<h1>Registo de ponto</h1>${avisoPontoHoje()}
  <div class="card"><div class="card-h"><div><a onclick="state.pontoMes='${mesesNav(-1)}';render()">◀</a> <b style="font-size:17px;margin:0 8px">${MESES_PT[mes-1]} ${ano}</b> <a onclick="state.pontoMes='${mesesNav(1)}';render()">▶</a></div>
- <div class="acoes"><button class="btn" onclick="formRegistoDiario()">+ Registo do dia</button><button class="btn sec" onclick="exportarPontoMes('${m}')">Exportar mapa do mês</button><button class="btn sec" onclick="exportarPontoTrabalhador()">Exportar mapa do trabalhador…</button></div></div>
+ <div class="acoes"><button class="btn" onclick="formRegistoDiario()">+ Registo do dia</button><button class="btn sec" onclick="exportarPontoMes('${m}')">Exportar mapa do mês</button><button class="btn sec" onclick="exportarPontoTrabalhador()">Exportar mapa do trabalhador…</button><button class="btn sec" onclick="state.view='ferias';render()">Férias e feriados</button></div></div>
  <p class="sub">Horas por dia (toque num dia para registar ou corrigir). F falta · Fé férias · Fd feriado · B baixa · Fo folga · Fm formação.</p>
  <div class="rolar"><table class="t ponto"><thead><tr><th>Trabalhador</th>${dias.map(d=>{const dd=+d.slice(8);const cls=feriadoDe(d)?'fer':fimDeSemana(d)?'fds':'';return`<th class="n ${cls}" title="${esc(feriadoDe(d))}"><a onclick="formRegistoDiario('${d}')">${dd}</a></th>`;}).join('')}<th class="n">Horas</th><th class="n">Custo</th></tr></thead><tbody>
  ${todas.map(e=>`<tr><td><b>${esc(e.nome)}</b>${e.vinculado==='Não'?' <span class="sub">ext.</span>':''}</td>${dias.map(d=>{const v=cel(e,d);const cls=feriadoDe(d)?'fer':fimDeSemana(d)?'fds':'';return`<td class="n ${cls}" onclick="formRegistoDiario('${d}')">${v}</td>`;}).join('')}<td class="n"><b>${fmtN(totH(e),1)}</b></td><td class="n">${fmtE(r2(totV(e)))}</td></tr>`).join('')}
@@ -2464,6 +2480,7 @@ function preencherFolhaPonto(xml,pg){const{trabalhador:e,ano,mes}=pg;const nd=ne
   if(tr.length){const h=tr.reduce((a,p)=>a+num(p.horas),0);totH+=h;const es=horasEntradaSaida(tr);V.C=h;if(es.m){V.G=es.m[0];V.I=es.m[1];}else{V.G='---';V.I='---';}if(es.t){V.J=es.t[0];V.L=es.t[1];}else{V.J='---';V.L='---';}
    V.O=[...new Set(tr.map(p=>p.obraId).filter(Boolean))].map(o=>{obrasMes.add(o);const ob=obraPorId(o);return ob?(ob.codigo?ob.codigo+' ':'')+ob.nome:'';}).join(' / ')||'';}
   else if(l.length){V={C:ROT_PONTO[l[0].estado]||'',G:'---',I:'---',J:'---',L:'---',O:'---'};}
+  else if(estadoPrevisto(e.id,iso)==='ferias'){V={C:'FÉRIAS',G:'---',I:'---',J:'---',L:'---',O:'---'};}
   else if(fer){V={C:'FERIADO',G:'---',I:'---',J:'---',L:'---',O:'---'};}
   else if(fimDeSemana(iso)){V={C:'---',G:'---',I:'---',J:'---',L:'---',O:'---'};}
   s=celula(s,'B'+r,d);for(const[k,v]of Object.entries(V))s=celula(s,k+r,v);}
@@ -2485,6 +2502,60 @@ async function guardarMapaPonto(nome,blob,ano){let onde='';try{const raiz=await 
  baixar(nome,blob);aviso(onde?`Mapa gravado em ${onde} e descarregado.`:'Mapa descarregado.');}
 /* abrir o registo do dia pelo endereço (?ponto=hoje) — usado pelo lembrete */
 function verificarLinkPonto(){try{const u=new URL(location.href);const v=u.searchParams.get('ponto');if(!v)return;u.searchParams.delete('ponto');history.replaceState(null,'',u.toString());setTimeout(()=>{state.view='ponto';render();formRegistoDiario(v==='hoje'?hoje():v);},400);}catch(e){}}
+
+/* ---------- vista: férias e feriados do ano ---------- */
+function vFerias(){const ano=state.feriasAno=state.feriasAno||+hoje().slice(0,4);const ps=pessoasPonto();const fer=feriados(ano);const c=cfgFeriados();
+ const dias=Object.keys(fer).sort();const diaSem=d=>new Date(d+'T12:00:00').toLocaleDateString('pt-PT',{weekday:'short'});
+ const meses=[...Array(12)].map((_,i)=>i+1);
+ const celMes=(e,m)=>{const pre=`${ano}-${String(m).padStart(2,'0')}`;const fs=ferias().filter(f=>f.entidadeId===e.id&&(f.de.startsWith(pre)||String(f.ate||f.de).startsWith(pre)||(f.de<pre&&(f.ate||f.de)>pre)));
+  return fs.map(f=>`<a onclick="formFerias('${f.id}')">${fmtData(f.de).slice(0,5)}${f.ate&&f.ate!==f.de?'–'+fmtData(f.ate).slice(0,5):''}</a>`).join('<br>');};
+ return`<p><a onclick="state.view='ponto';render()">← Registo de ponto</a></p><h1>Férias e feriados ${ano}</h1>
+ <p><a onclick="state.feriasAno=${ano-1};render()">◀ ${ano-1}</a> · <a onclick="state.feriasAno=${ano+1};render()">${ano+1} ▶</a></p>
+ <div class="card"><div class="card-h"><h2>Mapa de férias</h2><div class="acoes"><button class="btn" onclick="formFerias(null,{ano:${ano}})">+ Marcar férias</button><button class="btn sec" onclick="exportarMapaFerias(${ano})">Exportar Excel</button></div></div>
+ <p class="sub">As férias marcadas aparecem logo no registo de ponto e nos mapas mensais como FÉRIAS. Se o trabalhador vier trabalhar num desses dias, basta registar "Trabalhou" no registo do dia.</p>
+ ${ps.length?`<div class="rolar"><table class="t"><thead><tr><th>Trabalhador</th>${meses.map(m=>`<th>${MESES_PT[m-1].slice(0,3)}</th>`).join('')}<th class="n">Dias úteis</th><th class="n">Direito</th><th class="n">Por gozar</th></tr></thead><tbody>
+ ${ps.map(e=>{const u=diasFeriasAno(e.id,String(ano));const dir=direitoFerias(e);return`<tr><td><b>${esc(e.nome)}</b></td>${meses.map(m=>`<td style="font-size:12px">${celMes(e,m)}</td>`).join('')}<td class="n"><b>${u}</b></td><td class="n">${dir}</td><td class="n ${dir-u<0?'neg':''}">${dir-u}</td></tr>`;}).join('')}</tbody></table></div>`:vazio('Crie primeiro os trabalhadores nas Entidades.')}</div>
+ <div class="card"><div class="card-h"><h2>Feriados ${ano}</h2><button class="btn sec" onclick="formFeriadoExtra(${ano})">+ Acrescentar dia</button></div>
+ <div class="chkfer"><label><input type="checkbox" ${c.carnaval?'checked':''} onchange="mudarFeriado('carnaval',this.checked)"> Carnaval (terça-feira)</label>
+ <label><input type="checkbox" ${c.porto?'checked':''} onchange="mudarFeriado('porto',this.checked)"> S. João — feriado municipal do Porto (24/06)</label>
+ <label><input type="checkbox" ${c.gondomar?'checked':''} onchange="mudarFeriado('gondomar',this.checked)"> Feriado municipal de Gondomar (2.ª-feira a seguir ao 1.º domingo de outubro)</label></div>
+ <p class="sub">Os feriados municipais e o Carnaval só são obrigatórios se estiverem no contrato ou na convenção coletiva; desmarque os que a MODIFICA não dá.</p>
+ <table class="t"><tbody>${dias.map(d=>`<tr><td>${fmtData(d)}</td><td>${diaSem(d)}</td><td>${esc(fer[d])}</td><td><span class="sub">${tipoFeriado(fer[d])}</span>${fimDeSemana(d)?' <span class="sub">(fim de semana)</span>':''}</td><td class="acao"><a onclick="retirarFeriado('${d}')">retirar</a></td></tr>`).join('')}</tbody></table>
+ ${(c.removidos||[]).filter(d=>d.startsWith(ano+'-')).length?`<p class="sub">Retirados: ${(c.removidos||[]).filter(d=>d.startsWith(ano+'-')).map(d=>`${fmtData(d)} <a onclick="reporFeriado('${d}')">repor</a>`).join(' · ')}</p>`:''}</div>`;}
+function mudarFeriado(k,v){DB.config.feriados=Object.assign(cfgFeriados(),{[k]:v});persistir();render();}
+function retirarFeriado(d){const c=cfgFeriados();if((c.extra||[]).some(x=>x.data===d))c.extra=c.extra.filter(x=>x.data!==d);else c.removidos=[...new Set([...(c.removidos||[]),d])];DB.config.feriados=c;persistir();render();}
+function reporFeriado(d){const c=cfgFeriados();c.removidos=(c.removidos||[]).filter(x=>x!==d);DB.config.feriados=c;persistir();render();}
+function formFeriadoExtra(ano){modal({titulo:'Acrescentar feriado ou dia de encerramento',valores:{data:ano+'-12-24',nome:''},campos:[{k:'data',label:'Data',tipo:'date'},{k:'nome',label:'Designação'}],aoGuardar:x=>{if(!x.data)throw new Error('Indique a data.');const c=cfgFeriados();c.extra=[...(c.extra||[]).filter(y=>y.data!==x.data),{data:x.data,nome:x.nome||'Encerramento'}];c.removidos=(c.removidos||[]).filter(d=>d!==x.data);DB.config.feriados=c;}});}
+function formFerias(id,pre){const f0=id?ferias().find(x=>x.id===id):null;const ps=pessoasPonto();if(!ps.length){alert('Crie primeiro os trabalhadores nas Entidades.');return;}
+ const ano=pre&&pre.ano||+hoje().slice(0,4);
+ fecharModal();document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><form class="modal" id="mform"><h2>${f0?'Férias marcadas':'Marcar férias'}</h2><div class="campos">
+ <label class="campo larg"><span>Trabalhador${f0?'':'(es)'}</span>${f0?`<select name="e"><option value="${f0.entidadeId}">${esc(entPorId(f0.entidadeId).nome)}</option></select>`:`<div>${ps.map(e=>`<label class="a-ci"><input type="checkbox" name="e" value="${e.id}"> ${esc(e.nome)}</label>`).join('<br>')}<br><label class="a-ci"><input type="checkbox" id="todosF"> <b>Todos (encerramento da empresa)</b></label></div>`}</label>
+ <label class="campo"><span>De *</span><input type="date" name="de" value="${esc(f0?f0.de:ano+'-08-01')}"></label><label class="campo"><span>Até *</span><input type="date" name="ate" value="${esc(f0?f0.ate||f0.de:ano+'-08-14')}"></label>
+ <label class="campo larg"><span>Observações</span><input name="notas" value="${esc(f0&&f0.notas||'')}"></label></div><p id="contaF" class="sub"></p>
+ <div class="mbtns">${f0?'<button type="button" class="btn perigo" id="mDel">Apagar</button>':''}<span style="flex:1"></span><button type="button" class="btn sec" onclick="fecharModal()">Cancelar</button><button type="submit" class="btn">Gravar</button></div></form></div>`);
+ const f=document.getElementById('mform'),E=f.elements;const conta=()=>{const u=diasUteis(E.de.value,E.ate.value||E.de.value);f.querySelector('#contaF').textContent=E.de.value?`${u.length} dia(s) úteis de férias (sem fins de semana nem feriados).`:'';};
+ E.de.onchange=E.ate.onchange=conta;conta();const t=f.querySelector('#todosF');if(t)t.onchange=()=>f.querySelectorAll('input[name=e]').forEach(c=>c.checked=t.checked);
+ if(f0)document.getElementById('mDel').onclick=()=>{DB.ferias=ferias().filter(x=>x!==f0);fecharModal();persistir();render();};
+ f.onsubmit=ev=>{ev.preventDefault();const de=E.de.value,ate=E.ate.value||de;if(!de||ate<de){alert('Verifique as datas.');return;}
+  const ids=f0?[f0.entidadeId]:[...f.querySelectorAll('input[name=e]:checked')].map(c=>c.value);if(!ids.length){alert('Escolha o trabalhador.');return;}
+  if(f0)Object.assign(f0,{de,ate,notas:E.notas.value.trim()});else ids.forEach(eid=>ferias().push({id:uid(),entidadeId:eid,de,ate,notas:E.notas.value.trim()}));
+  const tr=ponto().filter(p=>ids.includes(p.entidadeId)&&p.estado==='trabalho'&&p.data>=de&&p.data<=ate);
+  fecharModal();persistir();render();aviso(`Férias gravadas (${diasUteis(de,ate).length} dias úteis)${tr.length?' — atenção: há '+tr.length+' dia(s) com trabalho registado nesse período (mantêm-se).':''}.`);};}
+/* xlsx simples (uma folha) — para o mapa de férias */
+async function xlsxSimples(nomeFolha,linhas){const z=new JSZip();const col=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26);}return s;};
+ const rows=linhas.map((l,r)=>`<row r="${r+1}">${l.map((v,c)=>v==null||v===''?'':typeof v==='number'?`<c r="${col(c)}${r+1}"${r===0?' s="1"':''}><v>${v}</v></c>`:`<c r="${col(c)}${r+1}" t="inlineStr"${r===0?' s="1"':''}><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`).join('')}</row>`).join('');
+ z.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>');
+ z.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+ z.file('xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xmlEsc(nomeFolha.slice(0,31))}" sheetId="1" r:id="rId1"/></sheets></workbook>`);
+ z.file('xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+ z.file('xl/styles.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf fontId="0"/><xf fontId="1" applyFont="1"/></cellXfs></styleSheet>');
+ z.file('xl/worksheets/sheet1.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="32" customWidth="1"/><col min="2" max="40" width="14" customWidth="1"/></cols><sheetData>${rows}</sheetData></worksheet>`);
+ return await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});}
+async function exportarMapaFerias(ano){const ps=pessoasPonto();const L=[['Trabalhador','De','Até','Dias úteis','Observações']];
+ ps.forEach(e=>{const fs=ferias().filter(f=>f.entidadeId===e.id&&(f.de.startsWith(ano)||String(f.ate||'').startsWith(ano))).sort((a,b)=>a.de.localeCompare(b.de));
+  fs.forEach(f=>L.push([e.nome,fmtData(f.de),fmtData(f.ate||f.de),diasUteis(f.de,f.ate||f.de).length,f.notas||'']));L.push([e.nome+' — total',`direito: ${direitoFerias(e)}`,`por gozar: ${direitoFerias(e)-diasFeriasAno(e.id,String(ano))}`,diasFeriasAno(e.id,String(ano)),'']);L.push([]);});
+ L.push(['Feriados '+ano]);const fer=feriados(ano);Object.keys(fer).sort().forEach(d=>L.push([fer[d],fmtData(d),'','',tipoFeriado(fer[d])]));
+ const b=await xlsxSimples('Férias '+ano,L);await guardarMapaPonto(`Mapa de Férias ${ano}.xlsx`,b,ano);}
 
 </script>
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
