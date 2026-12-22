@@ -69,7 +69,7 @@ details{border-top:1px solid var(--ln);padding:10px 0}details summary{cursor:poi
 .chips{gap:6px;margin-bottom:10px}.chip{display:inline-block;padding:5px 11px;border:1px solid #d5dbe5;border-radius:16px;color:var(--tx);background:#fff;font-size:13px;cursor:pointer}.chip small{color:var(--sub)}.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}.chip.on small{color:#dbe6f6}.chip:hover{text-decoration:none}
 .sair{color:#ff9a8f!important;margin-top:10px;border-top:1px solid rgba(255,255,255,.15);padding-top:10px}
 td.mud{background:#fff6dc}.rolar{overflow-x:auto}details summary{cursor:pointer;color:#2f6db5;margin:10px 0}
-a.pdf{font-size:11px;font-weight:600;background:#fde8e6;color:#b42318;border-radius:4px;padding:1px 5px;margin-left:4px}tr.anul td{opacity:.55;text-decoration:line-through}tr.inativo td{opacity:.5}input.duvida{background:#fff7d6;border-color:#e0b400}.leitura-barra{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:-4px 0 10px}.leitura-barra p{margin:0}p.leitura{background:#fff7d6;padding:6px 10px;border-radius:6px}p.leitura.ok{background:#e7f6ec}.barra-sel:empty{display:none}.barra-sel{margin:4px 0 8px}th.sel,td.sel{width:24px}[class^=cmp-]{font-size:12px;font-weight:600;border-radius:4px;padding:1px 6px;white-space:nowrap}.cmp-falta{background:#fde8e6;color:#b42318}.cmp-duvidoso{background:#fff3cd;color:#8a6100}.cmp-encontrado{background:#e7f6ec;color:#1e6b3a}.cmp-anulado{background:#eee;color:#666}.cmp-nao-consta{background:#e8eefc;color:#2a4a9b}.tag-inativo{font-size:11px;font-weight:600;background:#eef0f3;color:#5b6472;border-radius:4px;padding:1px 6px;margin-left:4px;white-space:nowrap}p.fora{background:#f6f7f9;border-radius:6px;padding:6px 10px}input.sel-at{width:16px;height:16px}tr.anul td:nth-child(3){text-decoration:none}
+a.pdf{font-size:11px;font-weight:600;background:#fde8e6;color:#b42318;border-radius:4px;padding:1px 5px;margin-left:4px}tr.anul td{opacity:.55;text-decoration:line-through}tr.inativo td{opacity:.5}input.duvida{background:#fff7d6;border-color:#e0b400}.leitura-barra{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:-4px 0 10px}.leitura-barra p{margin:0}p.leitura{background:#fff7d6;padding:6px 10px;border-radius:6px}p.leitura.ok{background:#e7f6ec}.barra-sel:empty{display:none}.barra-sel{margin:4px 0 8px}th.sel,td.sel{width:24px}.chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}.chips label input{position:absolute;opacity:0;pointer-events:none}.chips label span{display:inline-block;padding:10px 16px;border:1px solid #c5d3e8;border-radius:20px;cursor:pointer}.chips label input:checked+span{background:var(--ac);color:#fff;border-color:var(--ac)}[class^=cmp-]{font-size:12px;font-weight:600;border-radius:4px;padding:1px 6px;white-space:nowrap}.cmp-falta{background:#fde8e6;color:#b42318}.cmp-duvidoso{background:#fff3cd;color:#8a6100}.cmp-encontrado{background:#e7f6ec;color:#1e6b3a}.cmp-anulado{background:#eee;color:#666}.cmp-nao-consta{background:#e8eefc;color:#2a4a9b}.tag-inativo{font-size:11px;font-weight:600;background:#eef0f3;color:#5b6472;border-radius:4px;padding:1px 6px;margin-left:4px;white-space:nowrap}p.fora{background:#f6f7f9;border-radius:6px;padding:6px 10px}input.sel-at{width:16px;height:16px}tr.anul td:nth-child(3){text-decoration:none}
 .linDoc{display:grid;grid-template-columns:3fr .6fr .6fr 1fr .9fr auto;gap:6px;align-items:center;margin-bottom:6px}@media(max-width:760px){.linDoc{grid-template-columns:1fr 1fr 1fr}.linDoc .l-desc{grid-column:1/-1}}
 .lp{display:grid;grid-template-columns:1.6fr 1fr 1.2fr .5fr 1.6fr auto;gap:6px;align-items:center;padding:6px 4px;border-bottom:1px solid #eef0f2}.lp:not(.on){opacity:.65}.lp .sub{font-size:11px}
 @media(max-width:760px){.lp{grid-template-columns:1fr 1fr}.lp-n{grid-column:1/-1}.lp-o{grid-column:1/-1}}
@@ -204,7 +204,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.18';
+const VERSAO_APP='8.19';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -1299,16 +1299,19 @@ function formDespesa(id){const i=itemDespesa(id);if(!i){alert('Documento não en
  <label class="campo"><span>Data</span><input type="date" name="data" value="${esc(i.data||hoje())}"></label><label class="campo"><span>Taxa de IVA (%)</span><input name="taxaIva" inputmode="decimal" value="${i.taxaIva!=null?i.taxaIva:23}"></label>
  <label class="campo"><span>Valor sem IVA</span><input name="base"${dv('base')} inputmode="decimal" value="${i.base!=null?fmtInput(num(i.base)):''}"></label><label class="campo"><span>Total com IVA</span><input name="total"${dv('total')} inputmode="decimal" value="${i.total!=null?fmtInput(num(i.total)):''}"></label>
  <label class="campo larg"><span>Descrição</span><input name="descricao" value="${esc(i.resumo||'')}"></label></div>
- <h3>A que obra(s) pertence?</h3><div id="afets">${linhaHTML(0,{obraId:ob?ob.id:'',categoria:i.categoriaSugerida||DB.config.categorias[1]||DB.config.categorias[0],modo:'total'})}</div>
+ ${i.origemAD?'':htmlPagamento()}
+ <h3>A que obra(s) pertence?</h3><label class="a-ci"><input type="checkbox" name="semObra"> Não é de nenhuma obra (despesa geral, p. ex. um almoço)</label>
+ <div id="semObraCat" style="display:none"><label class="campo"><span>Tipo de despesa geral</span><select name="catGeral">${DB.config.catEncargos.map(c=>`<option ${c==='Outros encargos'?'selected':''}>${esc(c)}</option>`).join('')}</select></label></div>
+ <div id="blocoObras"><div id="afets">${linhaHTML(0,{obraId:ob?ob.id:'',categoria:i.categoriaSugerida||DB.config.categorias[1]||DB.config.categorias[0],modo:'total'})}</div>
  <p><a id="maisObra">+ repartir por outra obra</a></p>
  <label class="a-ci"><input type="checkbox" name="resto"> O que não for para obras é despesa geral da empresa (vai para Encargos gerais)</label><br>
  <label class="a-ci"><input type="checkbox" name="custoComIva"> Contar o custo <b>com IVA</b> (IVA não dedutível)</label>
- <div id="previa" class="previa"></div>
+ <div id="previa" class="previa"></div></div>
  <div class="mbtns">${i.origemAD?'':'<span class="sub">Ao lançar, o documento fica validado para o Arquivo Digital.</span>'}<span style="flex:1"></span><button type="button" class="btn sec" id="mCancel">Cancelar</button><button type="submit" class="btn" id="mOk">${i.origemAD?'Lançar despesa':'Validar e lançar'}</button></div></form></div>`;
  fecharModal();document.body.insertAdjacentHTML('beforeend',html);const f=document.getElementById('mform');const box=document.getElementById('afets');let k=1;
  const ler=()=>({fat:{base:num(f.elements.base.value)||r2(num(f.elements.total.value)/(1+num(f.elements.taxaIva.value)/100)),total:num(f.elements.total.value),taxaIva:num(f.elements.taxaIva.value)},
   linhas:[...box.querySelectorAll('.afet')].map(d=>({obraId:d.querySelector('.a-obra').value,categoria:d.querySelector('.a-cat').value,modo:d.querySelector('.a-modo').value,valor:d.querySelector('.a-valor').value,comIva:d.querySelector('.a-comiva').checked})),
-  opc:{custoComIva:f.elements.custoComIva.checked,resto:f.elements.resto.checked}});
+  opc:{custoComIva:f.elements.custoComIva.checked,resto:f.elements.resto.checked,semObra:f.elements.semObra.checked,catGeral:f.elements.catGeral.value}});
  const previa=()=>{const x=ler();const c=calcAfetacao(x.fat,x.linhas,x.opc);
   box.querySelectorAll('.afet').forEach(d=>{const m=d.querySelector('.a-modo').value;d.querySelector('.a-valor').style.display=m==='total'?'none':'';d.querySelector('.a-ci').style.display=m==='valor'?'':'none';});
   document.getElementById('previa').innerHTML=`<table class="t"><thead><tr><th>Obra</th><th>Categoria</th><th class="n">Sem IVA</th><th class="n">Com IVA</th><th class="n">Custo lançado</th></tr></thead><tbody>${c.linhas.map(l=>`<tr><td>${esc(nomeObra(l.obraId))}</td><td>${esc(l.categoria)}</td><td class="n">${fmtE(l.semIva)}</td><td class="n">${fmtE(l.comIva)}</td><td class="n"><b>${fmtE(l.custo)}</b></td></tr>`).join('')}
@@ -1319,14 +1322,19 @@ function formDespesa(id){const i=itemDespesa(id);if(!i){alert('Documento não en
  document.getElementById('mCancel').onclick=()=>{fecharModal();if(state.acabadoCarregar===id&&!i.origemAD){state.acabadoCarregar='';
   escreverSidecar(i.ficheiro,{validado:false,tipo:'Fatura',data:f.elements.data.value||'',base:num(f.elements.base.value)||null,total:num(f.elements.total.value)||null,iva:num(f.elements.total.value)&&num(f.elements.base.value)?r2(num(f.elements.total.value)-num(f.elements.base.value)):null,nif:soNif(f.elements.nif.value),numero:f.elements.numero.value.trim(),entidade:f.elements.fornecedor.value.trim(),obra:(obraPorId(box.querySelector('.a-obra').value)||{}).codigo||''});}};previa();
  document.getElementById('mLer').onclick=()=>lerEPreencher(id);
+ if(!i.origemAD)ligarPagamento(f);
+ f.elements.semObra.addEventListener('change',()=>{const s=f.elements.semObra.checked;document.getElementById('blocoObras').style.display=s?'none':'';document.getElementById('semObraCat').style.display=s?'':'none';});
  f.querySelectorAll('input.duvida').forEach(el=>el.addEventListener('input',()=>el.classList.remove('duvida')));
  /* NIF conhecido → nome da entidade; nome conhecido → NIF */
  f.elements.nif.addEventListener('change',()=>{const n=soNif(f.elements.nif.value);if(n&&!nifOk(n))f.elements.nif.classList.add('duvida');const e=n?entidades().find(x=>soNif(x.nif)===n):null;if(e){f.elements.fornecedor.value=e.nome;f.elements.fornecedor.classList.remove('duvida');}});
  f.elements.fornecedor.addEventListener('change',()=>{const e=entidades().find(x=>x.nome===f.elements.fornecedor.value.trim());if(e&&e.nif&&!f.elements.nif.value)f.elements.nif.value=e.nif;});
- f.onsubmit=async e=>{e.preventDefault();const x=ler();const c=calcAfetacao(x.fat,x.linhas,x.opc);if(!x.fat.base){alert('Indique o valor sem IVA ou o total.');return;}if(c.excede){alert('A soma das partes passa o valor da fatura.');return;}
-  if(c.linhas.some(l=>!l.obraId)){alert('Escolha a obra em todas as linhas.');return;}const b=document.getElementById('mOk');b.disabled=true;b.textContent='A lançar…';
+ f.onsubmit=async e=>{e.preventDefault();const x=ler();const c=calcAfetacao(x.fat,x.linhas,x.opc);if(!x.fat.base){alert('Indique o valor sem IVA ou o total.');return;}const sem=x.opc.semObra;
+  if(!sem&&c.excede){alert('A soma das partes passa o valor da fatura.');return;}
+  if(!sem&&c.linhas.some(l=>!l.obraId)){alert('Escolha a obra em todas as linhas ou assinale que não é de nenhuma obra.');return;}
+  const total=x.fat.total||r2(x.fat.base*(1+x.fat.taxaIva/100));const pg=i.origemAD?null:lerPagamentoForm(f,total);
+  if(!i.origemAD&&!pg){alert('Diga como pagou (ou escolha "Falta pagar").');return;}const b=document.getElementById('mOk');b.disabled=true;b.textContent='A lançar…';
   i.nifFornecedor=soNif(f.elements.nif.value);
-  try{const ok=await lancarDespesa(i,{fornecedor:f.elements.fornecedor.value.trim(),numero:f.elements.numero.value.trim(),data:f.elements.data.value||hoje(),descricao:f.elements.descricao.value.trim(),taxaIva:x.fat.taxaIva,base:x.fat.base,total:x.fat.total||r2(x.fat.base*(1+x.fat.taxaIva/100))},c,x.opc);fecharModal();persistir();render();if(ok===false)estadoGrav('Despesa não lançada: fatura repetida');}
+  try{const ok=await lancarDespesa(i,{fornecedor:f.elements.fornecedor.value.trim(),numero:f.elements.numero.value.trim(),data:f.elements.data.value||hoje(),descricao:f.elements.descricao.value.trim(),taxaIva:x.fat.taxaIva,base:x.fat.base,total,pagamento:pg},c,x.opc);fecharModal();persistir();render();if(ok===false)estadoGrav('Despesa não lançada: fatura repetida');}
   catch(err){alert(err.message);b.disabled=false;b.textContent='Lançar despesa';}};}
 async function lancarDespesa(i,dados,c,opc){const dec=await decidirFaturaRepetida(dados);if(dec==='cancelar')return false;if(dec==='substituir')await apagarLancamentoFatura(dados);
  /* o ficheiro NÃO é movido nem copiado: a despesa fica ligada ao documento do Arquivo Digital (ou, até ser arquivado, ao ficheiro na entrada) */
@@ -1335,20 +1343,24 @@ async function lancarDespesa(i,dados,c,opc){const dec=await decidirFaturaRepetid
   if(file){tam=file.size;mime=file.type;if(!i.hashFich)hash=await impressao(file)||hash;}
   ad=procurarNoArquivo([hash,i.hash],i.ficheiro);if(!ad&&!file)throw new Error('O ficheiro "'+i.ficheiro+'" já não está na entrada e ainda não aparece no Arquivo Digital. Carregue em "Atualizar" e tente de novo.');}
  const ref=ad?'ag:'+ad.id:'ent:'+i.ficheiro;const nome=ad?nomeDeCaminho(ad.caminho)||i.ficheiro:i.ficheiro;
- const meta={nome,ficheiro:ref,hash:hash||(ad&&ad.hash)||'',tamanho:tam,mime,data:hoje(),entradaNome:i.ficheiro,categoria:c.linhas[0].categoria};
- const principal=obraPorId(c.linhas[0].obraId);const docId=uid();principal.docs.push({...meta,id:docId,tipo:'Fatura'});const desc=dados.descricao||('Fatura '+dados.fornecedor);const ids=[];
- for(const l of c.linhas){const parcial=l.modo!=='total'||c.linhas.length>1;const cu={id:uid(),obraId:l.obraId,data:dados.data,categoria:l.categoria,descricao:desc+(parcial?` (parte: ${l.modo==='pct'?fmtN(num(l.valor),0)+'%':fmtE(l.semIva)+' s/IVA'})`:'')+(opc.custoComIva?' — c/ IVA não dedutível':''),
+ const meta={nome,ficheiro:ref,hash:hash||(ad&&ad.hash)||'',tamanho:tam,mime,data:hoje(),entradaNome:i.ficheiro,categoria:opc.semObra?'':c.linhas[0].categoria};
+ const desc=dados.descricao||('Fatura '+dados.fornecedor);const ids=[];let principal=null,docId=null,encargoId='';
+ const pg=dados.pagamento||null;const extraPag=pg?{pagamento:pg,pago:pg.estado==='pago'}:{};
+ if(opc.semObra){const v=r2(opc.custoComIva?num(dados.total):num(dados.base));encargoId=uid();
+  DB.encargos.push({id:encargoId,mes:dados.data.slice(0,7),categoria:opc.catGeral,descricao:`${desc} (${dados.numero||dados.fornecedor})`,valor:v,data:dados.data,fornecedor:dados.fornecedor,nif:i.nifFornecedor||'',documento:dados.numero,arquivoId:ad?ad.id:'',entradaFicheiro:ad?'':i.ficheiro,entradaHash:ad?'':hash,...extraPag});}
+ else{principal=obraPorId(c.linhas[0].obraId);docId=uid();principal.docs.push({...meta,id:docId,tipo:'Fatura'});}
+ for(const l of opc.semObra?[]:c.linhas){const parcial=l.modo!=='total'||c.linhas.length>1;const cu={id:uid(),obraId:l.obraId,data:dados.data,categoria:l.categoria,descricao:desc+(parcial?` (parte: ${l.modo==='pct'?fmtN(num(l.valor),0)+'%':fmtE(l.semIva)+' s/IVA'})`:'')+(opc.custoComIva?' — c/ IVA não dedutível':''),
    fornecedor:dados.fornecedor,nif:i.nifFornecedor||'',entidadeId:(entPorNomeOuNif(dados.fornecedor,i.nifFornecedor)||{}).id,documento:dados.numero,valor:l.custo,iva:opc.custoComIva?0:dados.taxaIva,anexoId:docId,origem:ad?'arquivo digital':'digitalizacao',
-   arquivoId:ad?ad.id:'',entradaFicheiro:ad?'':i.ficheiro,entradaHash:ad?'':hash};DB.custos.push(cu);ids.push(cu.id);
+   arquivoId:ad?ad.id:'',entradaFicheiro:ad?'':i.ficheiro,entradaHash:ad?'':hash,...extraPag};DB.custos.push(cu);ids.push(cu.id);
   if(l.obraId!==principal.id){const o=obraPorId(l.obraId);o.docs.push({...meta,id:uid(),tipo:'Fatura',custoId:cu.id,nota:'despesa repartida com a obra '+principal.codigo});}}
- principal.docs.find(d=>d.id===docId).custoId=ids[0];
- if(hash)registarHash(hash,{nome,ficheiro:ref,tamanho:tam,custo:`${dados.fornecedor||''} ${dados.numero||''} · ${fmtE(c.linhas.reduce((s,l)=>s+l.custo,0))}`.trim()});
- if(opc.resto&&Math.abs(c.resto)>0.009)DB.encargos.push({id:uid(),mes:dados.data.slice(0,7),categoria:DB.config.catEncargos[DB.config.catEncargos.length-1],descricao:`${desc} — parte não afeta a obras (${dados.numero||dados.fornecedor})`,valor:c.restoCusto});
- if(!i.origemAD){const it=FILA.itens.find(x=>x.id===i.id);if(it){Object.assign(it,{estado:'lançado',lancadoPor:'aplicação',lancadoEm:new Date().toISOString(),destinoFinal:ad?'Arquivo Digital '+ad.id:'Arquivo Digital (por arquivar)',custos:ids});try{await gravarFila();}catch(e){console.warn(e);}}}
+ if(principal)principal.docs.find(d=>d.id===docId).custoId=ids[0];
+ if(hash)registarHash(hash,{nome,ficheiro:ref,tamanho:tam,custo:`${dados.fornecedor||''} ${dados.numero||''} · ${fmtE(opc.semObra?num(dados.total):c.linhas.reduce((s,l)=>s+l.custo,0))}`.trim()});
+ if(!opc.semObra&&opc.resto&&Math.abs(c.resto)>0.009)DB.encargos.push({id:uid(),mes:dados.data.slice(0,7),categoria:DB.config.catEncargos[DB.config.catEncargos.length-1],descricao:`${desc} — parte não afeta a obras (${dados.numero||dados.fornecedor})`,valor:c.restoCusto});
+ if(!i.origemAD){const it=FILA.itens.find(x=>x.id===i.id);if(it){Object.assign(it,{estado:'lançado',lancadoPor:'aplicação',lancadoEm:new Date().toISOString(),destinoFinal:ad?'Arquivo Digital '+ad.id:'Arquivo Digital (por arquivar)',custos:ids,encargoId});try{await gravarFila();}catch(e){console.warn(e);}}}
  /* conferido e lançado aqui = validado: o Arquivo Digital arquiva logo, sem voltar a perguntar */
  if(!ad){const fb=num(dados.base),ft=num(dados.total)||r2(fb*(1+num(dados.taxaIva)/100));
-  await escreverSidecar(i.ficheiro,{validado:true,tipo:i.tipo==='Nota de crédito'?'Nota de crédito':'Fatura',data:dados.data,base:fb,iva:r2(ft-fb),total:ft,nif:soNif(i.nifFornecedor||''),numero:dados.numero||'',entidade:dados.fornecedor||'',obra:principal.codigo||'',custoId:ids[0],custoIds:ids,pago:false});}
- oferecerEntidade(dados.fornecedor,i.nifFornecedor,c.linhas[0].categoria);return true;}
+  await escreverSidecar(i.ficheiro,{validado:true,tipo:i.tipo==='Nota de crédito'?'Nota de crédito':'Fatura',data:dados.data,base:fb,iva:r2(ft-fb),total:ft,nif:soNif(i.nifFornecedor||''),numero:dados.numero||'',entidade:dados.fornecedor||'',obra:principal?principal.codigo||'':'',custoId:ids[0]||'',custoIds:ids,encargoId,pago:!!(pg&&pg.estado==='pago'),...(pg?{pagamento:pg}:{})});}
+ oferecerEntidade(dados.fornecedor,i.nifFornecedor,opc.semObra?'':c.linhas[0].categoria);return true;}
 /* ---------- só arquivar ---------- */
 function formArquivar(id){alert('Os documentos passaram a ser arquivados pela aplicação Arquivo Digital. Aqui só se lançam as despesas.');}
 async function ignorarEntrada(id){const i=FILA.itens.find(x=>x.id===id);if(!confirm(`"${i.ficheiro}" não é despesa de obra? Sai desta lista; o ficheiro fica na entrada para o Arquivo Digital o arquivar.`))return;i.estado='ignorado';await gravarFila();render();}
@@ -2807,13 +2819,13 @@ const docArquivo=id=>ARQ.documentos.find(d=>d.id===id);
 const nomeDeCaminho=c=>String(c||'').split('/').pop();
 function procurarNoArquivo(hashes,nome){hashes=(hashes||[]).filter(Boolean);return ARQ.documentos.find(d=>d.hash&&hashes.includes(d.hash))||(nome&&ARQ.documentos.find(d=>d.ficheiroOriginal===nome))||null;}
 /* documentos do Arquivo já ligados a despesas desta aplicação */
-function idsLigados(){const s=new Set();for(const c of DB.custos)if(c.arquivoId)s.add(c.arquivoId);for(const o of DB.obras)for(const d of o.docs)if(/^ag:/.test(d.ficheiro||''))s.add(d.ficheiro.slice(3));return s;}
+function idsLigados(){const s=new Set();for(const c of DB.custos)if(c.arquivoId)s.add(c.arquivoId);for(const e of DB.encargos)if(e.arquivoId)s.add(e.arquivoId);for(const o of DB.obras)for(const d of o.docs)if(/^ag:/.test(d.ficheiro||''))s.add(d.ficheiro.slice(3));return s;}
 /* passa as despesas ainda "na entrada" para o documento arquivado */
 function ligarAoArquivo(){if(!ARQ.documentos.length)return 0;let n=0;
  for(const o of DB.obras)for(const d of o.docs){if(!/^ent:/.test(d.ficheiro||''))continue;const a=procurarNoArquivo([d.hash],d.ficheiro.slice(4));if(!a)continue;
   d.ficheiro='ag:'+a.id;d.nome=nomeDeCaminho(a.caminho)||d.nome;n++;for(const c of DB.custos)if(c.anexoId===d.id||c.id===d.custoId)c.arquivoId=a.id;
   for(const v of Object.values(DB.hashes||{}))if(v.ficheiro==='ent:'+(d.entradaNome||''))v.ficheiro=d.ficheiro;}
- for(const c of DB.custos)if(c.entradaFicheiro&&!c.arquivoId){const a=procurarNoArquivo([c.entradaHash],c.entradaFicheiro);if(a){c.arquivoId=a.id;n++;}}
+ for(const c of [...DB.custos,...DB.encargos])if(c.entradaFicheiro&&!c.arquivoId){const a=procurarNoArquivo([c.entradaHash],c.entradaFicheiro);if(a){c.arquivoId=a.id;n++;}}
  return n;}
 /* abrir o ficheiro de um anexo 'ag:' ou 'ent:' */
 async function lerBlobAD(doc){const ref=doc.ficheiro;
@@ -3107,6 +3119,38 @@ function vCompararSaft(){const r=state.cmp;const f=state.fcmp=state.fcmp||{ano:'
   <td>${x.fich.map(linkFich).join('')}${x.estado==='falta'&&x.docId?`<a onclick="anexarPDF('${x.docId}')">anexar PDF…</a>`:''}</td></tr>`).join('')}</tbody></table>`}</div>`;}
 function exportarCmp(){const l=cmpFiltradas();baixarCSV('saft_x_arquivo_'+hoje()+'.csv',[['Estado','Tipo','Número','Data','Cliente','NIF','Total','Ficheiro','Motivo'],
  ...l.map(x=>[ESTADOS_CMP[x.estado],x.tipo,x.numero,x.data,x.cliente,x.nif,x.total!=null?fmtInput(x.total):'',x.fich.map(f=>f.ref.startsWith('arq:')?'PK_MODIFICA\\'+f.ref.slice(4).replace(/\//g,'\\'):f.onde).join(' | '),x.motivo])]);}
+
+/* =========================================================
+   MÓDULO: Como foi paga a despesa (v8.19)
+   O "+ Despesa" pergunta a forma de pagamento. Fica no .json ao lado do original
+   (pago + pagamento{}), o Arquivo Digital copia-o para o índice e só a Gestão
+   Financeira lança o movimento (nunca aqui, para não se lançar duas vezes).
+   Contas: financeiro_partilhado.json da Gestão Financeira (contas[] e contasPessoais[]).
+   ========================================================= */
+const FIN_PARTILHADO='GESTÃO/_APLICAÇÃO GESTÃO FINANCEIRA/Dados/financeiro_partilhado.json';
+const CONTAS_BASE=[{id:'caixa-m',nome:'Caixa MODIFICA',titular:'MODIFICA',tipo:'caixa'},{id:'caixa-pk',nome:'Caixa PROCESSO K',titular:'PK',tipo:'caixa'},{id:'cx-pessoal',nome:'Caixa Pessoal',titular:'PESSOAL',tipo:'caixa'},
+ {id:'bpi-m',nome:'BPI MODIFICA',titular:'MODIFICA',tipo:'banco'},{id:'prio-m',nome:'Cartão PRIO MODIFICA',titular:'MODIFICA',tipo:'cartao'},{id:'bpi-pk',nome:'BPI PROCESSO K',titular:'PK',tipo:'banco'}];
+let CONTAS_GF=null;
+const contasPag=()=>CONTAS_GF||CONTAS_BASE;
+async function lerContasGF(){try{const r=await arquivoDir(false);if(!r)return;const j=JSON.parse(await(await lerBlobDe(r,FIN_PARTILHADO)).text());
+ const l=[...(j.contas||[]),...(j.contasPessoais||[])].filter(c=>c&&c.id&&c.ativa!==false);if(l.length)CONTAS_GF=l;}catch(e){}}
+const MEIOS=[['numerario','Dinheiro'],['conta','Conta / MB Way'],['cartao','Cartão'],['falta','Falta pagar']];
+const ordemContas=l=>l.slice().sort((a,b)=>(a.titular!=='MODIFICA')-(b.titular!=='MODIFICA'));
+function contasDoMeio(m){const l=ordemContas(contasPag());if(m==='numerario')return l.filter(c=>c.tipo==='caixa');
+ if(m==='conta')return l.filter(c=>c.tipo!=='caixa'&&c.tipo!=='cartao');if(m==='cartao'){const k=l.filter(c=>c.tipo==='cartao');return k.length?k.concat(l.filter(c=>c.tipo==='banco')):l.filter(c=>c.tipo!=='caixa');}return[];}
+function htmlPagamento(){return`<h3>Como pagou?</h3><div class="chips" id="pagChips">${MEIOS.map(([v,t])=>`<label><input type="radio" name="meio" value="${v}"><span>${t}</span></label>`).join('')}</div>
+ <div class="campos" id="pagMais" style="display:none"><label class="campo"><span id="pagContaLbl">Caixa / conta</span><select name="contaId"></select></label><label class="campo"><span>Data do pagamento</span><input type="date" name="dataPag"></label><label class="campo"><span>Referência (opcional)</span><input name="refPag"></label></div>`;}
+function ligarPagamento(f){const meio=()=>(f.querySelector('[name=meio]:checked')||{}).value||'';
+ const mostrar=()=>{const m=meio(),pago=m&&m!=='falta';document.getElementById('pagMais').style.display=pago?'':'none';if(!pago)return;const sel=f.elements.contaId,l=contasDoMeio(m),antes=sel.value;
+  document.getElementById('pagContaLbl').textContent=m==='numerario'?'De que caixa?':m==='cartao'?'Que cartão?':'De que conta?';
+  sel.innerHTML=(m==='numerario'?'':'<option value="">— não sei / escolher depois —</option>')+l.map(c=>`<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('');if(l.some(c=>c.id===antes))sel.value=antes;
+  if(!f.elements.dataPag.value)f.elements.dataPag.value=f.elements.data.value||hoje();};
+ f.querySelectorAll('[name=meio]').forEach(r=>r.addEventListener('change',mostrar));
+ lerContasGF().then(()=>{if(document.body.contains(f))mostrar();});}
+/* devolve null se ainda não escolheu */
+function lerPagamentoForm(f,total){const m=(f.querySelector('[name=meio]:checked')||{}).value;if(!m)return null;if(m==='falta')return{estado:'por-pagar'};
+ const id=f.elements.contaId.value,c=contasPag().find(x=>x.id===id);
+ return{estado:'pago',data:f.elements.dataPag.value||f.elements.data.value||hoje(),meio:m,contaId:id,caixa:m==='numerario'&&c?c.titular:'',valor:r2(total),referencia:f.elements.refPag.value.trim()};}
 
 </script>
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
