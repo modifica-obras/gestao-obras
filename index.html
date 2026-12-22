@@ -201,7 +201,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.13';
+const VERSAO_APP='8.14';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -272,11 +272,11 @@ async function guardarFicheiro(obra,file,tipo,extra){if(tipo){const r=await guar
  if(modo==='pasta'){const pasta=slug(obra.codigo||obra.nome);const caminho='anexos/'+pasta+'/'+id.slice(-6)+'_'+limpo;await escreverCaminho(dirHandle,caminho,file);return{...base,ficheiro:caminho};}
  await idb.put('ficheiros',id,file);return{...base,ficheiro:'idb:'+id};}
 async function escreverCaminho(raiz,caminho,blob){const p=caminho.split('/');let d=raiz;for(let i=0;i<p.length-1;i++)d=await d.getDirectoryHandle(p[i],{create:true});await escrever(d,p[p.length-1],blob);}
-async function lerBlob(doc,raiz){if(doc.ficheiro.startsWith('arq:'))return await lerBlobArq(doc.ficheiro);if(doc.ficheiro.startsWith('obras:'))return await lerBlobObras(doc);if(doc.ficheiro.startsWith('orc:'))return await lerBlobDe(orcHandle,doc.ficheiro.slice(4));raiz=raiz||dirHandle;if(doc.ficheiro.startsWith('idb:'))return await idb.get('ficheiros',doc.ficheiro.slice(4));
+async function lerBlob(doc,raiz){if(/^(ag|ent):/.test(doc.ficheiro))return await lerBlobAD(doc);if(doc.ficheiro.startsWith('arq:'))return await lerBlobArq(doc.ficheiro);if(doc.ficheiro.startsWith('obras:'))return await lerBlobObras(doc);if(doc.ficheiro.startsWith('orc:'))return await lerBlobDe(orcHandle,doc.ficheiro.slice(4));raiz=raiz||dirHandle;if(doc.ficheiro.startsWith('idb:'))return await idb.get('ficheiros',doc.ficheiro.slice(4));
  if(!raiz)return null;const p=doc.ficheiro.split('/');let d=raiz;for(let i=0;i<p.length-1;i++)d=await d.getDirectoryHandle(p[i]);return await(await d.getFileHandle(p[p.length-1])).getFile();}
-async function apagarFicheiro(doc){if(/^(obras|orc):/.test(doc.ficheiro))return;try{if(doc.ficheiro.startsWith('idb:'))await idb.del('ficheiros',doc.ficheiro.slice(4));
+async function apagarFicheiro(doc){if(/^(obras|orc|ag|ent|arq):/.test(doc.ficheiro))return;try{if(doc.ficheiro.startsWith('idb:'))await idb.del('ficheiros',doc.ficheiro.slice(4));
  else if(dirHandle){const p=doc.ficheiro.split('/');let d=dirHandle;for(let i=0;i<p.length-1;i++)d=await d.getDirectoryHandle(p[i]);await d.removeEntry(p[p.length-1]);}}catch(e){console.warn(e);}}
-async function abrirDocumento(doc,blob){let b=blob||null;if(!b){try{b=await lerBlob(doc);}catch(e){b=null;}}if(!b){alert('Ficheiro não encontrado: '+doc.nome);return;}
+async function abrirDocumento(doc,blob){let b=blob||null,erro='';if(!b){try{b=await lerBlob(doc);}catch(e){b=null;erro=e.message;}}if(!b){alert('Ficheiro não encontrado: '+doc.nome+(erro&&/Arquivo|entrada|Ligue/.test(erro)?'\n\n'+erro:''));return;}
  const url=URL.createObjectURL(b);const tipo=(doc.mime||b.type||'');
  if(/pdf|image|text/.test(tipo))window.open(url,'_blank');else{const a=document.createElement('a');a.href=url;a.download=doc.nome;document.body.appendChild(a);a.click();a.remove();}
  setTimeout(()=>URL.revokeObjectURL(url),120000);}
@@ -315,7 +315,7 @@ const opcoesCat=(lista,atual)=>{const l=lista.slice();if(atual&&!l.includes(atua
 
 /* ---------- arranque ---------- */
 async function iniciar(){try{await idb.open();}catch(e){document.getElementById('app').innerHTML='<div class="boas"><h1>Erro</h1><p>Este navegador não permite guardar dados. Abra o ficheiro no Microsoft Edge ou no Google Chrome.</p></div>';return;}
- modo=await idb.get('kv','modo');dirHandle=await idb.get('kv','dirHandle');try{obrasHandle=await idb.get('kv','obrasHandle')||null;orcHandle=await idb.get('kv','orcHandle')||null;procHandle=await idb.get('kv','procHandle')||null;arqHandle=await idb.get('kv','arqHandle')||null;entradaHandle=await idb.get('kv','entradaHandle')||null;}catch(e){}
+ modo=await idb.get('kv','modo');dirHandle=await idb.get('kv','dirHandle');try{obrasHandle=await idb.get('kv','obrasHandle')||null;orcHandle=await idb.get('kv','orcHandle')||null;procHandle=await idb.get('kv','procHandle')||null;arqHandle=await idb.get('kv','arqHandle')||null;entradaHandle=await idb.get('kv','entradaHandle')||null;adHandle=await idb.get('kv','adHandle')||null;}catch(e){}
  if(modo==='pasta'&&dirHandle){try{if(await dirHandle.queryPermission({mode:'readwrite'})==='granted'){await carregarPasta();return;}}catch(e){}ecraReabrir();}
  else if(modo==='local'){const t=await idb.get('kv','dados');DB=normalizar(t?JSON.parse(t):null);arrancar();}
  else ecraBoasVindas();}
@@ -450,16 +450,16 @@ function formAuto(oid,aid){const a=aid?DB.autos.find(x=>x.id===aid):null;const n
 function tDocs(o){const g={};o.docs.forEach(d=>{(g[d.tipo||'Outro']=g[d.tipo||'Outro']||[]).push(d);});
  return`${o.orcId&&orcPorId(o.orcId)?`<div class="aviso">Obra criada a partir do orçamento <a onclick="abrirOrc('${o.orcId}')">${esc(orcPorId(o.orcId).ref)}</a>.</div>`:''}${cartaoPastaObra(o)}${cartaoPK(o.refPK,o.id)}
  <div class="card"><h2>Ficheiros da obra</h2><div class="upload"><select id="tipoDoc">${TIPOS_DOC.map(t=>`<option>${esc(t)}</option>`).join('')}</select><input type="file" id="fichDoc" multiple><button class="btn" onclick="carregarDocs('${o.id}')">Carregar</button></div>
- ${o.docs.length?TIPOS_DOC.concat(Object.keys(g).filter(k=>!TIPOS_DOC.includes(k))).filter(t=>g[t]).map(t=>`<h3>${esc(t)}</h3><table class="t"><tbody>${g[t].map(d=>`<tr><td><a onclick="abrirDoc('${d.id}')">${esc(d.nome)}</a><div class="sub">${fmtData(d.data)} · ${tamanho(d.tamanho)}${d.custoId?' · fatura de um custo':''}${d.ficheiro.startsWith('obras:')?' · '+esc(d.ficheiro.slice(6).split('/').slice(2,-1).join(' › ')):''}</div></td><td class="acao"><a onclick="apagarDoc('${o.id}','${d.id}')">apagar</a></td></tr>`).join('')}</tbody></table>`).join(''):vazio('Ainda não há ficheiros.')}</div>`;}
+ ${o.docs.length?TIPOS_DOC.concat(Object.keys(g).filter(k=>!TIPOS_DOC.includes(k))).filter(t=>g[t]).map(t=>`<h3>${esc(t)}</h3><table class="t"><tbody>${g[t].map(d=>`<tr><td><a onclick="abrirDoc('${d.id}')">${esc(d.nome)}</a><div class="sub">${fmtData(d.data)} · ${tamanho(d.tamanho)}${d.custoId?' · fatura de um custo':''}${d.ficheiro.startsWith('obras:')?' · '+esc(d.ficheiro.slice(6).split('/').slice(2,-1).join(' › ')):d.ficheiro.startsWith('ag:')?' · Arquivo Digital '+esc(d.ficheiro.slice(3))+linksOriginal(d):d.ficheiro.startsWith('ent:')?' · na entrada, por arquivar':''}</div></td><td class="acao"><a onclick="apagarDoc('${o.id}','${d.id}')">apagar</a></td></tr>`).join('')}</tbody></table>`).join(''):vazio('Ainda não há ficheiros.')}</div>`;}
 async function carregarDocs(oid){const o=obraPorId(oid),inp=document.getElementById('fichDoc'),tipo=document.getElementById('tipoDoc').value;if(!inp.files.length){alert('Escolha primeiro os ficheiros.');return;}
  try{for(const f of inp.files){const m=await guardarFicheiro(o,f,tipo);o.docs.push({...m,tipo});}}catch(e){alert('Erro ao guardar ficheiro: '+e.message);}persistir();render();}
 function abrirDoc(id){const r=docPorId(id);if(r)abrirDocumento(r.d);else alert('Ficheiro não encontrado.');}
-async function apagarDoc(oid,id){const o=obraPorId(oid),d=o.docs.find(x=>x.id===id);if(!confirm(d.ficheiro.startsWith('obras:')?'Retirar "'+d.nome+'" da lista da aplicação?\n(O ficheiro continua na pasta da obra.)':'Apagar o ficheiro "'+d.nome+'"?'))return;await apagarFicheiro(d);o.docs=o.docs.filter(x=>x.id!==id);DB.custos.forEach(c=>{if(c.anexoId===id)delete c.anexoId;});persistir();render();}
+async function apagarDoc(oid,id){const o=obraPorId(oid),d=o.docs.find(x=>x.id===id);if(!confirm(/^(obras|ag|ent):/.test(d.ficheiro)?'Retirar "'+d.nome+'" da lista da aplicação?\n(O ficheiro continua na pasta da obra.)':'Apagar o ficheiro "'+d.nome+'"?'))return;await apagarFicheiro(d);o.docs=o.docs.filter(x=>x.id!==id);DB.custos.forEach(c=>{if(c.anexoId===id)delete c.anexoId;});persistir();render();}
 
 /* ---------- Custos ---------- */
 function tabelaCustos(l,semObra){if(!l.length)return vazio('Sem custos registados.');const tot=l.reduce((s,c)=>s+num(c.valor),0);
  return`<table class="t"><thead><tr><th>Data</th>${semObra?'':'<th>Obra</th>'}<th>Categoria</th><th>Descrição</th><th class="n">Quantidade</th><th class="n">Valor s/ IVA</th><th></th></tr></thead><tbody>${l.map(c=>`<tr><td>${fmtData(c.data)}</td>${semObra?'':`<td><a onclick="abrirObra('${c.obraId}')">${esc(nomeObra(c.obraId))}</a></td>`}<td>${esc(c.categoria)}</td>
- <td>${esc(c.descricao)}<div class="sub">${[c.fornecedor,c.documento].filter(Boolean).map(esc).join(' · ')}${c.anexoId?` · <a onclick="abrirDoc('${c.anexoId}')">ver fatura</a>`:''}</div></td>
+ <td>${esc(c.descricao)}<div class="sub">${[c.fornecedor,c.documento].filter(Boolean).map(esc).join(' · ')}${c.anexoId?(()=>{const r=docPorId(c.anexoId);return r&&/^(ag|ent):/.test(r.d.ficheiro)?linksOriginal(r.d):` · <a onclick="abrirDoc('${c.anexoId}')">ver fatura</a>`;})():''}</div></td>
  <td class="n">${c.qtd!==''&&c.qtd!=null?fmtN(num(c.qtd),2)+' '+esc(c.unidade||''):''}${c.precoUnit?`<div class="sub">× ${fmtE(num(c.precoUnit))}</div>`:''}</td><td class="n">${fmtE(num(c.valor))}</td><td class="acao"><a onclick="formCusto('${c.id}')">editar</a></td></tr>`).join('')}
  <tr class="tot"><td colspan="${semObra?4:5}">Total (${l.length} registo${l.length>1?'s':''})</td><td class="n">${fmtE(tot)}</td><td></td></tr></tbody></table>`;}
 function custosFiltrados(){const f=state.fc,q=f.q.toLowerCase();return DB.custos.filter(c=>(!f.obra||c.obraId===f.obra)&&(!f.cat||c.categoria===f.cat)&&(!f.de||(c.data||'')>=f.de)&&(!f.ate||(c.data||'')<=f.ate)&&(!q||[c.descricao,c.fornecedor,c.documento].join(' ').toLowerCase().includes(q))).sort((a,b)=>(b.data||'').localeCompare(a.data||''));}
@@ -490,7 +490,7 @@ function formCusto(cid,oidPreset){if(!DB.obras.length){alert('Crie primeiro uma 
    if(t)t.onchange=()=>{const w=DB.trabalhadores.find(x=>x.id===t.value);if(!w)return;const mo=DB.config.categorias.find(x=>/m[ãa]o de obra/i.test(x));if(mo)f.elements.categoria.value=mo;f.elements.unidade.value='h';if(w.custoHora)p.value=fmtInput(num(w.custoHora));if(!f.elements.descricao.value)f.elements.descricao.value='Mão de obra — '+w.nome;calc();};},
   aoGuardar:async v=>{const ficheiros=v.anexo;delete v.anexo;if(!num(v.valor)){throw new Error('Indique o valor do custo.');}
    const x=c||{id:uid()};Object.assign(x,v);const en=entPorNomeOuNif(x.fornecedor);if(en)x.entidadeId=en.id;else if(x.fornecedor)oferecerEntidade(x.fornecedor,'',x.categoria);
-   if(ficheiros&&ficheiros.length){const o=obraPorId(x.obraId);const m=await guardarFicheiro(o,ficheiros[0],'Fatura',{categoria:x.categoria});o.docs.push({...m,tipo:'Fatura',custoId:x.id});x.anexoId=m.id;}
+   if(ficheiros&&ficheiros.length){const o=obraPorId(x.obraId);const m=await anexarViaEntrada(o,ficheiros[0],'Fatura',{categoria:x.categoria},'FATURA');o.docs.push({...m,tipo:'Fatura',custoId:x.id});x.anexoId=m.id;}
    if(!c)DB.custos.push(x);},
   apagar:c?()=>{DB.custos=DB.custos.filter(x=>x.id!==cid);}:null});}
 function exportarCustos(l,nome){const linhas=[['Data','Obra','Categoria','Descrição','Fornecedor','Documento','Quantidade','Unidade','Preço unitário','Valor s/ IVA','IVA %','Valor c/ IVA']];
@@ -537,7 +537,7 @@ function vConfig(){const c=DB.config;
  <p style="display:flex;gap:8px;flex-wrap:wrap">${'showDirectoryPicker'in window?`<button class="btn sec" onclick="escolherPasta()">${modo==='pasta'?'Mudar de pasta':'Passar a guardar numa pasta'}</button>`:''}<button class="btn sec" onclick="copiaSeguranca()">Descarregar cópia de segurança</button><button class="btn sec" onclick="document.getElementById('imp').click()">Restaurar cópia…</button><input type="file" id="imp" accept=".json" hidden onchange="restaurar(this.files[0])"></p>
  <p class="sub">A cópia de segurança contém todos os registos, mas não os ficheiros anexos.</p></div>
  <div class="card"><h2>Exportar para Excel</h2><p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" onclick="exportarObras()">Resumo das obras</button><button class="btn sec" onclick="exportarCustos(DB.custos,'custos_todos')">Todos os custos</button></p></div>
- ${cartaoConfigPastas()}${cartaoConfigOrc()}${cartaoConfigEntrada()}${cartaoConfigRH()}${cartaoConfigND()}${NUVEM&&NUV.msal?`<div class="card"><h2>Sessão</h2><p>Ligado como <b>${esc((NUV.conta&&NUV.conta.username)||'')}</b>.</p><p><button class="btn sec" onclick="sairNuvem()">Sair (terminar sessão neste aparelho)</button></p></div>`:''}<div class="card ajuda"><h2>Como funciona</h2><p><b>1.</b> Crie a obra com o valor adjudicado e associe a pasta do projeto.</p><p><b>2.</b> No separador Orçamento, indique o custo previsto por categoria.</p><p><b>3.</b> Lance os custos à medida que chegam as faturas e as horas.</p><p><b>4.</b> Lance os encargos fixos da empresa em Encargos gerais (use “repetir” para 12 meses).</p><p><b>5.</b> Registe os autos e as faturas emitidas no separador Faturação.</p></div></div></div>`;}
+ ${cartaoConfigPastas()}${cartaoConfigOrc()}${cartaoConfigEntrada()}${cartaoConfigArquivo()}${cartaoConfigRH()}${cartaoConfigND()}${NUVEM&&NUV.msal?`<div class="card"><h2>Sessão</h2><p>Ligado como <b>${esc((NUV.conta&&NUV.conta.username)||'')}</b>.</p><p><button class="btn sec" onclick="sairNuvem()">Sair (terminar sessão neste aparelho)</button></p></div>`:''}<div class="card ajuda"><h2>Como funciona</h2><p><b>1.</b> Crie a obra com o valor adjudicado e associe a pasta do projeto.</p><p><b>2.</b> No separador Orçamento, indique o custo previsto por categoria.</p><p><b>3.</b> Lance os custos à medida que chegam as faturas e as horas.</p><p><b>4.</b> Lance os encargos fixos da empresa em Encargos gerais (use “repetir” para 12 meses).</p><p><b>5.</b> Registe os autos e as faturas emitidas no separador Faturação.</p></div></div></div>`;}
 function guardarConfig(){const lin=id=>document.getElementById(id).value.split('\n').map(s=>s.trim()).filter(Boolean);const cat=lin('cfCat'),enc=lin('cfEnc');if(!cat.length||!enc.length){alert('Indique pelo menos uma categoria em cada lista.');return;}
  DB.config.empresa=document.getElementById('cfEmp').value.trim();const pad=document.getElementById('cfPad').value.trim();if(!/\{n+\}/.test(pad)){alert('O modelo do código tem de ter {n} (o número sequencial).');return;}DB.config.padraoCodigo=pad;DB.config.numeracaoAnual=document.getElementById('cfAnual').value;DB.config.categorias=cat;DB.config.catEncargos=enc;persistir();render();}
 function copiaSeguranca(){baixar('gestao-obras_copia_'+hoje()+'.json',new Blob([JSON.stringify(DB,null,1)],{type:'application/json'}));}
@@ -1225,6 +1225,8 @@ async function gerarAuto(oid){const o=obraPorId(oid),m=o.mq,na=o.novoAuto;
      _sistema\obras.json  ← a aplicação exporta a lista de obras para o Claude saber os códigos
    A aplicação mostra a fila: o Ricardo confirma o destino e, se for despesa,
    a afetação às obras (total ou parcial, valor ou %, com ou sem IVA).
+   Desde a v8.14 quem arquiva é a aplicação Arquivo Digital: aqui só se lançam
+   as despesas, ligadas ao documento (ver 16_arquivo.js). Nada é movido.
    ========================================================= */
 let entradaHandle=null;
 const TIPOS_ENTRADA=['Fatura de fornecedor','Fatura-recibo / recibo','Nota de crédito','Fatura emitida pela MODIFICA','Orçamento de fornecedor','Orçamento enviado ao cliente','Auto de medição','Contrato','Licença / alvará / documento da câmara','Documento do cliente (CRP, caderneta, identificação)','Projeto / desenho','Correspondência','Segurança / qualidade','Fotografia','Outro'];
@@ -1257,24 +1259,30 @@ function calcAfetacao(fat,linhas,opc){const base=num(fat.base),total=num(fat.tot
   const custo=opc.custoComIva?sb/rb:sb;return{...l,semIva:r2(sb),comIva:r2(sb/rb),custo:r2(custo)};});
  const usado=res.reduce((s,x)=>s+x.semIva,0);const resto=r2(base-usado);return{linhas:res,base:r2(base),iva:r2(iva),total:r2(total),resto,restoCusto:r2(opc.custoComIva?resto/rb:resto),excede:usado>base+0.01};}
 /* ---------- vista ---------- */
-function vEntrada(){if(!entradaHandle)return`<h1>Caixa de entrada</h1><div class="card"><p>Ligue a pasta <b>PK_MODIFICA\\_DIGITALIZAR AQUI</b>. É para lá que deve digitalizar os documentos. O Claude identifica cada um e a aplicação mostra-os aqui para confirmar.</p><button class="btn" onclick="ligarEntrada()">Ligar pasta _DIGITALIZAR AQUI…</button></div>`;
- const p=pendentes();const feitos=FILA.itens.filter(i=>i.estado!=='pendente').slice(-15).reverse();
- return`<h1>Caixa de entrada <span class="sub">(${p.length} por confirmar)</span></h1>
- <div class="card"><div class="card-h"><p class="sub" style="margin:0">Digitalize para <b>PK_MODIFICA\\_DIGITALIZAR AQUI</b>. O Claude lê os documentos (3 vezes por dia, em dias úteis), arquiva sozinho os que são claros e deixa aqui as despesas e as dúvidas.</p><button class="btn sec" onclick="recarregarEntrada()">Atualizar</button></div></div>
- ${p.length?p.map(cartaoEntrada).join(''):'<div class="card">'+vazio('Nada por confirmar.')+'</div>'}
+function vEntrada(){if(Date.now()-ARQ.tentadoEm>120000&&!vEntrada._lendo){vEntrada._lendo=1;lerIndiceArquivo(false).finally(()=>{vEntrada._lendo=0;if(state.view==='entrada')render();});}
+ if(!entradaHandle&&!arquivadasPorLancar().length)return`<h1>Caixa de entrada</h1><div class="card"><p>Ligue a pasta <b>PK_MODIFICA\\_DIGITALIZAR AQUI</b>. É para lá que deve digitalizar os documentos. O Claude identifica cada um e a aplicação mostra-os aqui para confirmar.</p><button class="btn" onclick="ligarEntrada()">Ligar pasta _DIGITALIZAR AQUI…</button></div>`;
+ const p=pendentes().filter(i=>eDespesa(i.tipo)&&!procurarNoArquivo([i.hashFich,i.hash],i.ficheiro));const ad=arquivadasPorLancar();const feitos=FILA.itens.filter(i=>i.estado!=='pendente').slice(-15).reverse();
+ const espera=DB.obras.reduce((s,o)=>s+o.docs.filter(d=>/^ent:/.test(d.ficheiro||'')).length,0);
+ return`<h1>Caixa de entrada <span class="sub">(${ad.length+p.length} despesa(s) por lançar)</span></h1>
+ <div class="card"><div class="card-h"><p class="sub" style="margin:0">Digitalize ou fotografe para <b>PK_MODIFICA\\_DIGITALIZAR AQUI</b>. Quem dá nome e arquiva os documentos é o <b>Arquivo Digital</b>; aqui lança cada despesa na obra, ligada ao documento. Os ficheiros não saem da entrada por esta aplicação.</p><button class="btn sec" onclick="recarregarEntrada()">Atualizar</button></div>${ARQ.erro?`<p class="sub">${esc(ARQ.erro)} ${NUVEM?'':'Ligue a pasta em <a onclick="ir(\'config\')">Configurações</a>.'}</p>`:''}${espera?`<p class="sub">${espera} despesa(s) lançada(s) aguardam que o Arquivo Digital arquive o documento; a ligação faz-se sozinha.</p>`:''}</div>
+ ${ad.length?`<h2>Arquivadas no Arquivo Digital, por lançar</h2>${ad.map(cartaoArquivada).join('')}`:''}
+ ${p.length?`<h2>Na entrada, ainda por arquivar</h2>${p.map(cartaoEntrada).join('')}`:''}
+ ${!ad.length&&!p.length?'<div class="card">'+vazio('Nada por lançar.')+'</div>':''}
  ${feitos.length?`<div class="card"><h2>Últimos arquivados</h2><table class="t"><tbody>${feitos.map(i=>`<tr><td>${esc(i.ficheiro)}<div class="sub">${esc(i.tipo||'')} · ${esc(i.estado)}${i.arquivadoPor?' por '+esc(i.arquivadoPor):''}</div></td><td class="sub">${esc(i.destinoFinal||i.destinoSugerido||'')}</td></tr>`).join('')}</tbody></table></div>`:''}`;}
-async function recarregarEntrada(){await lerFila(true);await exportarObrasParaClaude(true);render();}
+async function recarregarEntrada(){if(entradaHandle){await lerFila(true);await exportarObrasParaClaude(true);}await lerIndiceArquivo(true);render();}
 function cartaoEntrada(i){const desp=eDespesa(i.tipo);const conf={alta:'b-Adjudicada',média:'b-Suspensa',baixa:'b-Cancelada'}[i.confianca]||'';
  return`<div class="card" id="ent-${i.id}"><div class="card-h"><div><h2 style="margin:0">${esc(i.tipo||'Tipo por identificar')} <span class="badge ${conf}">${esc(i.confianca||'?')}</span></h2>
  <div class="sub"><a onclick="verEntrada('${i.id}')">${esc(i.ficheiro)}</a> · recebido ${esc((i.recebidoEm||'').replace('T',' ').slice(0,16))}</div></div>
- <div class="acoes">${desp?`<button class="btn" onclick="formDespesa('${i.id}')">Lançar despesa e arquivar</button>`:''}<button class="btn ${desp?'sec':''}" onclick="formArquivar('${i.id}')">${desp?'Só arquivar':'Arquivar'}</button><button class="btn sec" onclick="ignorarEntrada('${i.id}')">Ignorar</button></div></div>
+ <div class="acoes">${desp?`<button class="btn" onclick="formDespesa('${i.id}')">Lançar despesa</button>`:''}<button class="btn sec" onclick="ignorarEntrada('${i.id}')">Não é de obra</button></div></div>
+ <p class="sub">Pode lançar já: o ficheiro fica na entrada para o Arquivo Digital o arquivar, e a despesa liga-se sozinha ao documento arquivado.</p>
  ${i.pergunta?`<div class="aviso"><b>Dúvida do Claude:</b> ${esc(i.pergunta)}</div>`:''}
  <p>${esc(i.resumo||'')}</p>
  <dl>${[['Fornecedor / emitente',i.fornecedor&&(i.fornecedor+(i.nifFornecedor?' (NIF '+i.nifFornecedor+')':''))],['Documento',i.numero],['Data',fmtData(i.data)],['Valor sem IVA',i.base!=null&&i.base!==''?fmtE(num(i.base)):''],['IVA',i.iva!=null&&i.iva!==''?fmtE(num(i.iva))+(i.taxaIva!=null?' ('+i.taxaIva+'%)':''):''],['Total',i.total!=null&&i.total!==''?fmtE(num(i.total)):''],
   ['Obra sugerida',i.obraSugerida?(i.obraSugerida+(obraPorCodigo(i.obraSugerida)?' — '+obraPorCodigo(i.obraSugerida).nome:'')):''],['Categoria sugerida',i.categoriaSugerida],['Destino sugerido',i.destinoSugerido]].filter(x=>x[1]).map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl></div>`;}
 const obraPorCodigo=c=>c&&DB.obras.find(o=>String(o.codigo).toLowerCase()===String(c).toLowerCase());
 /* ---------- lançar despesa ---------- */
-function formDespesa(id){const i=FILA.itens.find(x=>x.id===id);const ob=obraPorCodigo(i.obraSugerida);
+function itemDespesa(id){if(/^ag:/.test(id)){const a=docArquivo(id.slice(3));return a?itemDeArquivo(a):null;}return FILA.itens.find(x=>x.id===id);}
+function formDespesa(id){const i=itemDespesa(id);if(!i){alert('Documento não encontrado.');return;}const ob=obraPorCodigo(i.obraSugerida);
  const obras=DB.obras.filter(o=>!['Cancelada'].includes(o.estado)).sort(ordemObras);
  const optObras=sel=>obras.map(o=>`<option value="${o.id}" ${sel===o.id?'selected':''}>${esc(nomeObra(o.id))}</option>`).join('');
  const optCat=sel=>DB.config.categorias.map(c=>`<option ${c===sel?'selected':''}>${esc(c)}</option>`).join('');
@@ -1291,7 +1299,7 @@ function formDespesa(id){const i=FILA.itens.find(x=>x.id===id);const ob=obraPorC
  <label class="a-ci"><input type="checkbox" name="resto"> O que não for para obras é despesa geral da empresa (vai para Encargos gerais)</label><br>
  <label class="a-ci"><input type="checkbox" name="custoComIva"> Contar o custo <b>com IVA</b> (IVA não dedutível)</label>
  <div id="previa" class="previa"></div>
- <div class="mbtns"><span style="flex:1"></span><button type="button" class="btn sec" id="mCancel">Cancelar</button><button type="submit" class="btn" id="mOk">Lançar e arquivar</button></div></form></div>`;
+ <div class="mbtns"><span style="flex:1"></span><button type="button" class="btn sec" id="mCancel">Cancelar</button><button type="submit" class="btn" id="mOk">Lançar despesa</button></div></form></div>`;
  fecharModal();document.body.insertAdjacentHTML('beforeend',html);const f=document.getElementById('mform');const box=document.getElementById('afets');let k=1;
  const ler=()=>({fat:{base:num(f.elements.base.value)||r2(num(f.elements.total.value)/(1+num(f.elements.taxaIva.value)/100)),total:num(f.elements.total.value),taxaIva:num(f.elements.taxaIva.value)},
   linhas:[...box.querySelectorAll('.afet')].map(d=>({obraId:d.querySelector('.a-obra').value,categoria:d.querySelector('.a-cat').value,modo:d.querySelector('.a-modo').value,valor:d.querySelector('.a-valor').value,comIva:d.querySelector('.a-comiva').checked})),
@@ -1305,32 +1313,30 @@ function formDespesa(id){const i=FILA.itens.find(x=>x.id===id);const ob=obraPorC
  document.getElementById('maisObra').onclick=()=>{box.insertAdjacentHTML('beforeend',linhaHTML(k++,{obraId:'',categoria:i.categoriaSugerida||DB.config.categorias[0],modo:'pct'}));box.querySelectorAll('.afet').forEach(d=>{if(d.querySelector('.a-modo').value==='total')d.querySelector('.a-modo').value='pct';});previa();};
  document.getElementById('mCancel').onclick=fecharModal;previa();
  f.onsubmit=async e=>{e.preventDefault();const x=ler();const c=calcAfetacao(x.fat,x.linhas,x.opc);if(!x.fat.base){alert('Indique o valor sem IVA ou o total.');return;}if(c.excede){alert('A soma das partes passa o valor da fatura.');return;}
-  if(c.linhas.some(l=>!l.obraId)){alert('Escolha a obra em todas as linhas.');return;}const b=document.getElementById('mOk');b.disabled=true;b.textContent='A arquivar…';
+  if(c.linhas.some(l=>!l.obraId)){alert('Escolha a obra em todas as linhas.');return;}const b=document.getElementById('mOk');b.disabled=true;b.textContent='A lançar…';
   try{const ok=await lancarDespesa(i,{fornecedor:f.elements.fornecedor.value.trim(),numero:f.elements.numero.value.trim(),data:f.elements.data.value||hoje(),descricao:f.elements.descricao.value.trim(),taxaIva:x.fat.taxaIva},c,x.opc);fecharModal();persistir();render();if(ok===false)estadoGrav('Despesa não lançada: fatura repetida');}
-  catch(err){alert(err.message);b.disabled=false;b.textContent='Lançar e arquivar';}};}
+  catch(err){alert(err.message);b.disabled=false;b.textContent='Lançar despesa';}};}
 async function lancarDespesa(i,dados,c,opc){const dec=await decidirFaturaRepetida(dados);if(dec==='cancelar')return false;if(dec==='substituir')await apagarLancamentoFatura(dados);
- const fh=await ficheiroEntrada(i.ficheiro);const file=await fh.getFile();
- const principal=obraPorId(c.linhas[0].obraId);let meta=await guardarFicheiro(principal,file,'Fatura',{categoria:c.linhas[0].categoria});const docId=uid();
- principal.docs.push({...meta,id:docId,tipo:'Fatura'});const desc=dados.descricao||('Fatura '+dados.fornecedor);const ids=[];
+ /* o ficheiro NÃO é movido nem copiado: a despesa fica ligada ao documento do Arquivo Digital (ou, até ser arquivado, ao ficheiro na entrada) */
+ let ad=i.origemAD?docArquivo(i.origemAD):null,hash=i.hashFich||i.hash||'',tam=null,mime='';
+ if(!ad){let file=null;try{file=await(await ficheiroEntrada(i.ficheiro)).getFile();}catch(e){}
+  if(file){tam=file.size;mime=file.type;if(!i.hashFich)hash=await impressao(file)||hash;}
+  ad=procurarNoArquivo([hash,i.hash],i.ficheiro);if(!ad&&!file)throw new Error('O ficheiro "'+i.ficheiro+'" já não está na entrada e ainda não aparece no Arquivo Digital. Carregue em "Atualizar" e tente de novo.');}
+ const ref=ad?'ag:'+ad.id:'ent:'+i.ficheiro;const nome=ad?nomeDeCaminho(ad.caminho)||i.ficheiro:i.ficheiro;
+ const meta={nome,ficheiro:ref,hash:hash||(ad&&ad.hash)||'',tamanho:tam,mime,data:hoje(),entradaNome:i.ficheiro,categoria:c.linhas[0].categoria};
+ const principal=obraPorId(c.linhas[0].obraId);const docId=uid();principal.docs.push({...meta,id:docId,tipo:'Fatura'});const desc=dados.descricao||('Fatura '+dados.fornecedor);const ids=[];
  for(const l of c.linhas){const parcial=l.modo!=='total'||c.linhas.length>1;const cu={id:uid(),obraId:l.obraId,data:dados.data,categoria:l.categoria,descricao:desc+(parcial?` (parte: ${l.modo==='pct'?fmtN(num(l.valor),0)+'%':fmtE(l.semIva)+' s/IVA'})`:'')+(opc.custoComIva?' — c/ IVA não dedutível':''),
-   fornecedor:dados.fornecedor,nif:i.nifFornecedor||'',entidadeId:(entPorNomeOuNif(dados.fornecedor,i.nifFornecedor)||{}).id,documento:dados.numero,valor:l.custo,iva:opc.custoComIva?0:dados.taxaIva,anexoId:docId,origem:'digitalizacao'};DB.custos.push(cu);ids.push(cu.id);
-  if(l.obraId!==principal.id){const o=obraPorId(l.obraId);o.docs.push({...meta,id:uid(),tipo:'Fatura',custoId:cu.id,nota:'ficheiro arquivado na obra '+principal.codigo});}}
- principal.docs.find(d=>d.id===docId).custoId=ids[0];for(const v of Object.values(DB.hashes||{}))if(v.ficheiro===meta.ficheiro)v.custo=`${dados.fornecedor||''} ${dados.numero||''} · ${fmtE(c.linhas.reduce((s,l)=>s+l.custo,0))}`.trim();
+   fornecedor:dados.fornecedor,nif:i.nifFornecedor||'',entidadeId:(entPorNomeOuNif(dados.fornecedor,i.nifFornecedor)||{}).id,documento:dados.numero,valor:l.custo,iva:opc.custoComIva?0:dados.taxaIva,anexoId:docId,origem:ad?'arquivo digital':'digitalizacao',
+   arquivoId:ad?ad.id:'',entradaFicheiro:ad?'':i.ficheiro,entradaHash:ad?'':hash};DB.custos.push(cu);ids.push(cu.id);
+  if(l.obraId!==principal.id){const o=obraPorId(l.obraId);o.docs.push({...meta,id:uid(),tipo:'Fatura',custoId:cu.id,nota:'despesa repartida com a obra '+principal.codigo});}}
+ principal.docs.find(d=>d.id===docId).custoId=ids[0];
+ if(hash)registarHash(hash,{nome,ficheiro:ref,tamanho:tam,custo:`${dados.fornecedor||''} ${dados.numero||''} · ${fmtE(c.linhas.reduce((s,l)=>s+l.custo,0))}`.trim()});
  if(opc.resto&&Math.abs(c.resto)>0.009)DB.encargos.push({id:uid(),mes:dados.data.slice(0,7),categoria:DB.config.catEncargos[DB.config.catEncargos.length-1],descricao:`${desc} — parte não afeta a obras (${dados.numero||dados.fornecedor})`,valor:c.restoCusto});
- const r=await permissao(entradaHandle,true);if(/^obras:/.test(meta.ficheiro)||confirm('A pasta das obras não está ligada: o ficheiro ficou guardado só na aplicação. Retirar o original da pasta das digitalizações?'))await r.removeEntry(i.ficheiro);
- Object.assign(i,{estado:'arquivado',arquivadoPor:'aplicação',arquivadoEm:new Date().toISOString(),destinoFinal:meta.ficheiro.replace(/^obras:/,'OBRAS MODIFICA/'),custos:ids});await gravarFila();oferecerEntidade(dados.fornecedor,i.nifFornecedor,c.linhas[0].categoria);return true;}
+ if(!i.origemAD){const it=FILA.itens.find(x=>x.id===i.id);if(it){Object.assign(it,{estado:'lançado',lancadoPor:'aplicação',lancadoEm:new Date().toISOString(),destinoFinal:ad?'Arquivo Digital '+ad.id:'Arquivo Digital (por arquivar)',custos:ids});try{await gravarFila();}catch(e){console.warn(e);}}}
+ oferecerEntidade(dados.fornecedor,i.nifFornecedor,c.linhas[0].categoria);return true;}
 /* ---------- só arquivar ---------- */
-function formArquivar(id){const i=FILA.itens.find(x=>x.id===id);const ob=obraPorCodigo(i.obraSugerida);
- modal({titulo:'Arquivar '+i.ficheiro,valores:{tipo:i.tipo||'Outro',obraId:ob?ob.id:'',outro:i.destinoSugerido&&!ob?i.destinoSugerido:''},campos:[
-  {k:'tipo',label:'Tipo de documento',tipo:'select',opcoes:TIPOS_ENTRADA,larg:1},
-  {k:'obraId',label:'Obra',tipo:'select',opcoes:[['','— não é de uma obra —'],...DB.obras.slice().sort(ordemObras).map(o=>[o.id,nomeObra(o.id)])],larg:1},
-  {k:'outro',label:'Ou outra pasta (o Claude arquiva na próxima passagem)',larg:1,ph:'ex.: PROCESSOS/PK691/Documentos Cliente  ·  FATURAS MODIFICA/2026',ajuda:'Caminho a partir de PK_MODIFICA. Use isto para documentos que não são de uma obra.'}],
-  aoGuardar:async v=>{if(v.obraId){const o=obraPorId(v.obraId);const fh=await ficheiroEntrada(i.ficheiro);const file=await fh.getFile();const tipoDoc=ENTRADA_PARA_DOC[v.tipo]||'Outro';
-    const meta=await guardarFicheiro(o,file,tipoDoc);o.docs.push({...meta,tipo:tipoDoc});if(/^obras:/.test(meta.ficheiro)){const r=await permissao(entradaHandle,true);await r.removeEntry(i.ficheiro);}
-    Object.assign(i,{tipo:v.tipo,estado:'arquivado',arquivadoPor:'aplicação',arquivadoEm:new Date().toISOString(),destinoFinal:meta.ficheiro.replace(/^obras:/,'OBRAS MODIFICA/')});}
-   else if(v.outro){Object.assign(i,{tipo:v.tipo,estado:'mover',destinoConfirmado:v.outro.replace(/\\/g,'/'),confirmadoEm:new Date().toISOString()});}
-   else throw new Error('Escolha a obra ou escreva a pasta de destino.');await gravarFila();}});}
-async function ignorarEntrada(id){const i=FILA.itens.find(x=>x.id===id);if(!confirm(`Tirar "${i.ficheiro}" da caixa de entrada? O ficheiro fica na pasta das digitalizações e o Claude não volta a perguntar.`))return;i.estado='ignorado';await gravarFila();render();}
+function formArquivar(id){alert('Os documentos passaram a ser arquivados pela aplicação Arquivo Digital. Aqui só se lançam as despesas.');}
+async function ignorarEntrada(id){const i=FILA.itens.find(x=>x.id===id);if(!confirm(`"${i.ficheiro}" não é despesa de obra? Sai desta lista; o ficheiro fica na entrada para o Arquivo Digital o arquivar.`))return;i.estado='ignorado';await gravarFila();render();}
 function cartaoConfigEntrada(){return`<div class="card"><h2>Digitalizações</h2><p>Pasta: ${entradaHandle?`<b>${esc(entradaHandle.name)}</b>`:'<span class="neg">não ligada</span>'} &nbsp; <button class="btn sec" onclick="ligarEntrada()">${entradaHandle?'Mudar…':'Ligar _DIGITALIZAR AQUI…'}</button></p><p class="sub">A aplicação exporta a lista de obras para lá (_sistema\\obras.json), para o Claude saber a que obra pertence cada documento.</p></div>`;}
 
 /* =========================================================
@@ -1343,7 +1349,7 @@ function cartaoConfigEntrada(){return`<div class="card"><h2>Digitalizações</h2
    aplicação funciona igual.
    ========================================================= */
 const NUV_CFG={clientId:'2a689cf4-4168-45cf-a029-c1c048357161',tenant:'5a5b147d-0d4b-4636-8443-8cb94d5d3f23',scopes:['User.Read','Files.ReadWrite']};
-const NUV_PASTAS={'gestao-obras':'PK_MODIFICA/OBRAS MODIFICA/_APLICAÇÃO GESTÃO DE OBRAS/Dados','obras-modifica':'PK_MODIFICA/OBRAS MODIFICA','orcamentos-modifica':'PK_MODIFICA/ORÇAMENTOS MODIFICA','processos-pk':'PK_MODIFICA/PROCESSOS','digitalizacoes':'PK_MODIFICA/_DIGITALIZAR AQUI','pk-modifica':'PK_MODIFICA','at':'AT'};
+const NUV_PASTAS={'gestao-obras':'PK_MODIFICA/OBRAS MODIFICA/_APLICAÇÃO GESTÃO DE OBRAS/Dados','obras-modifica':'PK_MODIFICA/OBRAS MODIFICA','orcamentos-modifica':'PK_MODIFICA/ORÇAMENTOS MODIFICA','processos-pk':'PK_MODIFICA/PROCESSOS','digitalizacoes':'PK_MODIFICA/_DIGITALIZAR AQUI','pk-modifica':'PK_MODIFICA','at':'AT','arquivo-digital':'ARQUIVO DIGITAL'};
 const NUVEM=(()=>{try{const q=new URLSearchParams(location.search);if(q.has('local'))return false;return location.protocol==='https:'||q.has('nuvem');}catch(e){return false;}})();
 const URL_APP=()=>location.origin+location.pathname.replace(/index\.html$/,'');
 const NUV={msal:null,conta:null,etagDados:null,caminhoDados:NUV_PASTAS['gestao-obras']+'/dados.json'};
@@ -1430,7 +1436,7 @@ function instalarNuvem(){
  window.showDirectoryPicker=async o=>{const id=(o&&o.id)||'gestao-obras';if(id==='obra-existente'&&o.startIn){const h=await escolherPastaNuvem(o.startIn,'Escolher a pasta da obra');if(!h)throw domErr('AbortError');return h;}
   if(NUV_PASTAS[id])return raiz(id);const h=await escolherPastaNuvem(new GDir('PK_MODIFICA'),'Escolher pasta');if(!h)throw domErr('AbortError');return h;};
  const put=idb.put.bind(idb);idb.put=(s,k,v)=>v&&v.nuvem?Promise.resolve():put(s,k,v);
- dirHandle=raiz('gestao-obras');obrasHandle=raiz('obras-modifica');orcHandle=raiz('orcamentos-modifica');procHandle=raiz('processos-pk');entradaHandle=raiz('digitalizacoes');arqHandle=raiz('pk-modifica');atHandle=raiz('at');modo='pasta';}
+ dirHandle=raiz('gestao-obras');obrasHandle=raiz('obras-modifica');orcHandle=raiz('orcamentos-modifica');procHandle=raiz('processos-pk');entradaHandle=raiz('digitalizacoes');arqHandle=raiz('pk-modifica');atHandle=raiz('at');adHandle=raiz('arquivo-digital');modo='pasta';}
 function ecraEntrar(erro){document.getElementById('app').innerHTML=`<div class="boas entrar"><div class="marca">modifica</div><h1>Gestão de Obras</h1>
  <p>Entre com a sua conta Microsoft 365 da Processo K. Os dados ficam no OneDrive da empresa e são os mesmos no PC, no iPhone e no Samsung.</p>
  ${erro?`<p class="neg">${esc(erro)}</p>`:''}<p><button class="btn grande" onclick="entrarNuvem()">Entrar com a conta Microsoft</button></p>${ultimaConta()?`<p class="sub">Conta: ${esc(ultimaConta())} · <a onclick="entrarNuvem(1)">usar outra conta</a></p>`:''}
@@ -1458,7 +1464,8 @@ document.addEventListener('visibilitychange',async()=>{if(!NUVEM||document.hidde
    MÓDULO: Despesa em tempo real (fotografia ou ficheiro) e duplicados
    - "Nova despesa": tira-se a fotografia (ou escolhe-se um ficheiro),
      o documento entra na pasta _DIGITALIZAR AQUI e abre logo o
-     formulário para lançar a despesa na obra.
+     formulário para lançar a despesa na obra. O ficheiro fica na
+     entrada para o Arquivo Digital o arquivar (v8.14).
    - Duplicados: cada ficheiro arquivado pela aplicação fica com a sua
      "impressão digital" (SHA-256) em DB.hashes. Ao carregar um
      documento igual, ou com o mesmo nome na pasta de destino, ou uma
@@ -1481,7 +1488,8 @@ const normTxt=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\
 function faturaJaLancada(fornecedor,numero){const n=normTxt(numero);if(!n)return[];const f=normTxt(fornecedor);
  return DB.custos.filter(c=>normTxt(c.documento)===n&&(!f||!normTxt(c.fornecedor)||normTxt(c.fornecedor)===f));}
 /* apagar um ficheiro arquivado ("obras:..." ou na pasta de dados) — no OneDrive vai para a reciclagem */
-async function eliminarArquivado(ref){try{if(ref.startsWith('obras:')){const raiz=await obrasDir(true);const p=ref.slice(6).split('/');const d=await dirCaminho(raiz,p.slice(0,-1),false);await d.removeEntry(p[p.length-1]);}
+async function eliminarArquivado(ref){try{if(/^(ag|ent):/.test(ref)){/* documento do Arquivo Digital ou na entrada: nunca se apaga daqui */for(const[h,v]of Object.entries(DB.hashes||{}))if(v.ficheiro===ref)delete DB.hashes[h];return true;}
+ if(ref.startsWith('obras:')){const raiz=await obrasDir(true);const p=ref.slice(6).split('/');const d=await dirCaminho(raiz,p.slice(0,-1),false);await d.removeEntry(p[p.length-1]);}
  else if(ref.startsWith('idb:'))await idb.del('ficheiros',ref.slice(4));else if(dirHandle){const p=ref.split('/');let d=dirHandle;for(let i=0;i<p.length-1;i++)d=await d.getDirectoryHandle(p[i]);await d.removeEntry(p[p.length-1]);}
  for(const[h,v]of Object.entries(DB.hashes||{}))if(v.ficheiro===ref)delete DB.hashes[h];return true;}catch(e){console.warn(e);return false;}}
 
@@ -1495,7 +1503,7 @@ async function prepararImagem(f){if(!/^image\/(jpeg|png|heic|heif|webp)/.test(f.
  try{const bm=await createImageBitmap(f);const k=Math.min(1,2400/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);
   c.getContext('2d').drawImage(bm,0,0,c.width,c.height);const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.85));return b&&b.size<f.size?new File([b],f.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'}):f;}catch(e){return f;}}
 async function carregarDespesa(original){const r=await permissao(entradaHandle,true);if(!r)throw new Error('A pasta das digitalizações não está ligada.');
- estadoGrav('A preparar o documento…');const hashOrig=await impressao(original);let file=await prepararImagem(original);
+ estadoGrav('A preparar o documento…');const hashOrig=await impressao(original);/* o original entra na entrada tal como foi tirado (regra do Ricardo: guardar sempre o original) */let file=original;
  const hash=hashOrig;/* a impressão é a do original, para reconhecer a mesma fotografia/PDF */
  /* 1. já arquivado? */
  const dup=duplicadoPorConteudo(hash);
@@ -1503,6 +1511,10 @@ async function carregarDespesa(original){const r=await permissao(entradaHandle,t
   [{v:'cancelar',label:'Não carregar (manter só o que já está arquivado)',cls:''},{v:'manter',label:'Carregar na mesma (ficam os dois)'},{v:'substituir',label:'Substituir: eliminar o arquivado e carregar este',ajuda:'O ficheiro antigo vai para a reciclagem do OneDrive'}]);
   if(v==='cancelar'){estadoGrav('Documento repetido: não foi carregado.');return;}
   if(v==='substituir'){await eliminarArquivado(dup.ficheiro);}}
+ /* 1b. já arquivado pelo Arquivo Digital? */
+ const hashFich=file===original?hash:await impressao(file);try{await lerIndiceArquivo(false);}catch(e){}const noAD=procurarNoArquivo([hash,hashFich]);
+ if(noAD&&!idsLigados().has(noAD.id)){const v=await escolha('Este documento já está no Arquivo Digital',`<p>Já foi arquivado como <b>${esc(noAD.id)}</b>:</p>${descFich(nomeDeCaminho(noAD.caminho),null,noAD.data,'Arquivo Digital')}`,
+  [{v:'abrir',label:'Lançar a despesa desse documento',cls:''},{v:'cancelar',label:'Cancelar'}]);if(v==='abrir')formDespesa('ag:'+noAD.id);return;}
  /* 2. já está na caixa de entrada por confirmar? */
  await lerFila(true);const naFila=FILA.itens.find(i=>i.hash&&i.hash===hash&&i.estado==='pendente');
  if(naFila){const v=await escolha('Já está na caixa de entrada',`<p>Este documento já foi carregado e está à espera de ser lançado:</p>${descFich(naFila.ficheiro,null,(naFila.recebidoEm||'').slice(0,10),'Caixa de entrada')}`,
@@ -1510,7 +1522,7 @@ async function carregarDespesa(original){const r=await permissao(entradaHandle,t
  /* 3. gravar na pasta das digitalizações e abrir o formulário */
  const agora=new Date();const carimbo=agora.toISOString().slice(0,19).replace('T','_').replace(/:/g,'');const ext=(file.name.split('.').pop()||'jpg').toLowerCase();
  const nome=await nomeLivre(r,`DESPESA_${carimbo}.${ext}`);await escrever(r,nome,file);
- const item={id:uid(),ficheiro:nome,estado:'pendente',tipo:'Fatura de fornecedor',confianca:'',recebidoEm:agora.toISOString(),origem:NUVEM?'telemóvel / internet':'aplicação',hash,resumo:''};
+ const item={id:uid(),ficheiro:nome,estado:'pendente',tipo:'Fatura de fornecedor',confianca:'',recebidoEm:agora.toISOString(),origem:NUVEM?'telemóvel / internet':'aplicação',hash,hashFich,resumo:''};
  FILA.itens.push(item);await gravarFila();estadoGrav('Documento carregado');render();formDespesa(item.id);}
 
 /* ---------- verificações antes de arquivar e de lançar ---------- */
@@ -1635,7 +1647,7 @@ function formDespesaManual(oidPre,entPre){if(!DB.obras.length){alert('Crie prime
   try{const iva=+E.iva.value;const bruto=r2(q*p);const valor=iva?r2(bruto/(1+iva/100)):bruto;
    const c={id:uid(),obraId:E.obraId.value,data:E.data.value||hoje(),categoria:E.categoria.value,descricao:E.descricao.value.trim(),fornecedor:e.nome,entidadeId:e.id,nif:e.nif||'',qtd:q,unidade:E.unidade.value,precoUnit:iva?r2(p/(1+iva/100)):p,valor,iva,semDocumento:true,documento:'sem documento',origem:'manual'};
    if(e.trabId&&/h|dia/.test(c.unidade))c.trabalhadorId=e.trabId;
-   const fic=E.anexo.files&&E.anexo.files[0];if(fic){const o=obraPorId(c.obraId);const m=await guardarFicheiro(o,await prepararImagem(fic),'Fatura',{categoria:c.categoria});o.docs.push({...m,tipo:'Comprovativo',custoId:c.id});c.anexoId=m.id;}
+   const fic=E.anexo.files&&E.anexo.files[0];if(fic){const o=obraPorId(c.obraId);const m=await anexarViaEntrada(o,fic,'Fatura',{categoria:c.categoria},'COMPROVATIVO');o.docs.push({...m,tipo:'Comprovativo',custoId:c.id});c.anexoId=m.id;}
    DB.custos.push(c);fecharModal();persistir();render();estadoGrav('Despesa lançada: '+fmtE(valor));}
   catch(err){alert(err.message);b.disabled=false;b.textContent='Lançar despesa';}};}
 /* ---------- depois de lançar: fornecedor novo fica guardado e mostra-se um aviso para completar a ficha ---------- */
@@ -2741,6 +2753,89 @@ function desativarAntigos(){const lim=prompt('Desativar as faturas e notas de d�
  const l=emitidos().filter(d=>estaAtivo(d)&&(d.data||'')<iso&&pendenteDe(d)>0.009);if(!l.length){alert('Não há documentos por receber anteriores a essa data.');return;}
  const v=r2(l.reduce((s,d)=>s+pendenteDe(d),0));const n=pedirNota(`Vão ser desativados ${l.length} documento(s), com ${fmtE(v)} por receber, anteriores a ${lim}. Nada é apagado e pode voltar a ativar.`);if(n===null)return;
  l.forEach(d=>marcarInativo(d,n||'valor antigo'));persistir();render();aviso(`${l.length} documento(s) desativado(s).`);}
+
+/* =========================================================
+   MÓDULO: Ligação ao Arquivo Digital (v8.14)
+   - Desde 22/12/2026 a entrada única PK_MODIFICA\_DIGITALIZAR AQUI é
+     tratada pela aplicação Arquivo Digital: só ela dá nome, arquiva e
+     move ficheiros. A MODIFICA NUNCA move nem apaga ficheiros da
+     entrada.
+   - A MODIFICA lê (só leitura) o índice do Arquivo:
+     ARQUIVO DIGITAL\_APLICAÇÃO ARQUIVO DIGITAL\Dados\arquivo_partilhado.json
+     documentos[{id 'AG-aaaa-nnnnn', caminho (relativo à raiz do OneDrive),
+     ficheiroOriginal, empresa, tipo, entidade, nif, numero, data, base,
+     iva, total, obra 'OM_xxx', hash (SHA-256 do ficheiro), ...}].
+     O caminho pode mudar (A LIQUIDAR → LIQUIDADOS); o id não.
+   - Cada despesa fica ligada ao documento: anexo da obra com
+     ficheiro 'ag:<id>' (arquivado) ou 'ent:<nome>' (ainda na entrada,
+     por arquivar). Quando o Arquivo o arquiva, a ligação passa
+     sozinha a 'ag:<id>' (pelo hash ou pelo nome original).
+   ========================================================= */
+let adHandle=null;
+const AD_INDICE='_APLICAÇÃO ARQUIVO DIGITAL/Dados/arquivo_partilhado.json';
+const ARQ={documentos:[],lidoEm:0,tentadoEm:0,erro:''};
+/* tipos do Arquivo Digital que são despesas de fornecedor */
+const AD_TIPOS_DESPESA=['Fatura','Fatura simplificada','Fatura-recibo','Nota de crédito','Nota de débito','Talão','Seguro'];
+async function adDir(pedir){if(NUVEM)return adHandle;return await permissao(adHandle,pedir);}
+async function ligarArquivoDigital(){if(!('showDirectoryPicker'in window)){alert('Use o Edge ou o Chrome.');return;}
+ try{const h=await window.showDirectoryPicker({id:'arquivo-digital',mode:'readwrite'});if(!/arquivo/i.test(h.name)&&!confirm(`Escolheu "${h.name}". A pasta é "ARQUIVO DIGITAL", na raiz do OneDrive. Usar mesmo assim?`))return;
+  adHandle=h;await idb.put('kv','adHandle',h);await lerIndiceArquivo(true);render();}catch(e){}}
+async function carregarAdHandle(){if(NUVEM)return;try{adHandle=await idb.get('kv','adHandle')||null;}catch(e){}}
+async function lerIndiceArquivo(pedir){ARQ.tentadoEm=Date.now();const r=await adDir(pedir);if(!r){ARQ.erro='A pasta ARQUIVO DIGITAL não está ligada.';return false;}
+ try{const f=await lerBlobDe(r,AD_INDICE);const j=JSON.parse(await f.text()||'{}');ARQ.documentos=Array.isArray(j.documentos)?j.documentos:[];ARQ.lidoEm=Date.now();ARQ.erro='';}
+ catch(e){ARQ.erro='Ainda não há índice do Arquivo Digital.';return false;}
+ if(DB&&ligarAoArquivo())persistir();return true;}
+const docArquivo=id=>ARQ.documentos.find(d=>d.id===id);
+const nomeDeCaminho=c=>String(c||'').split('/').pop();
+function procurarNoArquivo(hashes,nome){hashes=(hashes||[]).filter(Boolean);return ARQ.documentos.find(d=>d.hash&&hashes.includes(d.hash))||(nome&&ARQ.documentos.find(d=>d.ficheiroOriginal===nome))||null;}
+/* documentos do Arquivo já ligados a despesas desta aplicação */
+function idsLigados(){const s=new Set();for(const c of DB.custos)if(c.arquivoId)s.add(c.arquivoId);for(const o of DB.obras)for(const d of o.docs)if(/^ag:/.test(d.ficheiro||''))s.add(d.ficheiro.slice(3));return s;}
+/* passa as despesas ainda "na entrada" para o documento arquivado */
+function ligarAoArquivo(){if(!ARQ.documentos.length)return 0;let n=0;
+ for(const o of DB.obras)for(const d of o.docs){if(!/^ent:/.test(d.ficheiro||''))continue;const a=procurarNoArquivo([d.hash],d.ficheiro.slice(4));if(!a)continue;
+  d.ficheiro='ag:'+a.id;d.nome=nomeDeCaminho(a.caminho)||d.nome;n++;for(const c of DB.custos)if(c.anexoId===d.id||c.id===d.custoId)c.arquivoId=a.id;
+  for(const v of Object.values(DB.hashes||{}))if(v.ficheiro==='ent:'+(d.entradaNome||''))v.ficheiro=d.ficheiro;}
+ for(const c of DB.custos)if(c.entradaFicheiro&&!c.arquivoId){const a=procurarNoArquivo([c.entradaHash],c.entradaFicheiro);if(a){c.arquivoId=a.id;n++;}}
+ return n;}
+/* abrir o ficheiro de um anexo 'ag:' ou 'ent:' */
+async function lerBlobAD(doc){const ref=doc.ficheiro;
+ if(ref.startsWith('ent:')){try{return await(await ficheiroEntrada(ref.slice(4))).getFile();}catch(e){}await lerIndiceArquivo(true);if(!/^ag:/.test(doc.ficheiro))throw new Error('O documento já saiu da entrada e ainda não aparece no Arquivo Digital.');}
+ if(!ARQ.documentos.length)await lerIndiceArquivo(true);const a=docArquivo(doc.ficheiro.slice(3));if(!a)throw new Error('Documento '+doc.ficheiro.slice(3)+' não encontrado no índice do Arquivo Digital.');
+ const cam=String(a.caminho||'');if(cam.startsWith('ARQUIVO DIGITAL/')){const r=await adDir(true);if(!r)throw new Error('Ligue a pasta ARQUIVO DIGITAL em Configurações.');return await lerBlobDe(r,cam.slice(16));}
+ if(cam.startsWith('PK_MODIFICA/')){const r=await arquivoDir(true);if(!r)throw new Error('Ligue a pasta PK_MODIFICA em Configurações.');return await lerBlobDe(r,cam.slice(12));}
+ throw new Error('Caminho desconhecido: '+cam);}
+/* faturas de fornecedor da MODIFICA arquivadas e ainda não lançadas numa obra */
+function arquivadasPorLancar(){if(!DB)return[];const lig=idsLigados(),ign=DB.config.arqIgnorados||{};
+ return ARQ.documentos.filter(d=>d.empresa==='MODIFICA'&&AD_TIPOS_DESPESA.includes(d.tipo)&&d.sentido!=='receber'&&!lig.has(d.id)&&!ign[d.id]).sort((a,b)=>(b.data||'').localeCompare(a.data||''));}
+function itemDeArquivo(a){const base=num(a.base),iva=num(a.iva);return{id:'ag:'+a.id,origemAD:a.id,ficheiro:nomeDeCaminho(a.caminho),tipo:a.tipo==='Nota de crédito'?'Nota de crédito':'Fatura de fornecedor',
+ fornecedor:a.entidade||'',nifFornecedor:a.nif||'',numero:a.numero||'',data:a.data||'',base:a.base,iva:a.iva,total:a.total,taxaIva:base>0?Math.round(iva/base*100):23,resumo:a.descricao||'',obraSugerida:a.obra||'',hash:a.hash||'',estado:'pendente'};}
+function naoEDeObra(id){const a=docArquivo(id);if(!confirm(`"${a?nomeDeCaminho(a.caminho):id}" não é despesa de obra? Deixa de aparecer aqui (o documento continua no Arquivo Digital).`))return;DB.config.arqIgnorados=DB.config.arqIgnorados||{};DB.config.arqIgnorados[id]=hoje();persistir();render();}
+function cartaoArquivada(a){const ob=obraPorCodigo(a.obra);return`<div class="card" id="ad-${esc(a.id)}"><div class="card-h"><div><h2 style="margin:0">${esc(a.tipo)} ${esc(a.numero||'')} <span class="sub">${esc(a.id)}</span></h2>
+ <div class="sub"><a onclick="abrirDocumento({nome:'${esc(nomeDeCaminho(a.caminho))}',ficheiro:'ag:${esc(a.id)}'})">${esc(nomeDeCaminho(a.caminho))}</a> · arquivado ${esc(String(a.arquivadoEm||'').slice(0,10).split('-').reverse().join('/'))}</div></div>
+ <div class="acoes"><button class="btn" onclick="formDespesa('ag:${esc(a.id)}')">Lançar despesa</button><button class="btn sec" onclick="naoEDeObra('${esc(a.id)}')">Não é de obra</button></div></div>
+ <dl>${[['Fornecedor',a.entidade&&(a.entidade+(a.nif?' (NIF '+a.nif+')':''))],['Data',fmtData(a.data)],['Valor sem IVA',a.base!=null&&a.base!==''?fmtE(num(a.base)):''],['Total',a.total!=null&&a.total!==''?fmtE(num(a.total)):''],['Obra sugerida',a.obra?(a.obra+(ob?' — '+ob.nome:'')):'']].filter(x=>x[1]).map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>`;}
+function cartaoConfigArquivo(){return`<div class="card"><h2>Arquivo Digital</h2><p>${NUVEM?'Pasta <b>ARQUIVO DIGITAL</b> (OneDrive).':`Pasta: ${adHandle?`<b>${esc(adHandle.name)}</b>`:'<span class="neg">não ligada</span>'} &nbsp; <button class="btn sec" onclick="ligarArquivoDigital()">${adHandle?'Mudar…':'Ligar ARQUIVO DIGITAL…'}</button>`}</p>
+ <p class="sub">A aplicação lê o índice do Arquivo Digital (só leitura) para ligar cada despesa ao documento arquivado. ${ARQ.lidoEm?ARQ.documentos.length+' documento(s) no índice.':esc(ARQ.erro||'')}</p></div>`;}
+/* ---------- original digitalizado (regra do Ricardo, 22/12/2026) ----------
+   O original guarda-se sempre; o Arquivo Digital trabalha numa cópia com
+   nome normalizado. Na aplicação abrem-se os dois: a cópia ('ag:') e o
+   original (caminhoOriginal do índice). Sem segundo arquivo de originais. */
+async function lerCaminhoOneDrive(cam){cam=String(cam||'');if(cam.startsWith('ARQUIVO DIGITAL/')){const r=await adDir(true);if(!r)throw new Error('Ligue a pasta ARQUIVO DIGITAL em Configurações.');return await lerBlobDe(r,cam.slice(16));}
+ if(cam.startsWith('PK_MODIFICA/')){const r=await arquivoDir(true);if(!r)throw new Error('Ligue a pasta PK_MODIFICA em Configurações.');return await lerBlobDe(r,cam.slice(12));}throw new Error('Caminho desconhecido: '+cam);}
+async function abrirOriginal(docId){const r=docPorId(docId);if(!r)return;const d=r.d;
+ if(/^ent:/.test(d.ficheiro))return abrirDocumento(d);
+ if(!ARQ.documentos.length)await lerIndiceArquivo(true);const a=docArquivo(d.ficheiro.slice(3));if(!a||!a.caminhoOriginal){alert('O Arquivo Digital não indica onde está o original deste documento.');return;}
+ try{const b=await lerCaminhoOneDrive(a.caminhoOriginal);abrirDocumento({nome:nomeDeCaminho(a.caminhoOriginal),ficheiro:'blob'},b);}catch(e){alert('Original não encontrado: '+a.caminhoOriginal.replace(/\//g,'\\')+'\n\n'+e.message);}}
+/* ligações "cópia arquivada" e "original" de um anexo */
+function linksOriginal(d){if(!d||!/^(ag|ent):/.test(d.ficheiro||''))return'';
+ return /^ag:/.test(d.ficheiro)?` · <a onclick="abrirDoc('${d.id}')">cópia arquivada</a> · <a onclick="abrirOriginal('${d.id}')">original</a>`:` · <a onclick="abrirOriginal('${d.id}')">original</a> <span class="sub">(por arquivar)</span>`;}
+/* entrega um documento (fotografia/PDF) na entrada única, sem o alterar, e devolve o anexo 'ent:'.
+   Sem a pasta da entrada ligada, guarda como antes (cópia na obra). */
+async function anexarViaEntrada(obra,file,tipo,extra,prefixo){const r=entradaHandle?await permissao(entradaHandle,true):null;
+ if(!r){const m=await guardarFicheiro(obra,file,tipo,extra);return m;}
+ const hash=await impressao(file);const carimbo=new Date().toISOString().slice(0,19).replace('T','_').replace(/:/g,'');const ext=(String(file.name||'').split('.').pop()||'jpg').toLowerCase();
+ const nome=await nomeLivre(r,`${prefixo||'DOCUMENTO'}_${carimbo}.${ext}`);await escrever(r,nome,file);
+ const m={id:uid(),nome,ficheiro:'ent:'+nome,hash,tamanho:file.size,mime:file.type,data:hoje(),entradaNome:nome,...(extra||{})};if(hash)registarHash(hash,{nome,ficheiro:m.ficheiro,tamanho:file.size});return m;}
 
 </script>
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
