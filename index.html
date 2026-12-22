@@ -109,7 +109,7 @@ table.ponto .prev{color:#8a6d1f;font-style:italic}
  .btn{padding:10px 14px}
  input,select,textarea{font-size:16px!important}
 }
-@media print{body.printing #app,body.printing .ov{display:none!important}body.printing #print{display:block}body{background:#fff}#print .kpis{grid-template-columns:repeat(3,1fr)}#print .card,#print .kpi{border-color:#ccc;break-inside:avoid}}
+@media print{body.printing #app,body.printing .ov,body.printing #toast{display:none!important}body.printing #print{display:block}body{background:#fff}#print .kpis{grid-template-columns:repeat(3,1fr)}#print .card,#print .kpi{border-color:#ccc;break-inside:avoid}}
 </style>
 </head>
 <body>
@@ -201,7 +201,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.10';
+const VERSAO_APP='8.12';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -252,6 +252,7 @@ const idb={db:null,
 function novaBD(){return{versao:1,config:{empresa:'',padraoCodigo:'OM_{nnn}',numeracaoAnual:'Não',estruturaPastas:null,pastaObrasCaminho:'',baseRateio:'custos',categorias:CAT_PADRAO.slice(),catEncargos:CAT_ENC_PADRAO.slice()},obras:[],custos:[],autos:[],encargos:[],trabalhadores:[],orcamentos:[]};}
 function normalizar(d){const n=novaBD();d=d&&typeof d==='object'?d:{};const r=Object.assign(n,d);r.config=Object.assign(novaBD().config,d.config||{});
  ['obras','custos','autos','encargos','trabalhadores','orcamentos','entidades','emitidos','liquidacoes','ponto','ferias'].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[];});if(!r.clientesSaft||typeof r.clientesSaft!=='object')r.clientesSaft={};r.orcamentos.forEach(o=>{o.docs=o.docs||[];});
+ [...r.obras,...r.orcamentos].forEach(o=>{try{resolverPapeis(o,r.entidades);}catch(e){console.warn('papéis',e);}});
  if(Array.isArray(r.config.estruturaPastas)&&!r.config.estruturaPastas.some(x=>x.includes('\\')))r.config.estruturaPastas=null;
  if(Array.isArray(r.config.estruturaOrc)&&!r.config.estruturaOrc.some(x=>/Atual/.test(x)))r.config.estruturaOrc=null;
  if(r.config.padraoCodigo==='OM{n}.{dd}.{mm}.{aaaa}'){r.config.padraoCodigo='OM_{nnn}';r.config.numeracaoAnual='Não';}
@@ -367,7 +368,7 @@ function tabelaObras(l,r){if(!l.length)return vazio('Sem obras. Crie a primeira 
 /* ---------- Obras ---------- */
 function vObras(){const r=calcularRateio(),f=state.fo,q=f.q.toLowerCase();
  let l=DB.obras.filter(o=>f.estado==='todas'||(f.estado==='ativas'?!['Concluída','Cancelada'].includes(o.estado):o.estado===f.estado));
- if(q)l=l.filter(o=>[o.codigo,o.refPK,o.nome,o.cliente,o.morada].join(' ').toLowerCase().includes(q));l.sort(ordemObras);
+ if(q)l=l.filter(o=>[o.codigo,o.refPK,o.nome,o.cliente,o.morada,textoPapeis(o)].join(' ').toLowerCase().includes(q));l.sort(ordemObras);
  return`<h1>Obras</h1><div class="card"><div class="card-h"><div class="filtros" style="margin:0"><label>Estado<select onchange="state.fo.estado=this.value;render()">${[['ativas','Ativas e em orçamento'],['todas','Todas'],...ESTADOS.map(e=>[e,e])].map(([v,t])=>`<option value="${esc(v)}" ${f.estado===v?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
  <label>Procurar<input value="${esc(f.q)}" placeholder="código, nome, cliente…" onchange="state.fo.q=this.value;render()"></label></div><button class="btn" onclick="formObra()">+ Nova obra</button></div>${tabelaObras(l,r)}</div>`;}
 /* ---------- código sequencial das obras ---------- */
@@ -384,19 +385,19 @@ function gerarCodigo(dataIso,excetoId){const p=DB.config.padraoCodigo||'OM_{nnn}
 const refPK=s=>{s=String(s||'').trim().toUpperCase().replace(/\s+/g,'');if(/^\d+$/.test(s))s='PK'+s;return s;};
 function formObra(id){const o=id?obraPorId(id):null;
  const ini=o||{estado:'Em curso',dataInicio:hoje()};if(!o)ini.codigo=gerarCodigo(ini.dataInicio);let auto=o?null:ini.codigo;
- modal({titulo:o?'Editar obra':'Nova obra',valores:ini,campos:[
+ modal({titulo:o?'Editar obra':'Nova obra',valores:{...ini,...valoresPapeis(o)},campos:[
  {k:'codigo',label:'Código da obra',req:1,ajuda:o?'':'Gerado automaticamente ('+(DB.config.padraoCodigo||'')+'). Pode alterá-lo.'},{k:'refPK',label:'Ref.ª PK (processo)',ph:'PKXXX — ex.: PK691'},
  {k:'nome',label:'Nome da obra',req:1,larg:1,ph:'ex.: Rua da Cruz 352 — empena'},
- {k:'cliente',label:'Cliente / dono de obra'},{k:'nif',label:'NIF do cliente'},{k:'morada',label:'Morada da obra',larg:1},
+ ...camposPapeis(),{k:'morada',label:'Morada da obra',larg:1},
  {k:'estado',label:'Estado',tipo:'select',opcoes:ESTADOS},{k:'valorAdjudicado',label:'Valor adjudicado (sem IVA)',tipo:'num'},
  {k:'dataInicio',label:'Data de início',tipo:'date'},{k:'dataFim',label:'Data de fim prevista',tipo:'date'},
  {k:'pasta',label:'Pasta do projeto no computador',larg:1,ph:'ex.: C:\\Users\\Ricardo\\OneDrive\\OBRAS MODIFICA\\OM1.21',ajuda:'Copie o caminho da barra de endereço do Explorador de Ficheiros e cole aqui.'},
  {k:'notas',label:'Notas',tipo:'textarea',larg:1}],
  aoMostrar:f=>{f.elements.dataInicio.addEventListener('change',()=>{if(auto&&f.elements.codigo.value===auto){auto=gerarCodigo(f.elements.dataInicio.value||hoje(),o&&o.id);f.elements.codigo.value=auto;}});
-  f.elements.refPK.addEventListener('blur',()=>{f.elements.refPK.value=refPK(f.elements.refPK.value);});},
- aoGuardar:async v=>{v.refPK=refPK(v.refPK);const dup=DB.obras.find(x=>x.id!==(o&&o.id)&&String(x.codigo||'').trim().toLowerCase()===v.codigo.toLowerCase());if(dup)throw new Error('Já existe uma obra com o código '+v.codigo+'.');
+  f.elements.refPK.addEventListener('blur',()=>{f.elements.refPK.value=refPK(f.elements.refPK.value);});ligarFormPapeis(f);},
+ aoGuardar:async v=>{v.refPK=refPK(v.refPK);gravarPapeisForm(v);const dup=DB.obras.find(x=>x.id!==(o&&o.id)&&String(x.codigo||'').trim().toLowerCase()===v.codigo.toLowerCase());if(dup)throw new Error('Já existe uma obra com o código '+v.codigo+'.');
   if(v.refPK){const d2=DB.obras.find(x=>x.id!==(o&&o.id)&&x.refPK===v.refPK);if(d2&&!confirm('A Ref.ª '+v.refPK+' já está associada à obra '+nomeObra(d2.id)+'. Associar também a esta?'))throw new Error('Gravação cancelada.');}
-  if(o)Object.assign(o,v);else{const n={id:uid(),...v,orcamento:[],adicionais:[],docs:[],criadoEm:hoje()};DB.obras.push(n);if(obrasHandle){try{await criarEstrutura(n);}catch(e){alert('A obra foi criada, mas a pasta não: '+e.message);}}state.view='obra';state.obraId=n.id;state.obraTab='resumo';}}});}
+  if(o){Object.assign(o,v);aplicarPapeisGravados(o);}else{const n={id:uid(),...v,orcamento:[],adicionais:[],docs:[],criadoEm:hoje()};aplicarPapeisGravados(n);DB.obras.push(n);if(obrasHandle){try{await criarEstrutura(n);}catch(e){alert('A obra foi criada, mas a pasta não: '+e.message);}}state.view='obra';state.obraId=n.id;state.obraTab='resumo';}}});}
 async function apagarObra(id){const o=obraPorId(id);const nc=custosDe(id).length,na=DB.autos.filter(a=>a.obraId===id).length;
  if(!confirm(`Apagar a obra "${o.nome}"?\n\nSerão também apagados ${nc} custo(s), ${na} auto(s) de faturação e ${o.docs.length} ficheiro(s) anexo(s). Não é possível desfazer.`))return;
  for(const d of o.docs)await apagarFicheiro(d);DB.custos=DB.custos.filter(c=>c.obraId!==id);DB.autos=DB.autos.filter(a=>a.obraId!==id);DB.obras=DB.obras.filter(x=>x.id!==id);
@@ -419,7 +420,7 @@ function tabelaCategorias(o,x){const cats=opcoesCat(DB.config.categorias,null);O
  <tr class="tot"><td>Custos diretos</td><td class="n">${x.previsto?fmtE(x.previsto):'—'}</td><td class="n">${fmtE(x.diretos)}</td><td class="n ${x.previsto&&x.diretos>x.previsto?'neg':''}">${x.previsto?fmtE(x.previsto-x.diretos):'—'}</td><td>${x.previsto?barra(x.diretos/x.previsto*100):''}</td></tr>
  <tr><td>Encargos gerais imputados</td><td></td><td class="n">${fmtE(x.encargos)}</td><td></td><td></td></tr><tr class="tot"><td>Custo total</td><td></td><td class="n">${fmtE(x.total)}</td><td></td><td></td></tr></tbody></table>`;}
 function tResumo(o){const x=resumo(o);
- const dados=[['Ref.ª PK',esc(o.refPK)],['Cliente',esc(o.cliente)],['NIF do cliente',esc(o.nif)],['Morada',esc(o.morada)],['Início',fmtData(o.dataInicio)],['Fim previsto',fmtData(o.dataFim)],['Pasta do projeto',o.pasta?linkPasta(o.pasta):'']].filter(d=>d[1]);
+ const dados=[['Ref.ª PK',esc(o.refPK)],...linhasPapeis(o),['Morada da obra',esc(o.morada)],['Início',fmtData(o.dataInicio)],['Fim previsto',fmtData(o.dataFim)],['Pasta do projeto',o.pasta?linkPasta(o.pasta):'']].filter(d=>d[1]);
  return`${kpisObra(o,x)}<div class="grid2"><div class="card"><h2>Custos por categoria</h2>${tabelaCategorias(o,x)}
  <p class="sub" style="margin-top:12px">${x.margemPrevista!==null?`Margem prevista no orçamento: <b>${fmtE(x.margemPrevista)}</b>${x.contrato?' ('+fmtN(x.margemPrevista/x.contrato*100,1)+'%)':''}. `:''}Se a obra fechasse hoje com o contrato todo faturado, o resultado seria <b class="${x.resultadoContrato<0?'neg':'pos'}">${fmtE(x.resultadoContrato)}</b>.</p></div>
  <div class="card"><h2>Dados da obra</h2>${dados.length?`<dl>${dados.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`:'<p class="sub">Sem dados. Use “Editar”.</p>'}${o.notas?`<h3>Notas</h3><p class="notas">${esc(o.notas)}</p>`:''}</div></div>`;}
@@ -542,15 +543,15 @@ function guardarConfig(){const lin=id=>document.getElementById(id).value.split('
 function copiaSeguranca(){baixar('gestao-obras_copia_'+hoje()+'.json',new Blob([JSON.stringify(DB,null,1)],{type:'application/json'}));}
 async function restaurar(f){if(!f)return;try{const d=normalizar(JSON.parse(await f.text()));if(!confirm(`Substituir os dados atuais pela cópia "${f.name}"?\n(${d.obras.length} obras, ${d.custos.length} custos.) Os dados atuais serão perdidos.`))return;DB=d;persistir();ir('painel');}catch(e){alert('Ficheiro inválido: '+e.message);}}
 function exportarObras(){const r=calcularRateio(),cats=DB.config.categorias.slice();DB.custos.forEach(c=>{if(!cats.includes(c.categoria))cats.push(c.categoria);});
- const L=[['Código','Ref.ª PK','Obra','Cliente','Estado','Início','Fim previsto','Valor do contrato','Faturado','Custo previsto',...cats,'Custos diretos','Encargos gerais imputados','Custo total','Resultado atual']];
- DB.obras.slice().sort(ordemObras).forEach(o=>{const x=resumo(o,r);L.push([o.codigo,o.refPK,o.nome,o.cliente,o.estado,fmtData(o.dataInicio),fmtData(o.dataFim),csvN(x.contrato),csvN(x.faturado),csvN(x.previsto),...cats.map(c=>csvN(x.porCat[c]||0)),csvN(x.diretos),csvN(x.encargos),csvN(x.total),csvN(x.resultado)]);});
+ const L=[['Código','Ref.ª PK','Obra','Cliente','Dono de Obra','Faturação','NIF faturação','Estado','Início','Fim previsto','Valor do contrato','Faturado','Custo previsto',...cats,'Custos diretos','Encargos gerais imputados','Custo total','Resultado atual']];
+ DB.obras.slice().sort(ordemObras).forEach(o=>{const x=resumo(o,r);const pp=papeisDe(o);L.push([o.codigo,o.refPK,o.nome,o.cliente,pp.donoObra.nome,pp.faturacao.nome,pp.faturacao.nif,o.estado,fmtData(o.dataInicio),fmtData(o.dataFim),csvN(x.contrato),csvN(x.faturado),csvN(x.previsto),...cats.map(c=>csvN(x.porCat[c]||0)),csvN(x.diretos),csvN(x.encargos),csvN(x.total),csvN(x.resultado)]);});
  baixarCSV('resumo_obras_'+hoje()+'.csv',L);}
 function baixarCSV(nome,L){const t='\ufeff'+L.map(r=>r.map(c=>{c=c==null?'':String(c);return/[;"\n\r]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c;}).join(';')).join('\r\n');baixar(nome,new Blob([t],{type:'text/csv;charset=utf-8'}));}
 function baixar(nome,blob){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);}
 
 /* ---------- Relatório para imprimir ---------- */
 function imprimirObra(id){const o=obraPorId(id),x=resumo(o),cs=custosDe(id).sort((a,b)=>(a.data||'').localeCompare(b.data||'')),au=DB.autos.filter(a=>a.obraId===id).sort((a,b)=>(a.data||'').localeCompare(b.data||''));
- document.getElementById('print').innerHTML=`<h1>${o.codigo?esc(o.codigo)+' — ':''}${esc(o.nome)}</h1><p class="sub">${esc(DB.config.empresa)} · ${o.refPK?'Ref.ª '+esc(o.refPK)+' · ':''}${esc(o.cliente||'')} ${o.morada?'· '+esc(o.morada):''} · Estado: ${esc(o.estado)} · Relatório de ${fmtData(hoje())}</p>
+ document.getElementById('print').innerHTML=`<h1>${o.codigo?esc(o.codigo)+' — ':''}${esc(o.nome)}</h1><p class="sub">${esc(DB.config.empresa)} · ${o.refPK?'Ref.ª '+esc(o.refPK)+' · ':''}${esc(o.cliente||'')} ${o.morada?'· '+esc(o.morada):''} · Estado: ${esc(o.estado)} · Relatório de ${fmtData(hoje())}</p>${(()=>{const p=papeisDe(o);return p.donoIgual&&p.faturacao===p.cliente?'':`<p class="sub">${p.donoIgual?'':'Dono de Obra: '+esc(p.donoObra.nome)+' · '}Faturação: ${esc(p.faturacao.nome)}${p.faturacao.nif?' (NIF '+esc(p.faturacao.nif)+')':''}</p>`;})()}
  ${kpisObra(o,x)}<div class="card"><h2>Custos por categoria</h2>${tabelaCategorias(o,x)}</div><div class="card"><h2>Faturação</h2>${au.length?`<table class="t"><tbody>${au.map(a=>`<tr><td>${fmtData(a.data)}</td><td>${esc(a.numero)}</td><td>${esc(a.descricao)}</td><td class="n">${fmtE(num(a.valor))}</td></tr>`).join('')}</tbody></table>`:'<p class="sub">Sem faturação.</p>'}</div>
  <div class="card"><h2>Lista de custos</h2>${tabelaCustos(cs,true).replace(/<td class="acao">.*?<\/td>/g,'<td></td>')}</div>`;
  document.body.classList.add('printing');const fim=()=>{document.body.classList.remove('printing');window.removeEventListener('afterprint',fim);};window.addEventListener('afterprint',fim);window.print();}
@@ -561,8 +562,8 @@ function campoHTML(c,v){v=v??c.def??'';const id='f_'+c.k;let i;
  else if(c.tipo==='textarea')i=`<textarea name="${c.k}" id="${id}" rows="3">${esc(v)}</textarea>`;
  else if(c.tipo==='file')i=`<input type="file" name="${c.k}" id="${id}" accept=".pdf,image/*,.doc,.docx,.xls,.xlsx">`;
  else if(c.tipo==='num')i=`<input name="${c.k}" id="${id}" inputmode="decimal" value="${v===''?'':esc(fmtInput(v))}" placeholder="${esc(c.ph||'0,00')}">`;
- else i=`<input type="${c.tipo||'text'}" name="${c.k}" id="${id}" value="${esc(v)}" placeholder="${esc(c.ph||'')}"${c.lista?` list="${c.lista}"`:''}>`+(c.lista==='listaEnt'?`<datalist id="listaEnt">${entidades().map(e=>`<option value="${esc(e.nome)}">`).join('')}</datalist>`:'');
- return`<label class="campo ${c.larg?'larg':''}"><span>${esc(c.label)}${c.req?' *':''}</span>${i}${c.ajuda?`<small>${esc(c.ajuda)}</small>`:''}</label>`;}
+ else i=`<input type="${c.tipo||'text'}" name="${c.k}" id="${id}" value="${esc(v)}" placeholder="${esc(c.ph||'')}"${c.lista?` list="${c.lista}"`:''}>`+(c.lista==='listaEnt'&&!c.semLista?`<datalist id="listaEnt">${entidades().map(e=>`<option value="${esc(e.nome)}">`).join('')}</datalist>`:'')+(c.lista==='listaNif'&&!c.semLista?`<datalist id="listaNif">${entidades().filter(e=>e.nif).map(e=>`<option value="${esc(e.nif)}">${esc(e.nome)}</option>`).join('')}</datalist>`:'');
+ return`<label class="campo ${c.larg?'larg':''}"${c.papel?` data-papel="${c.papel}"`:''}><span>${esc(c.label)}${c.req?' *':''}</span>${i}${c.ajuda?`<small>${esc(c.ajuda)}</small>`:''}</label>`;}
 function modal({titulo,campos,valores={},aoGuardar,apagar,aoMostrar}){fecharModal();
  document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><form class="modal" id="mform" autocomplete="off"><h2>${esc(titulo)}</h2><div class="campos">${campos.map(c=>campoHTML(c,valores[c.k])).join('')}</div>
  <div class="mbtns">${apagar?'<button type="button" class="btn perigo" id="mApagar">Apagar</button>':''}<span style="flex:1"></span><button type="button" class="btn sec" id="mCancel">Cancelar</button><button type="submit" class="btn" id="mOk">Guardar</button></div></form></div>`);
@@ -709,14 +710,14 @@ function cartaoPK(pk,donoId){if(!pk)return'';const el='pk-'+donoId;
 function abrirOrc(id){state.view='orcamento';state.orcId=id;render();window.scrollTo(0,0);}
 function vOrcamentos(){const f=state.fOrc||(state.fOrc={estado:'abertos',q:''});const q=f.q.toLowerCase();
  let l=DB.orcamentos.filter(o=>f.estado==='todos'||(f.estado==='abertos'?['Em preparação','Enviado'].includes(o.estado):o.estado===f.estado));
- if(q)l=l.filter(o=>[o.ref,o.refPK,o.designacao,o.cliente,o.morada].join(' ').toLowerCase().includes(q));l.sort((a,b)=>(b.data||'').localeCompare(a.data||'')||String(b.ref).localeCompare(String(a.ref)));
+ if(q)l=l.filter(o=>[o.ref,o.refPK,o.designacao,o.cliente,o.morada,textoPapeis(o)].join(' ').toLowerCase().includes(q));l.sort((a,b)=>(b.data||'').localeCompare(a.data||'')||String(b.ref).localeCompare(String(a.ref)));
  const abertos=DB.orcamentos.filter(o=>['Em preparação','Enviado'].includes(o.estado));const adj=DB.orcamentos.filter(o=>o.estado==='Adjudicado'),dec=DB.orcamentos.filter(o=>['Adjudicado','Não adjudicado'].includes(o.estado));
  return`<h1>Orçamentos</h1><div class="kpis">${kpi('Em aberto',abertos.length,'em preparação ou enviados')}${kpi('Valor em aberto',fmtE(abertos.reduce((s,o)=>s+num(o.valor),0)))}${kpi('Taxa de adjudicação',dec.length?fmtN(adj.length/dec.length*100,0)+'%':'—',dec.length+' decididos')}</div>
  <div class="card"><div class="card-h"><div class="filtros" style="margin:0"><label>Estado<select onchange="state.fOrc.estado=this.value;render()">${[['abertos','Em aberto'],['todos','Todos'],...ESTADOS_ORC.map(e=>[e,e])].map(([v,t])=>`<option value="${esc(v)}" ${f.estado===v?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
  <label>Procurar<input value="${esc(f.q)}" placeholder="ref.ª, PK, cliente…" onchange="state.fOrc.q=this.value;render()"></label></div><button class="btn" onclick="formOrc()">+ Novo orçamento</button></div>
  ${l.length?`<table class="t"><thead><tr><th>Ref.ª</th><th>Designação</th><th>Data</th><th>Estado</th><th class="n">Valor</th><th>Obra</th></tr></thead><tbody>${l.map(o=>`<tr class="cl" onclick="abrirOrc('${o.id}')"><td><b>${esc((migrarOrc(o),(versaoAtual(o)||ultimaVersao(o)||o).ref))}</b>${o.refPK?`<div class="sub">${esc(o.refPK)}</div>`:''}${o.versoes&&o.versoes.length>1?`<div class="sub">${o.versoes.length} versões</div>`:''}${versaoAtual(o)?'':'<div class="sub neg">sem versão entregue</div>'}</td><td>${esc(o.designacao)}<div class="sub">${esc(o.cliente||'')}</div></td><td>${fmtData(o.data)}</td><td>${badge(o.estado)}</td><td class="n">${(versaoAtual(o)||{}).valor?fmtE(num(versaoAtual(o).valor)):(o.valor?'<span class="sub">'+fmtE(num(o.valor))+'</span>':'')}</td><td>${o.obraId&&obraPorId(o.obraId)?esc(obraPorId(o.obraId).codigo):''}</td></tr>`).join('')}</tbody></table>`:vazio('Sem orçamentos. Crie o primeiro em “+ Novo orçamento”.')}</div>`;}
 function vOrcamento(){const o=orcPorId(state.orcId);if(!o){state.view='orcamentos';return vOrcamentos();}migrarOrc(o);const obra=o.obraId&&obraPorId(o.obraId);
- const dados=[['Ref.ª PK',esc(o.refPK)],['Cliente',esc(o.cliente)],['NIF',esc(o.nif)],['Morada da obra',esc(o.morada)],['Data de abertura',fmtData(o.data)],['Validade',fmtData(o.validade)],['Obra',obra?`<a onclick="abrirObra('${obra.id}')">${esc(nomeObra(obra.id))}</a>`:'']].filter(d=>d[1]);
+ const dados=[['Ref.ª PK',esc(o.refPK)],...linhasPapeis(o),['Morada da obra',esc(o.morada)],['Data de abertura',fmtData(o.data)],['Validade',fmtData(o.validade)],['Obra',obra?`<a onclick="abrirObra('${obra.id}')">${esc(nomeObra(obra.id))}</a>`:'']].filter(d=>d[1]);
  const base=o.pastaRel?caminhoOrcWin(o.pastaRel):'';const g={};o.docs.filter(d=>d.tipo!=='Versão').forEach(d=>{(g[d.tipo||'Outro']=g[d.tipo||'Outro']||[]).push(d);});
  return`<div class="voltar"><a onclick="ir('orcamentos')">← Orçamentos</a></div><div class="obra-h"><div><h1>${esc(o.ref)}</h1><div class="sub">${badge(o.estado)} ${esc(o.designacao||'')} ${o.cliente?'· '+esc(o.cliente):''}</div></div>
  <div class="acoes">${!obra?`<button class="btn" onclick="criarObraDeOrc('${o.id}')">Adjudicado → criar obra</button>`:''}<button class="btn sec" onclick="formOrc('${o.id}')">Editar</button><button class="btn perigo" onclick="apagarOrc('${o.id}')">Apagar</button></div></div>
@@ -727,21 +728,22 @@ function vOrcamento(){const o=orcPorId(state.orcId);if(!o){state.view='orcamento
  ${base?`${linkPasta(base)}<table class="t" style="margin-top:8px"><tbody>${estrOrc().map(t=>`<tr><td>${esc(t)}</td><td class="acao"><a href="${esc(fileUrl(base+'\\'+t))}" target="_blank">abrir</a></td></tr>`).join('')}</tbody></table>`:(orcHandle?'<p class="sub">Ainda sem pasta.</p>':'<p class="sub">Ligue a pasta ORÇAMENTOS MODIFICA em <a onclick="ir(\'config\')">Configurações</a>.</p>')}</div>
  ${cartaoPK(o.refPK,o.id)}</div></div>`;}
 function formOrc(id){const o=id?orcPorId(id):null;const ini=o?{...o}:{data:hoje(),estado:'Em preparação'};if(!o)ini.ref=gerarRefOrc(ini.data,'');let auto=o?null:ini.ref;
- modal({titulo:o?'Editar orçamento':'Novo orçamento',valores:ini,campos:[
+ modal({titulo:o?'Editar orçamento':'Novo orçamento',valores:{...ini,...valoresPapeis(o)},campos:[
   {k:'refPK',label:'Ref.ª PK (processo)',ph:'PKXXX — ex.: PK691',ajuda:'Se já existir uma obra ou orçamento com este PK, os dados do cliente são preenchidos.'},{k:'data',label:'Data',tipo:'date',req:1},
   {k:'ref',label:'Ref.ª do orçamento',req:1,larg:1,ajuda:o?'':'Gerada automaticamente: OM_PKxxx_data, ou OMn_… se já existir uma igual.'},
   {k:'designacao',label:'Designação / obra',req:1,larg:1,ph:'ex.: Remodelação de habitação — Rua Pedro Álvares Cabral'},
-  {k:'cliente',label:'Cliente'},{k:'nif',label:'NIF do cliente'},{k:'morada',label:'Morada da obra',larg:1},
+  ...camposPapeis(),{k:'morada',label:'Morada da obra',larg:1},
   {k:'estado',label:'Estado',tipo:'select',opcoes:ESTADOS_ORC},{k:'valor',label:o?'Valor (vem da versão atual)':'Valor da 1.ª versão (sem IVA)',tipo:'num'},{k:'validade',label:'Validade da proposta',tipo:'date'},
   {k:'notas',label:'Notas',tipo:'textarea',larg:1}],
   aoMostrar:f=>{const E=f.elements;const regen=()=>{if(auto&&E.ref.value===auto){auto=gerarRefOrc(E.data.value||hoje(),refPK(E.refPK.value),o&&o.id);E.ref.value=auto;}};
    E.refPK.addEventListener('blur',()=>{E.refPK.value=refPK(E.refPK.value);const pk=E.refPK.value;regen();if(!pk)return;
     const fonte=DB.obras.find(x=>x.refPK===pk)||DB.orcamentos.find(x=>x.refPK===pk&&x.id!==(o&&o.id));
-    if(fonte){[['cliente','cliente'],['nif','nif'],['morada','morada']].forEach(([a,b])=>{if(!E[a].value&&fonte[b])E[a].value=fonte[b];});if(!E.designacao.value)E.designacao.value=fonte.designacao||fonte.nome||'';}});
-   E.data.addEventListener('change',regen);},
-  aoGuardar:async v=>{v.refPK=refPK(v.refPK);if(DB.orcamentos.some(x=>x.id!==(o&&o.id)&&String(x.ref).toLowerCase()===v.ref.toLowerCase()))throw new Error('Já existe um orçamento com a ref.ª '+v.ref+'.');
-   if(o){const mudouNome=o.designacao!==v.designacao;migrarOrc(o);const va=versaoAtual(o)||ultimaVersao(o);if(va){if(v.ref)va.ref=v.ref;if(v.valor!=='')va.valor=v.valor;}Object.assign(o,v);if(mudouNome&&o.pastaRel)alert('A ref.ª ou a designação mudaram, mas a pasta mantém o nome antigo para não partir ligações. Pode mudar o nome da pasta no Explorador de Ficheiros e usar "Verificar subpastas".');}
-   else{const n={id:uid(),...v,docs:[],criadoEm:hoje(),versoes:[{id:uid(),ref:v.ref,data:v.data,valor:v.valor,estado:v.estado==='Enviado'?'atual':'rasc',entregueEm:v.estado==='Enviado'?v.data:'',notas:'Versão inicial'}]};DB.orcamentos.push(n);state.view='orcamento';state.orcId=n.id;if(orcHandle){try{await criarEstruturaOrc(n);}catch(e){alert('O orçamento foi criado, mas a pasta não: '+e.message);}}}}});}
+    if(fonte){const vazio=!E.cliente.value;[['cliente','cliente'],['nif','nif'],['morada','morada']].forEach(([a,b])=>{if(!E[a].value&&fonte[b])E[a].value=fonte[b];});if(!E.designacao.value)E.designacao.value=fonte.designacao||fonte.nome||'';
+     if(vazio){const vp=valoresPapeis(fonte);E.donoObraIgual.value=vp.donoObraIgual;E.faturacaoIgual.value=vp.faturacaoIgual;['donoObra','donoObraNif',...CAMPOS_FAT].forEach(k=>{if(fonte[k])E[k].value=fonte[k];});E.donoObraIgual.dispatchEvent(new Event('change'));}}});
+   E.data.addEventListener('change',regen);ligarFormPapeis(f);},
+  aoGuardar:async v=>{v.refPK=refPK(v.refPK);gravarPapeisForm(v);if(DB.orcamentos.some(x=>x.id!==(o&&o.id)&&String(x.ref).toLowerCase()===v.ref.toLowerCase()))throw new Error('Já existe um orçamento com a ref.ª '+v.ref+'.');
+   if(o){const mudouNome=o.designacao!==v.designacao;migrarOrc(o);const va=versaoAtual(o)||ultimaVersao(o);if(va){if(v.ref)va.ref=v.ref;if(v.valor!=='')va.valor=v.valor;}Object.assign(o,v);aplicarPapeisGravados(o);if(mudouNome&&o.pastaRel)alert('A ref.ª ou a designação mudaram, mas a pasta mantém o nome antigo para não partir ligações. Pode mudar o nome da pasta no Explorador de Ficheiros e usar "Verificar subpastas".');}
+   else{const n={id:uid(),...v,docs:[],criadoEm:hoje(),versoes:[{id:uid(),ref:v.ref,data:v.data,valor:v.valor,estado:v.estado==='Enviado'?'atual':'rasc',entregueEm:v.estado==='Enviado'?v.data:'',notas:'Versão inicial'}]};aplicarPapeisGravados(n);DB.orcamentos.push(n);state.view='orcamento';state.orcId=n.id;if(orcHandle){try{await criarEstruturaOrc(n);}catch(e){alert('O orçamento foi criado, mas a pasta não: '+e.message);}}}}});}
 async function criarPastaOrc(id){const o=orcPorId(id);try{await criarEstruturaOrc(o);persistir();render();}catch(e){alert(e.message);}}
 async function carregarDocsOrc(id){const o=orcPorId(id),inp=document.getElementById('fichDocOrc'),tipo=document.getElementById('tipoDocOrc').value;if(!inp.files.length){alert('Escolha primeiro os ficheiros.');return;}
  try{for(const f of inp.files){const m=await guardarNaPastaOrc(o,f,tipo)||await guardarFicheiro({codigo:o.ref,nome:o.designacao},f);o.docs.push({...m,tipo});}}catch(e){alert('Erro ao guardar: '+e.message);}persistir();render();}
@@ -749,8 +751,8 @@ function abrirDocOrc(oid,id){const d=orcPorId(oid).docs.find(x=>x.id===id);if(d)
 async function tirarDocOrc(oid,id){const o=orcPorId(oid),d=o.docs.find(x=>x.id===id);const naPasta=/^orc:/.test(d.ficheiro);if(!confirm(naPasta?'Retirar "'+d.nome+'" da lista? (O ficheiro continua na pasta do orçamento.)':'Apagar "'+d.nome+'"?'))return;if(!naPasta)await apagarFicheiro(d);o.docs=o.docs.filter(x=>x.id!==id);persistir();render();}
 async function apagarOrc(id){const o=orcPorId(id);if(!confirm(`Apagar o orçamento ${o.ref} da aplicação?${o.pastaRel?'\n(A pasta e os ficheiros no OneDrive não são apagados.)':''}`))return;for(const d of o.docs)if(!/^orc:/.test(d.ficheiro))await apagarFicheiro(d);DB.orcamentos=DB.orcamentos.filter(x=>x.id!==id);persistir();ir('orcamentos');}
 async function criarObraDeOrc(id){const o=orcPorId(id);migrarOrc(o);const at=versaoAtual(o);if(!at){alert('Marque primeiro qual é a versão entregue ao cliente (orçamento atual). É essa que passa para a obra.');return;}sincronizarOrc(o);const codigo=gerarCodigo(hoje());
- if(!confirm(`Criar a obra ${codigo} a partir do orçamento ${o.ref}?\n\nDesignação: ${o.designacao}\nCliente: ${o.cliente||'—'}\nRef.ª PK: ${o.refPK||'—'}\nValor adjudicado: ${fmtE(num(o.valor))}\n\nO orçamento passa a "Adjudicado".`))return;
- const obra={id:uid(),codigo,refPK:o.refPK,nome:o.designacao,cliente:o.cliente,nif:o.nif,morada:o.morada,estado:'Adjudicada',valorAdjudicado:o.valor,dataInicio:hoje(),orcId:o.id,orcRef:o.ref,orcamento:[],adicionais:[],docs:[],criadoEm:hoje()};
+ if(!confirm(`Criar a obra ${codigo} a partir do orçamento ${o.ref}?\n\nDesignação: ${o.designacao}\nCliente: ${o.cliente||'—'}${(()=>{const p=papeisDe(o);return(p.donoIgual?'':'\nDono de Obra: '+p.donoObra.nome)+(p.faturacao===p.cliente?'':'\nFaturação: '+p.faturacao.nome);})()}\nRef.ª PK: ${o.refPK||'—'}\nValor adjudicado: ${fmtE(num(o.valor))}\n\nO orçamento passa a "Adjudicado".`))return;
+ const obra={id:uid(),codigo,refPK:o.refPK,nome:o.designacao,cliente:o.cliente,nif:o.nif,clienteId:o.clienteId||'',...Object.fromEntries(['donoObraIgual','donoObraId','donoObra','donoObraNif','faturacaoIgual','faturacaoId',...CAMPOS_FAT].filter(k=>o[k]!==undefined).map(k=>[k,o[k]])),morada:o.morada,estado:'Adjudicada',valorAdjudicado:o.valor,dataInicio:hoje(),orcId:o.id,orcRef:o.ref,orcamento:[],adicionais:[],docs:[],criadoEm:hoje()};
  DB.obras.push(obra);o.estado='Adjudicado';o.obraId=obra.id;
  if(obrasHandle){try{await criarEstrutura(obra);}catch(e){alert('A obra foi criada, mas a pasta não: '+e.message);}}
  /* a proposta enviada passa também para a pasta da obra (01 Contrato e Orçamento) */
@@ -1053,6 +1055,7 @@ async function gerarProximoAuto(buf,o){
    if(vec){const ls=ad.createElementNS(vt,'vt:lpstr');ls.textContent=o.nomeFolha;vec.insertBefore(ls,vec.firstChild);vec.setAttribute('size',String(+vec.getAttribute('size')+1));
     const hp=ad.getElementsByTagName('HeadingPairs')[0];if(hp){const vs=[...hp.getElementsByTagNameNS(vt,'variant')];for(let j=0;j<vs.length-1;j++){const l=vs[j].getElementsByTagNameNS(vt,'lpstr')[0];if(l&&/Folhas|Worksheets|Planilhas/i.test(l.textContent)){const n=vs[j+1].getElementsByTagNameNS(vt,'i4')[0];if(n)n.textContent=String(+n.textContent+1);break;}}}
     zip.file('docProps/app.xml',S.serializeToString(ad));}}catch(e){console.warn('app.xml',e);}}
+ try{await aplicarPapelTimbradoXlsx(zip);}catch(e){console.warn('papel timbrado',e);}
  const total=M.artigos.filter(a=>!a.estado).reduce((s,a)=>s+r2(num(o.quantidades[a.row])*a.pu),0);
  const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
  return{blob,total:r2(total)};}
@@ -1241,8 +1244,8 @@ async function gravarFila(){const s=await pastaSistema(true);if(!s)throw new Err
  const meus=new Map(FILA.itens.map(i=>[i.id,i]));const juntos=(disco.itens||[]).map(i=>meus.get(i.id)||i);for(const i of FILA.itens)if(!juntos.some(j=>j.id===i.id))juntos.push(i);
  FILA={versao:1,...disco,itens:juntos};await escrever(s,'fila.json',JSON.stringify(FILA,null,1));}
 async function exportarObrasParaClaude(pedir){const s=await pastaSistema(pedir);if(!s||!DB)return;
- const obras=DB.obras.map(o=>({codigo:o.codigo,refPK:o.refPK||'',nome:o.nome,cliente:o.cliente||'',nif:o.nif||'',morada:o.morada||'',estado:o.estado,pasta:o.pastaRel?'OBRAS MODIFICA/'+o.pastaRel:''}));
- const orcs=(DB.orcamentos||[]).map(o=>({ref:o.ref,refPK:o.refPK||'',designacao:o.designacao,cliente:o.cliente||'',estado:o.estado,pasta:o.pastaRel?'ORÇAMENTOS MODIFICA/'+o.pastaRel:''}));
+ const obras=DB.obras.map(o=>({codigo:o.codigo,refPK:o.refPK||'',nome:o.nome,cliente:o.cliente||'',nif:o.nif||'',donoObra:o.donoObra||'',donoObraNif:o.donoObraNif||'',faturacao:o.faturacao||'',faturacaoNif:o.faturacaoNif||'',morada:o.morada||'',estado:o.estado,pasta:o.pastaRel?'OBRAS MODIFICA/'+o.pastaRel:''}));
+ const orcs=(DB.orcamentos||[]).map(o=>({ref:o.ref,refPK:o.refPK||'',designacao:o.designacao,cliente:o.cliente||'',donoObra:o.donoObra||'',faturacao:o.faturacao||'',faturacaoNif:o.faturacaoNif||'',estado:o.estado,pasta:o.pastaRel?'ORÇAMENTOS MODIFICA/'+o.pastaRel:''}));
  await escrever(s,'obras.json',JSON.stringify({geradoEm:new Date().toISOString(),categoriasCusto:DB.config.categorias,obras,orcamentos:orcs},null,1));}
 const pendentes=()=>FILA.itens.filter(i=>i.estado==='pendente');
 async function ficheiroEntrada(nome){const r=await permissao(entradaHandle,true);if(!r)throw new Error('Sem acesso à pasta das digitalizações.');return await r.getFileHandle(nome);}
@@ -1555,6 +1558,8 @@ function identificarEntidades(){if(!DB)return 0;let novas=0;const add=(nome,nif,
  for(const c of DB.custos){if(c.entidadeId&&entPorId(c.entidadeId))continue;const e=add(c.fornecedor,c.nif,adivinharTipo(c.fornecedor,c.categoria),'despesas');if(e)c.entidadeId=e.id;}
  if(typeof FILA!=='undefined')for(const i of FILA.itens||[])if(i.fornecedor&&eDespesa(i.tipo))add(i.fornecedor,i.nifFornecedor,adivinharTipo(i.fornecedor,i.categoriaSugerida),'digitalizações');
  for(const o of DB.obras)if(o.cliente){const e=add(o.cliente,o.nif,'Cliente / Dono de obra','obras',{morada:o.morada||''});if(e&&!o.clienteId)o.clienteId=e.id;}
+ for(const o of[...DB.obras,...(DB.orcamentos||[])]){if(o.donoObraIgual===false&&o.donoObra){const e=add(o.donoObra,o.donoObraNif,'Cliente / Dono de obra','obras');if(e&&!o.donoObraId)o.donoObraId=e.id;}
+  if(o.faturacaoIgual==='outro'&&o.faturacao){const e=add(o.faturacao,o.faturacaoNif,'Cliente / Dono de obra','obras',{morada:o.faturacaoMorada||'',codPostal:o.faturacaoCodPostal||'',localidade:o.faturacaoLocalidade||'',email:o.faturacaoEmail||''});if(e&&!o.faturacaoId)o.faturacaoId=e.id;}}
  return novas;}
 /* trabalhadores e colaboradores com preço/hora passam a estar disponíveis no "+ Custo" de mão de obra */
 function sincTrabalhador(e){if(!/Trabalhador|Colaborador/.test(e.tipo))return;const ph=(e.tarifas||[]).find(t=>t.unidade==='h');let t=e.trabId&&DB.trabalhadores.find(x=>x.id===e.trabId);
@@ -1755,6 +1760,94 @@ function cartaoConfigRH(){const g=rhCfg();const campo=(k,l,aj)=>`<label class="c
  <p><button class="btn sec" onclick="gravarRH()">Gravar valores</button></p></div>`;}
 function gravarRH(){const r={};for(const k of Object.keys(RH_PADRAO)){const el=document.getElementById('rh_'+k);if(el)r[k]=num(el.value);}r.refeicaoForma=rhCfg().refeicaoForma;DB.config.rh=r;persistir();aviso('Valores de pessoal gravados.');}
 
+/* =========================================================
+   MÓDULO: Papéis em cada obra e orçamento (v8.12)
+   - Cliente: com quem se tratam os serviços (campos de sempre:
+     cliente, nif, clienteId).
+   - Dono de Obra: pode ser o Cliente ou outra entidade
+     (donoObraIgual, donoObraId, donoObra, donoObraNif).
+   - Dados de Faturação: em nome de quem sai a fatura; o Cliente,
+     o Dono de Obra ou outra entidade (faturacaoIgual 'cliente' |
+     'donoObra' | 'outro', faturacaoId, faturacao, faturacaoNif,
+     faturacaoMorada, faturacaoCodPostal, faturacaoLocalidade,
+     faturacaoEmail).
+   - Registos antigos sem estes campos: vale o Cliente.
+   - Os nomes e NIF ficam sempre gravados já resolvidos (também quando
+     são "iguais"), porque a aplicação PROCESSO K lê o dados.json.
+     Contrato acordado com a PK a 22/12/2026 (memória do projeto).
+   ========================================================= */
+const CAMPOS_FAT=['faturacao','faturacaoNif','faturacaoMorada','faturacaoCodPostal','faturacaoLocalidade','faturacaoEmail'];
+const soNif=n=>String(n||'').replace(/\D/g,'');
+function entDoPapel(lista,id,nome,nif){lista=lista||[];const n=soNif(nif),k=normTxt(nome||'');
+ return(id&&lista.find(e=>e.id===id))||lista.find(e=>(n&&soNif(e.nif)===n))||(k&&lista.find(e=>normTxt(e.nome)===k))||null;}
+/* resolve os três papéis; não altera o registo */
+function papeisDe(o,lista){lista=lista||(typeof DB!=='undefined'&&DB&&DB.entidades)||[];
+ const eC=entDoPapel(lista,o.clienteId,o.cliente,o.nif);
+ const cli={id:o.clienteId||(eC&&eC.id)||'',nome:o.cliente||(eC&&eC.nome)||'',nif:o.nif||(eC&&eC.nif)||'',morada:eC&&eC.morada||'',codPostal:eC&&eC.codPostal||'',localidade:eC&&eC.localidade||'',email:eC&&eC.email||''};
+ let dono=cli;
+ if(o.donoObraIgual===false&&(o.donoObra||o.donoObraNif||o.donoObraId)){const e=entDoPapel(lista,o.donoObraId,o.donoObra,o.donoObraNif);
+  dono={id:o.donoObraId||(e&&e.id)||'',nome:o.donoObra||(e&&e.nome)||'',nif:o.donoObraNif||(e&&e.nif)||'',morada:e&&e.morada||'',codPostal:e&&e.codPostal||'',localidade:e&&e.localidade||'',email:e&&e.email||''};}
+ const fi=o.faturacaoIgual||'cliente';let fat=fi==='donoObra'?dono:cli;
+ if(fi==='outro'&&(o.faturacao||o.faturacaoNif||o.faturacaoId)){const e=entDoPapel(lista,o.faturacaoId,o.faturacao,o.faturacaoNif);
+  fat={id:o.faturacaoId||(e&&e.id)||'',nome:o.faturacao||(e&&e.nome)||'',nif:o.faturacaoNif||(e&&e.nif)||'',morada:o.faturacaoMorada||(e&&e.morada)||'',codPostal:o.faturacaoCodPostal||(e&&e.codPostal)||'',localidade:o.faturacaoLocalidade||(e&&e.localidade)||'',email:o.faturacaoEmail||(e&&e.email)||''};}
+ const fatIgual=fat!==cli&&fat!==dono?'outro':(fat===dono&&dono!==cli?'donoObra':'cliente');
+ return{cliente:cli,donoObra:dono,faturacao:fat,donoIgual:dono===cli,fatIgual};}
+/* grava no registo os papéis já resolvidos (contrato partilhado) */
+function resolverPapeis(o,lista){const p=papeisDe(o,lista);
+ if(p.cliente.id&&!o.clienteId)o.clienteId=p.cliente.id;
+ o.donoObraIgual=p.donoIgual;Object.assign(o,{donoObraId:p.donoObra.id||'',donoObra:p.donoObra.nome||'',donoObraNif:p.donoObra.nif||''});
+ o.faturacaoIgual=p.fatIgual;
+ const f=p.faturacao;Object.assign(o,{faturacaoId:f.id||'',faturacao:f.nome||'',faturacaoNif:f.nif||'',faturacaoMorada:f.morada||'',faturacaoCodPostal:f.codPostal||'',faturacaoLocalidade:f.localidade||'',faturacaoEmail:f.email||''});
+ return o;}
+/* liga cada papel a uma entidade (cria-a "por confirmar" se não existir) */
+function ligarEntidadesPapeis(o){if(typeof entidades!=='function')return;
+ const ligar=(nome,nif,extra)=>{nome=String(nome||'').trim();if(!nome)return'';let e=entPorNomeOuNif(nome,nif);
+  if(!e){e={id:uid(),tipo:'Cliente / Dono de obra',nome,nif:soNif(nif),morada:'',codPostal:'',localidade:'',telefone:'',email:'',contacto:'',atividade:'',notas:'',ativo:'Sim',tarifas:[],porConfirmar:true,origem:'obras',criadoEm:hoje()};entidades().push(e);}
+  if(nif&&!e.nif)e.nif=soNif(nif);if(extra)for(const[k,v]of Object.entries(extra))if(v&&!e[k])e[k]=v;return e.id;};
+ if(o.cliente)o.clienteId=ligar(o.cliente,o.nif);
+ if(o.donoObraIgual===false&&o.donoObra)o.donoObraId=ligar(o.donoObra,o.donoObraNif);
+ if(o.faturacaoIgual==='outro'&&o.faturacao)o.faturacaoId=ligar(o.faturacao,o.faturacaoNif,{morada:o.faturacaoMorada,codPostal:o.faturacaoCodPostal,localidade:o.faturacaoLocalidade,email:o.faturacaoEmail});}
+/* ---------- formulário (campos para o modal das obras e dos orçamentos) ---------- */
+function camposPapeis(){return[
+ {k:'cliente',label:'Cliente — com quem trata os serviços',lista:'listaEnt'},{k:'nif',label:'NIF do Cliente',lista:'listaNif'},
+ {k:'donoObraIgual',label:'Dono de Obra',tipo:'select',opcoes:[['sim','O mesmo que o Cliente'],['nao','Outra pessoa ou empresa']]},
+ {k:'donoObra',label:'Nome do Dono de Obra',lista:'listaEnt',semLista:1,papel:'dono'},{k:'donoObraNif',label:'NIF do Dono de Obra',lista:'listaNif',semLista:1,papel:'dono'},
+ {k:'faturacaoIgual',label:'Faturar em nome de',tipo:'select',opcoes:[['cliente','Cliente'],['donoObra','Dono de Obra'],['outro','Outra pessoa ou empresa']]},
+ {k:'faturacao',label:'Nome na fatura',lista:'listaEnt',semLista:1,papel:'fat'},{k:'faturacaoNif',label:'NIF na fatura',lista:'listaNif',semLista:1,papel:'fat'},
+ {k:'faturacaoMorada',label:'Morada de faturação',larg:1,papel:'fat'},{k:'faturacaoCodPostal',label:'Código postal',papel:'fat'},{k:'faturacaoLocalidade',label:'Localidade',papel:'fat'},
+ {k:'faturacaoEmail',label:'E-mail para envio da fatura',tipo:'email',larg:1,papel:'fat'}];}
+function valoresPapeis(o){o=o||{};return{donoObraIgual:o.donoObraIgual===false?'nao':'sim',faturacaoIgual:o.faturacaoIgual==='outro'?'outro':(o.faturacaoIgual==='donoObra'&&o.donoObraIgual===false?'donoObra':'cliente')};}
+function ligarFormPapeis(f){const E=f.elements;
+ const vis=()=>{f.querySelectorAll('[data-papel]').forEach(el=>{const p=el.dataset.papel;el.style.display=(p==='dono'&&E.donoObraIgual.value==='nao')||(p==='fat'&&E.faturacaoIgual.value==='outro')?'':'none';});
+  const op=E.faturacaoIgual.querySelector('option[value=donoObra]');if(op){op.disabled=E.donoObraIgual.value!=='nao';if(op.disabled&&E.faturacaoIgual.value==='donoObra')E.faturacaoIgual.value='cliente';}
+  const r=f.querySelector('#resumoPapeis');if(r){const nm=E.cliente.value||'o Cliente';const d=E.donoObraIgual.value==='nao'?(E.donoObra.value||'(por preencher)'):nm;
+   const ft=E.faturacaoIgual.value==='outro'?(E.faturacao.value||'(por preencher)'):E.faturacaoIgual.value==='donoObra'?d:nm;r.textContent=`Cliente: ${nm} · Dono de Obra: ${d} · Fatura em nome de: ${ft}`;}};
+ /* escolher uma entidade pelo nome ou pelo NIF preenche os outros campos do mesmo papel */
+ const ligar=(kNome,kNif,extra)=>{const pre=e=>{if(!e)return;E[kNome].value=e.nome;if(e.nif)E[kNif].value=e.nif;if(extra){if(e.morada&&!E.faturacaoMorada.value)E.faturacaoMorada.value=e.morada;if(e.codPostal&&!E.faturacaoCodPostal.value)E.faturacaoCodPostal.value=e.codPostal;if(e.localidade&&!E.faturacaoLocalidade.value)E.faturacaoLocalidade.value=e.localidade;if(e.email&&!E.faturacaoEmail.value)E.faturacaoEmail.value=e.email;}vis();};
+  E[kNome].addEventListener('change',()=>{const k=normTxt(E[kNome].value);if(k)pre(entidades().find(e=>normTxt(e.nome)===k));vis();});
+  E[kNif].addEventListener('change',()=>{const n=soNif(E[kNif].value);if(n.length===9)pre(entidades().find(e=>soNif(e.nif)===n));});};
+ ligar('cliente','nif');ligar('donoObra','donoObraNif');ligar('faturacao','faturacaoNif',true);
+ E.donoObraIgual.addEventListener('change',()=>{if(E.donoObraIgual.value==='nao'&&normTxt(E.donoObra.value)===normTxt(E.cliente.value)){E.donoObra.value='';E.donoObraNif.value='';}vis();});
+ E.faturacaoIgual.addEventListener('change',()=>{if(E.faturacaoIgual.value==='outro'&&(normTxt(E.faturacao.value)===normTxt(E.cliente.value)||normTxt(E.faturacao.value)===normTxt(E.donoObra.value)))CAMPOS_FAT.forEach(k=>E[k].value='');vis();});
+ const sep=f.querySelector('[data-papel]');if(sep){const c=E.donoObraIgual.closest('.campo');c.insertAdjacentHTML('beforebegin','<div class="campo larg"><small id="resumoPapeis" class="sub"></small></div>');}
+ vis();}
+/* converte os valores do formulário e grava os papéis */
+function gravarPapeisForm(v){v.donoObraIgual=v.donoObraIgual!=='nao';if(!['cliente','donoObra','outro'].includes(v.faturacaoIgual))v.faturacaoIgual='cliente';v.nif=soNif(v.nif)||v.nif;
+ if(v.donoObraIgual===false&&!v.donoObra&&!v.donoObraNif)v.donoObraIgual=true;if(v.faturacaoIgual==='outro'&&!v.faturacao&&!v.faturacaoNif)v.faturacaoIgual='cliente';
+ if(!v.donoObraIgual){v.donoObraNif=soNif(v.donoObraNif)||v.donoObraNif;}if(v.faturacaoIgual==='outro')v.faturacaoNif=soNif(v.faturacaoNif)||v.faturacaoNif;
+ if(v.donoObraIgual)['donoObraId','donoObra','donoObraNif'].forEach(k=>delete v[k]);if(v.faturacaoIgual!=='outro'){delete v.faturacaoId;CAMPOS_FAT.forEach(k=>delete v[k]);}
+ return v;}
+function aplicarPapeisGravados(o){ligarEntidadesPapeis(o);resolverPapeis(o);}
+/* ---------- apresentação ---------- */
+function linhasPapeis(o){const p=papeisDe(o);const nif=x=>x.nif?' <span class="sub">NIF '+esc(x.nif)+'</span>':'';const L=[];
+ if(p.cliente.nome)L.push(['Cliente',esc(p.cliente.nome)+nif(p.cliente)]);
+ if(p.donoObra.nome)L.push(['Dono de Obra',p.donoIgual?'<span class="sub">o mesmo que o Cliente</span>':esc(p.donoObra.nome)+nif(p.donoObra)]);
+ if(p.faturacao.nome)L.push(['Faturação',(p.faturacao===p.cliente?'<span class="sub">em nome do Cliente</span>':p.faturacao===p.donoObra&&!p.donoIgual?'<span class="sub">em nome do Dono de Obra</span>':esc(p.faturacao.nome)+nif(p.faturacao))+(p.faturacao.morada&&p.faturacao!==p.cliente?'<div class="sub">'+esc([p.faturacao.morada,[p.faturacao.codPostal,p.faturacao.localidade].filter(Boolean).join(' ')].filter(Boolean).join(', '))+'</div>':'')]);
+ return L;}
+const textoPapeis=o=>{const p=papeisDe(o);return[p.cliente.nome,p.donoObra.nome,p.faturacao.nome,p.cliente.nif,p.donoObra.nif,p.faturacao.nif].join(' ');};
+/* NIF por que se ligam as faturas do XD/SAF-T a uma obra: primeiro o da faturação */
+const nifsObra=o=>{const p=papeisDe(o);return[...new Set([p.faturacao.nif,p.cliente.nif,p.donoObra.nif].map(soNif).filter(Boolean))];};
+
 (NUVEM?iniciarNuvem:iniciar)();
 
 /* =========================================================
@@ -1825,8 +1918,12 @@ async function importarSaft(ficheiros){ficheiros=[...(ficheiros||[])];if(!fichei
  identificarClientesEntidades();const nConc=conciliarRecibos();const assoc=associarAutomatico();let pdfs=0;try{pdfs=await procurarPDFs(true);}catch(e){console.warn(e);}
  DB.config.ultimoSaft=hoje();persistir();render();
  alert(`Importação concluída.\n\n${rel.join('\n')}\n\nDocumentos novos: ${novos}\nDocumentos atualizados: ${atual}\nClientes novos: ${nCli}\nPDFs encontrados no arquivo: ${pdfs}${nConc?'\nLiquidações conciliadas com recibos do XD: '+nConc:''}${assoc.nd?'\nNotas de débito associadas à fatura: '+assoc.nd:''}${assoc.au?'\nAutos associados à fatura: '+assoc.au:''}`);}
-function obraPorCliente(c){if(!c)return'';const nif=String(c.nif||'').replace(/\D/g,'');const nm=normTxt(c.nome||'');
- const l=DB.obras.filter(o=>(nif&&String(o.nif||'').replace(/\D/g,'')===nif)||(nm&&o.cliente&&normTxt(o.cliente)===nm));return l.length===1?l[0].id:'';}
+/* liga um cliente do XD a uma obra: primeiro pelo NIF de faturação, depois pelo do Cliente e do Dono de Obra, e por fim pelo nome */
+function obraPorCliente(c){if(!c)return'';const nif=soNif(c.nif);const nm=normTxt(c.nome||'');if(nif==='999999990')return'';
+ const umaSo=l=>l.length===1?l[0].id:'';
+ if(nif){const f=umaSo(DB.obras.filter(o=>soNif(papeisDe(o).faturacao.nif)===nif));if(f)return f;const t=umaSo(DB.obras.filter(o=>nifsObra(o).includes(nif)));if(t)return t;}
+ if(nm){const f=umaSo(DB.obras.filter(o=>normTxt(papeisDe(o).faturacao.nome)===nm));if(f)return f;return umaSo(DB.obras.filter(o=>[o.cliente,o.donoObra].some(x=>x&&normTxt(x)===nm)));}
+ return'';}
 function identificarClientesEntidades(){if(typeof entidades!=='function')return;for(const c of Object.values(clientesSaft())){if(!c.nome||/consumidor final/i.test(c.nome))continue;
  const e=entPorNomeOuNif(c.nome,c.nif);if(e){c.entidadeId=e.id;if(!e.nif&&c.nif&&c.nif!=='999999990')e.nif=c.nif;if(!e.morada&&c.morada)e.morada=c.morada;continue;}
  const n={id:uid(),tipo:'Cliente / Dono de obra',nome:c.nome,nif:c.nif==='999999990'?'':c.nif,morada:c.morada,email:c.email||'',telefone:c.telefone||'',ativo:'Sim',tarifas:[],porConfirmar:true,origem:'SAF-T XD',criadoEm:hoje()};entidades().push(n);c.entidadeId=n.id;}}
@@ -2018,16 +2115,17 @@ function faturarNDI(id){const d=emitidos().find(x=>x.id===id);const n=prompt(`N�
  if(!ft)emitidos().push({id:uid(),tipo:'FT',numero,data:hoje(),clienteId:d.clienteId,obraId:d.obraId,linhas:d.linhas,base:d.base,iva:d.iva,total:d.total,retencao:0,refs:[d.numero],estado:'N',origem:'app',criadoEm:hoje(),notas:'Faturação da '+d.numero});
  else if(!ft.obraId)ft.obraId=d.obraId;
  liquidacoes().forEach(l=>(l.docs||[]).forEach(x=>{if(x.doc===d.numero)x.doc=numero;}));persistir();render();aviso(`${d.numero} passou para a fatura ${numero}.`);}
-function imprimirNDI(id){const d=emitidos().find(x=>x.id===id);const c=clientesSaft()[d.clienteId]||{};const o=d.obraId&&obraPorId(d.obraId);const w=window.open('','_blank');if(!w){alert('O navegador bloqueou a janela. Permita janelas deste site.');return;}
- w.document.write(`<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>${esc(d.numero)}</title><style>body{font-family:Arial,sans-serif;color:#222;margin:30px;font-size:13px}h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin-top:14px}td,th{padding:6px;border-bottom:1px solid #ddd;text-align:left}.n{text-align:right}.cab{display:flex;justify-content:space-between;gap:30px}.marca{font-size:26px;font-weight:700;color:#e2652b;letter-spacing:1px}.av{border:1px solid #e2652b;color:#b34a17;padding:6px 10px;margin-top:16px;font-size:12px}.tot td{font-weight:700}@media print{button{display:none}}</style><\/head><body>
- <button onclick="print()" style="float:right;padding:8px 14px">Imprimir / Guardar PDF</button>
- <div class="cab"><div><div class="marca">modifica</div><b>MODIFICA – Construções e Gestão de Obras, Lda</b><br>Av. Dr. Francisco Sá Carneiro, Caixa Postal 581<br>4515-658 Foz do Sousa · NIF 506007685<br>geral@modifica.pt</div>
+async function imprimirNDI(id){const d=emitidos().find(x=>x.id===id);const c=clientesSaft()[d.clienteId]||{};const o=d.obraId&&obraPorId(d.obraId);const w=window.open('','_blank');if(!w){alert('O navegador bloqueou a janela. Permita janelas deste site.');return;}
+ w.document.write('<p style="font-family:Arial">A preparar…</p>');const fundo=await papelTimbradoND();w.document.open();
+ w.document.write(`<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>${esc(d.numero)}</title><style>@page{size:A4;margin:0}body{font-family:Arial,sans-serif;color:#222;margin:0;font-size:13px}.pg{position:relative;width:210mm;min-height:297mm;box-sizing:border-box;padding:44mm 20mm 20mm;${fundo?`background:url(${fundo}) no-repeat top center/210mm 297mm;`:''}-webkit-print-color-adjust:exact;print-color-adjust:exact}h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin-top:14px}td,th{padding:6px;border-bottom:1px solid #ddd;text-align:left}.n{text-align:right}.cab{display:flex;justify-content:space-between;gap:30px}.marca{font-size:26px;font-weight:700;color:#e2652b;letter-spacing:1px}.av{border:1px solid #e2652b;color:#b34a17;padding:6px 10px;margin-top:16px;font-size:12px}.tot td{font-weight:700}@media print{button{display:none}}</style><\/head><body>
+ <button onclick="print()" style="position:fixed;top:8px;right:8px;padding:8px 14px">Imprimir / Guardar PDF</button><div class="pg">
+ <div class="cab"><div>${fundo?'':`<div class="marca">modifica</div><b>MODIFICA – Construções e Gestão de Obras, Lda</b><br>NIF 506007685`}</div>
  <div><h1>Nota de Débito</h1><b>${esc(d.numero)}</b><br>Data: ${fmtData(d.data)}${d.vencimento?'<br>Vencimento: '+fmtData(d.vencimento):''}<br><br><b>${esc(c.nome||'')}</b><br>${esc(c.morada||'')}<br>NIF ${esc(c.nif||'')}</div></div>
  ${o?`<p><b>Obra:</b> ${esc(nomeObra(o.id))}${o.morada?' — '+esc(o.morada):''}</p>`:''}
  <table><thead><tr><th>Descrição</th><th class="n">Qt.</th><th>Un.</th><th class="n">Preço</th><th class="n">IVA</th><th class="n">Valor</th></tr></thead><tbody>${d.linhas.map(l=>`<tr><td>${esc(l.desc)}</td><td class="n">${fmtN(num(l.qt),2)}</td><td>${esc(l.un||'')}</td><td class="n">${fmtE(num(l.pu))}</td><td class="n">${num(l.taxa)}%</td><td class="n">${fmtE(num(l.base))}</td></tr>`).join('')}
  <tr><td colspan="5">Total sem IVA</td><td class="n">${fmtE(d.base)}</td></tr><tr><td colspan="5">IVA</td><td class="n">${fmtE(d.iva)}</td></tr><tr class="tot"><td colspan="5">TOTAL</td><td class="n">${fmtE(d.total)}</td></tr></tbody></table>
  ${d.notas?`<p>${esc(d.notas).replace(/\n/g,'<br>')}</p>`:''}<p>Pagamento por transferência bancária para o IBAN ${esc((contasMod().find(x=>x.tipo==='Banco')||{}).nome||'')}.</p>
- <div class="av">Documento interno de cobrança. Não serve de fatura. A fatura será emitida por programa certificado.</div><\/body><\/html>`);w.document.close();}
+ <div class="av">Documento interno de cobrança. Não serve de fatura. A fatura será emitida por programa certificado.</div></div><\/body><\/html>`);w.document.close();}
 /* ---------- liquidações ---------- */
 function formLiquidacao(cid,docNum,id){const l0=id?liquidacoes().find(x=>x.id===id):null;cid=l0?l0.clienteId:cid||'';
  fecharModal();document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><form class="modal" id="mform" autocomplete="off" style="width:760px"><h2>${l0?'Liquidação de '+fmtData(l0.data):'Registar liquidação'}</h2>
@@ -2153,16 +2251,33 @@ async function papelTimbradoND(){try{const z=await JSZip.loadAsync(await lerMode
  if(vr){const m=/Target="\.\.\/media\/([^"]+)"/.exec(await vr.async('string'));if(m)alvo='xl/media/'+m[1];}
  if(!alvo){const l=Object.keys(z.files).filter(n=>n.startsWith('xl/media/'));alvo=l.sort((a,b)=>z.files[b]._data.uncompressedSize-z.files[a]._data.uncompressedSize)[0];}
  if(!alvo)return'';const b=await z.file(alvo).async('base64');return'data:image/'+(/png$/i.test(alvo)?'png':'jpeg')+';base64,'+b;}catch(e){return'';}}
+/* Papel timbrado nos Excel gerados (autos): troca a imagem de página inteira do cabeçalho (&G) pela do Modelo_ND.xlsx,
+   que é o papel timbrado atual da MODIFICA, e acerta as margens (cabeçalho 0, em cima pelo menos 4,3 cm, em baixo no máximo 2 cm).
+   Para mudar o papel timbrado basta trocar a imagem no Modelo_ND.xlsx (ver PK_MODIFICA\PAPEL TIMBRADO\ferramentas). */
+let PT_BYTES=null;
+async function bytesPapelTimbrado(){if(PT_BYTES)return PT_BYTES;const z=await JSZip.loadAsync(await lerModeloND());const vr=z.file('xl/drawings/_rels/vmlDrawing1.vml.rels');if(!vr)return null;
+ const m=/Target="\.\.\/media\/([^"]+)"/.exec(await vr.async('string'));if(!m||!/\.png$/i.test(m[1])||!z.file('xl/media/'+m[1]))return null;PT_BYTES=await z.file('xl/media/'+m[1]).async('uint8array');return PT_BYTES;}
+async function aplicarPapelTimbradoXlsx(zip,cimaCm=4.3,baixoCm=2){let png=null;try{png=await bytesPapelTimbrado();}catch(e){return 0;}if(!png)return 0;let n=0;
+ for(const k of Object.keys(zip.files).filter(k=>/^xl\/drawings\/_rels\/vmlDrawing\d+\.vml\.rels$/.test(k))){let r=await zip.file(k).async('string');const m=/Target="\.\.\/media\/([^"]+)"/.exec(r);if(!m)continue;let alvo=m[1];
+  if(!/\.png$/i.test(alvo)){const novo=alvo.replace(/\.[^.]+$/,'')+'_pt.png';zip.file(k,r.split('media/'+alvo).join('media/'+novo));alvo=novo;
+   let ct=await zip.file('[Content_Types].xml').async('string');if(!/Extension="png"/i.test(ct)){zip.file('[Content_Types].xml',ct.replace('<Default ','<Default Extension="png" ContentType="image/png"/><Default '));}}
+  zip.file('xl/media/'+alvo,png);n++;}
+ if(!n)return 0;const pol=cm=>(cm/2.54).toFixed(4);
+ for(const k of Object.keys(zip.files).filter(k=>/^xl\/worksheets\/sheet\d+\.xml$/.test(k))){let s=await zip.file(k).async('string');if(!s.includes('<legacyDrawingHF'))continue;
+  s=s.replace(/<pageMargins [^>]*\/>/,t=>{const g=a=>{const x=new RegExp(' '+a+'="([^"]*)"').exec(t);return x?+x[1]:null;};const p=(a,v)=>{t=g(a)===null?t:t.replace(new RegExp(' '+a+'="[^"]*"'),' '+a+'="'+v+'"');};
+   p('header','0');if(g('top')<cimaCm/2.54-0.001)p('top',pol(cimaCm));if(g('bottom')>baixoCm/2.54+0.001)p('bottom',pol(baixoCm));return t;});zip.file(k,s);}
+ return n;}
 /* ---------- formulário ---------- */
 function proxNumND(oid){const l=emitidos().filter(d=>d.tipo==='NDI'&&d.obraId===oid&&d.nd);return(l.length?Math.max(...l.map(d=>d.nd.n||0)):0)+1;}
 function clienteDaObra(o){const cid=Object.entries(DB.config.clienteObra||{}).find(([k,v])=>v===o.id);if(cid)return cid[0];
- const nif=String(o.nif||'').replace(/\D/g,'');if(nif&&clientesLista().some(c=>c.id===nif))return nif;const c=clientesLista().find(c=>normTxt(c.nome)===normTxt(o.cliente||''));return c?c.id:'';}
+ const p=papeisDe(o);for(const n of nifsObra(o))if(clientesLista().some(c=>c.id===n))return n;
+ const c=clientesLista().find(c=>normTxt(c.nome)===normTxt(p.faturacao.nome||''))||clientesLista().find(c=>normTxt(c.nome)===normTxt(o.cliente||''));return c?c.id:'';}
 function formND(oidPre,id){const d0=id?emitidos().find(x=>x.id===id):null;const nd0=d0&&d0.nd||{};const obras=DB.obras.filter(o=>!['Cancelada'].includes(o.estado)).sort(ordemObras);
  if(!obras.length){alert('Crie primeiro a obra.');return;}const oid=d0?d0.obraId:(oidPre||obras[0].id);
  fecharModal();document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><form class="modal" id="mform" autocomplete="off" style="width:780px"><h2>${d0?'Nota de Débito '+esc(d0.numero):'Nova Nota de Débito'}</h2>
  <div class="campos"><label class="campo larg"><span>Obra *</span><select name="obraId" ${d0?'disabled':''}>${obras.map(o=>`<option value="${o.id}" ${o.id===oid?'selected':''}>${esc(nomeObra(o.id))}</option>`).join('')}</select></label>
  <label class="campo"><span>Data *</span><input type="date" name="data" value="${esc(d0?d0.data:hoje())}"></label><label class="campo"><span>N.º da ND nesta obra</span><input name="n" inputmode="numeric" value="${esc(nd0.n||'')}"></label>
- <label class="campo larg"><span>Cliente (para a conta corrente) *</span><select name="clienteId"><option value="">— escolher —</option>${optClientes(d0?d0.clienteId:'')}</select></label></div>
+ <label class="campo larg"><span>Faturar a — conta corrente *</span><select name="clienteId"><option value="">— escolher —</option>${optClientes(d0?d0.clienteId:'')}</select></label></div>
  <h3>O que se cobra</h3><div class="campos"><label class="campo"><span>Cobrar por</span><select name="modo"><option value="fase">Fase / condição de pagamento</option><option value="pct">% do valor da obra</option><option value="auto">Auto de medição</option><option value="valor">Valor</option></select></label>
  <label class="campo" data-m="fase"><span>Fase</span><select name="fase"></select></label><label class="campo" data-m="pct"><span>Percentagem (%)</span><input name="pct" inputmode="decimal"></label>
  <label class="campo" data-m="auto"><span>Auto</span><select name="autoId"></select></label><label class="campo" data-m="valor"><span>Valor sem IVA (€)</span><input name="valor" inputmode="decimal"></label>
@@ -2171,7 +2286,7 @@ function formND(oidPre,id){const d0=id?emitidos().find(x=>x.id===id):null;const 
  <label class="campo larg" data-iva0><span>Menção quando não há IVA</span><input name="motivo" value="${esc(nd0.motivoIsencao||'IVA - Autoliquidação (Art.º 2.º, n.º 1, al. j) do CIVA)')}"></label></div>
  <div class="campos"><label class="campo larg"><span>Título do capítulo</span><input name="titulo"></label><label class="campo larg"><span>Descrição da linha (editável)</span><textarea name="desc" rows="2"></textarea></label>
  <label class="campo larg"><span>Dono de obra (cabeçalho)</span><input name="donoObra"></label><label class="campo larg"><span>Obra (cabeçalho)</span><input name="obraDesc"></label><label class="campo larg"><span>Local</span><input name="local"></label>
- <label class="campo larg"><span>Destinatário</span><input name="cliNome"></label><label class="campo"><span>Morada</span><input name="cliMorada1"></label><label class="campo"><span>Código postal e localidade</span><input name="cliMorada2"></label>
+ <label class="campo larg"><span>Destinatário (dados de faturação)</span><input name="cliNome"></label><label class="campo"><span>Morada</span><input name="cliMorada1"></label><label class="campo"><span>Código postal e localidade</span><input name="cliMorada2"></label>
  <label class="campo larg"><span>Observações (opcional)</span><input name="obs" value="${esc(nd0.obs||'')}"></label></div>
  <p><a id="editFases">Editar as fases de pagamento desta obra…</a></p><div id="prevND" class="previa"></div>
  <div class="mbtns">${d0?'<button type="button" class="btn perigo" id="mDel">Anular</button>':''}<span style="flex:1"></span><button type="button" class="btn sec" onclick="fecharModal()">Cancelar</button><button type="submit" class="btn" id="mOk">${d0?'Gravar e atualizar o Excel':'Criar Nota de Débito'}</button></div></form></div>`);
@@ -2182,8 +2297,9 @@ function formND(oidPre,id){const d0=id?emitidos().find(x=>x.id===id):null;const 
   if(inicial&&d0){const n=nd0;E.n.value=n.n;E.modo.value=n.modo||'valor';if(n.fase!=null)E.fase.value=n.fase;E.pct.value=n.pct?fmtInput(n.pct):'';if(n.autoId)E.autoId.value=n.autoId;E.valor.value=fmtInput(d0.base);E.baseObra.value=fmtInput(n.baseObra||0);E.taxa.value=String(n.taxa);
    ['titulo','desc','donoObra','obraDesc','local','cliNome','cliMorada1','cliMorada2'].forEach(k=>E[k].value=n[k]||'');return;}
   E.n.value=proxNumND(o.id);E.baseObra.value=fmtInput(num(o.valorAdjudicado));const cid=clienteDaObra(o);if(cid)E.clienteId.value=cid;const c=clientesSaft()[cid]||{};
-  E.donoObra.value=o.cliente||c.nome||'';E.obraDesc.value=o.nome||'';E.local.value=o.morada||'';E.cliNome.value=c.nome||o.cliente||'';
-  const mor=String(c.morada||'').split(',').map(x=>x.trim()).filter(Boolean);E.cliMorada1.value=mor[0]||'';E.cliMorada2.value=mor.slice(1).join(' ');auto();};
+  const pp=papeisDe(o);E.donoObra.value=pp.donoObra.nome||c.nome||'';E.obraDesc.value=o.nome||'';E.local.value=o.morada||'';E.cliNome.value=pp.faturacao.nome||c.nome||o.cliente||'';
+  if(pp.faturacao.morada){E.cliMorada1.value=pp.faturacao.morada;E.cliMorada2.value=[pp.faturacao.codPostal,pp.faturacao.localidade].filter(Boolean).join(' ');}
+  else{const mor=String(c.morada||'').split(',').map(x=>x.trim()).filter(Boolean);E.cliMorada1.value=mor[0]||'';E.cliMorada2.value=mor.slice(1).join(' ');}auto();};
  const calc=()=>{const o=obra(),m=E.modo.value;let base=0,txt='',tit='';const ref=o.orcRef||(o.estimativaInicial&&o.estimativaInicial.ref)||'';
   if(m==='fase'){const fz=fasesObra(o)[+E.fase.value||0];base=r2(num(E.baseObra.value)*fz.pct/100);tit=fz.nome.match(/adjudica/i)?'Adjudicação de Obra':fz.nome;txt=`${o.nome} - ${fmtN(fz.pct,0)}% (${fz.nome}${ref?'; Proposta: '+ref:''})`;}
   else if(m==='pct'){const p=num(E.pct.value);base=r2(num(E.baseObra.value)*p/100);tit='Trabalhos';txt=`${o.nome} - ${fmtN(p,2).replace(/,00$/,'')}%${ref?' (Proposta: '+ref+')':''}`;}
@@ -2222,7 +2338,7 @@ async function abrirExcelND(id){const d=emitidos().find(x=>x.id===id);if(!d||!d.
 async function imprimirND(id){const d=emitidos().find(x=>x.id===id);const n=d.nd;if(!n){imprimirNDI(id);return;}const w=window.open('','_blank');if(!w){alert('O navegador bloqueou a janela. Permita janelas deste site.');return;}
  w.document.write('<p style="font-family:Arial">A preparar…</p>');const fundo=await papelTimbradoND();const mes=MESES_PT[+n.data.slice(5,7)-1]+' '+n.data.slice(0,4);
  w.document.open();w.document.write(`<!doctype html><html lang="pt"><he`+`ad><meta charset="utf-8"><title>${esc(d.numero)}</title><style>@page{size:A4;margin:0}body{margin:0;font-family:Arial,sans-serif;font-size:11.5px;color:#111}
- .pg{position:relative;width:210mm;height:297mm;${fundo?`background:url(${fundo}) no-repeat center/100% 100%;`:''}box-sizing:border-box;padding:30mm 22mm 35mm}
+ .pg{position:relative;width:210mm;height:297mm;${fundo?`background:url(${fundo}) no-repeat center/100% 100%;`:''}box-sizing:border-box;padding:44mm 22mm 20mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
  .cab{border:1px solid #333;padding:4px 8px;font-weight:bold;line-height:1.7}table{width:100%;border-collapse:collapse}td{padding:3px 4px;vertical-align:top}.n{text-align:right;white-space:nowrap}
  .tt{border-top:1.5px solid #333;border-bottom:1.5px solid #333;font-weight:bold}.ttl{font-weight:bold;text-decoration:underline;text-align:center;font-size:13px}.b{font-weight:bold}button{position:fixed;top:8px;right:8px;padding:8px 14px}@media print{button{display:none}}</style><\/he`+`ad><body>
  <button onclick="print()">Imprimir / Guardar PDF</button><div class="pg"><div class="cab">Dono de Obra: ${esc(n.donoObra)}<br>Obra: ${esc(n.obraDesc)}<br>Local: ${esc(n.local)}</div>
