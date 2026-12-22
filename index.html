@@ -204,7 +204,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.17';
+const VERSAO_APP='8.18';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -1949,7 +1949,8 @@ async function importarSaft(ficheiros){ficheiros=[...(ficheiros||[])];if(!fichei
  alert(`Importação concluída.\n\n${rel.join('\n')}\n\nDocumentos novos: ${novos}\nDocumentos atualizados: ${atual}\nClientes novos: ${nCli}\nPDFs encontrados no arquivo: ${pdfs}${nConc?'\nLiquidações conciliadas com recibos do XD: '+nConc:''}${assoc.nd?'\nNotas de débito associadas à fatura: '+assoc.nd:''}${assoc.au?'\nAutos associados à fatura: '+assoc.au:''}`);}
 /* liga um cliente do XD a uma obra: primeiro pelo NIF de faturação, depois pelo do Cliente e do Dono de Obra, e por fim pelo nome */
 function obraPorCliente(c){if(!c)return'';const nif=soNif(c.nif);const nm=normTxt(c.nome||'');if(nif==='999999990')return'';
- const umaSo=l=>l.length===1?l[0].id:'';
+ /* uma obra desativada não recebe documentos sozinha: senão os valores por receber desapareciam das contas correntes */
+ const umaSo=l=>l.length===1&&estaAtivo(l[0])?l[0].id:'';
  if(nif){const f=umaSo(DB.obras.filter(o=>soNif(papeisDe(o).faturacao.nif)===nif));if(f)return f;const t=umaSo(DB.obras.filter(o=>nifsObra(o).includes(nif)));if(t)return t;}
  if(nm){const f=umaSo(DB.obras.filter(o=>normTxt(papeisDe(o).faturacao.nome)===nm));if(f)return f;return umaSo(DB.obras.filter(o=>[o.cliente,o.donoObra].some(x=>x&&normTxt(x)===nm)));}
  return'';}
