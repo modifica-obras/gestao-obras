@@ -204,7 +204,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.22';
+const VERSAO_APP='8.23';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -2022,6 +2022,22 @@ const NAVG=(()=>{
  const desenhar=render;
  render=function(){if(fechada)return;desenhar.apply(this,arguments);registar();barra();};
 
+ /* versão nova publicada: ao abrir, atualiza sozinha; com a aplicação já aberta, mostra um aviso.
+    (Sem isto, o Edge / telemóvel podia continuar dias na versão antiga.) */
+ async function verVersao(aoAbrir){
+  if(fechada||!NUVEM||!location.protocol.startsWith('http')||document.hidden)return;
+  try{const m=(await(await fetch('sw.js',{cache:'no-store'})).text()).match(/-v([\d.]+)'/);
+   if(!m||m[1]===VERSAO_APP||$('.nova-versao'))return;
+   const ocupado=$('#ov')||(typeof pendente!=='undefined'&&pendente)||state.phSujo,k='nova_'+m[1];
+   if(aoAbrir&&!ocupado&&!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.reload();return;}
+   const b=document.createElement('button');b.type='button';b.className='nova-versao';b.textContent='Há uma versão nova ('+m[1]+'). Carregue aqui para atualizar';
+   b.onclick=async()=>{if(typeof pendente!=='undefined'&&pendente)await gravarAgora();location.reload();};document.body.appendChild(b);
+  }catch(e){}
+ }
+ setTimeout(()=>verVersao(true),2500);
+ document.addEventListener('visibilitychange',()=>verVersao(false));
+ setInterval(()=>verVersao(false),15*60*1000);
+
  const css=document.createElement('style');
  css.textContent=`.navbar{position:sticky;z-index:20;display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:var(--bg,#f4f5f7);padding:6px 0 8px;margin-bottom:6px}
 .navbar span{flex:1}.navbar button{font:inherit;font-size:13px;font-weight:600;border:1px solid #c3c9d4;background:#fff;color:#1d2330;border-radius:8px;padding:6px 11px;cursor:pointer}
@@ -2034,7 +2050,8 @@ aside .fmenu{display:none}
 aside .fmenu{display:block;width:calc(100% - 28px);font:inherit;font-weight:600;margin:6px 14px;padding:8px 12px;border-radius:8px;border:1px solid #ffffff55;background:transparent;color:#fff;cursor:pointer}
 body.menu-aberto::after{content:'';position:fixed;inset:0;background:rgba(10,16,30,.45);z-index:45;cursor:pointer}}
 @media(max-width:480px){.navbar{gap:4px}.navbar button{font-size:12px;padding:6px 7px}}
-@media print{.navbar{display:none!important}a.lig,span.lig,.lig-doc{color:inherit!important;background:none!important;border:0!important;text-decoration:none!important;padding:0!important}}`;
+.nova-versao{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:70;width:min(92vw,460px);font:inherit;font-weight:600;background:#6d28d9;color:#fff;border:0;border-radius:10px;padding:12px 16px;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+@media print{.nova-versao,.navbar{display:none!important}a.lig,span.lig,.lig-doc{color:inherit!important;background:none!important;border:0!important;text-decoration:none!important;padding:0!important}}`;
  document.head.appendChild(css);
  return{retroceder,avancar,fechar,sair};
 })();
