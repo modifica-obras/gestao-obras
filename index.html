@@ -204,7 +204,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.20';
+const VERSAO_APP='8.21';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -1888,6 +1888,143 @@ function linhasPapeis(o){const p=papeisDe(o);const nif=x=>x.nif?' <span class="s
 const textoPapeis=o=>{const p=papeisDe(o);return[p.cliente.nome,p.donoObra.nome,p.faturacao.nome,p.cliente.nif,p.donoObra.nif,p.faturacao.nif].join(' ');};
 /* NIF por que se ligam as faturas do XD/SAF-T a uma obra: primeiro o da faturação */
 const nifsObra=o=>{const p=papeisDe(o);return[...new Set([p.faturacao.nif,p.cliente.nif,p.donoObra.nif].map(soNif).filter(Boolean))];};
+
+/* ===== Navegação comum às quatro aplicações (MODIFICA, PROCESSO K, Gestão Financeira, Arquivo Digital) =====
+   Retroceder / Avançar / Fechar (volta ao Menu Inicial), botão Voltar do Android, Terminar Sessão e
+   destaque das ligações. Este ficheiro é IGUAL nas quatro aplicações: mudar sempre nas quatro. */
+const NAVG=(()=>{
+ const CHAVES=['view','obraId','obraTab','emTab','orcId','procId','procTab','catTab','docTab','extratoId','contaId','entKey','confId','docId','lista','listaF','mapaVista'];
+ const SID=Date.now().toString(36);
+ let H=[],I=-1,aplicar=false,ignorar=false,marcaModal=false,fechada=false;
+ const $=s=>document.querySelector(s);
+ const temCor=()=>typeof CORD!=='undefined';
+ function foto(){const s={};for(const k of CHAVES)if(state[k]!==undefined)s[k]=state[k];if(temCor()){s.corPk=CORD.pk;s.corAba=CORD.aba;}return s;}
+ const chave=s=>JSON.stringify(s,(k,v)=>k==='y'?undefined:v);
+ /* depois de cada desenho da aplicação: guarda o passo no histórico do navegador */
+ function registar(){
+  if(!$('.layout>main'))return;
+  const s=foto();
+  if(aplicar){s.y=H[I]&&H[I].y;H[I]=s;return;}
+  if(I>=0&&chave(H[I])===chave(s))return;
+  H=H.slice(0,I+1);H.push(s);I++;
+  if(I===0||marcaModal){history.replaceState({nv:SID,i:I},'');marcaModal=false;}else history.pushState({nv:SID,i:I},'');
+ }
+ function podeSair(){
+  if(state.view!=='editorPH'||!state.phSujo)return true;
+  if(!confirm('Há alterações por guardar na proposta. Sair sem guardar?'))return false;
+  state.phSujo=false;state.phEd=null;return true;
+ }
+ /* fecha a janela que estiver por cima (formulário, pré-visualização). false = fica aberta */
+ function fecharPorCima(){
+  const ov=$('#ov');if(!ov)return true;
+  if(ov.dataset.sujo&&!confirm('Há dados por guardar neste formulário. Fechar sem guardar?'))return false;
+  const bs=[...ov.querySelectorAll('button')];
+  const b=ov.querySelector('#mCancel')||bs.find(x=>(x.getAttribute('onclick')||'').includes('fecharModal'))||bs.find(x=>/^(Cancelar|Fechar)$/.test(x.textContent.trim()));
+  if(!b)return false;b.click();return true;
+ }
+ function aplicarPasso(s){
+  for(const k of CHAVES)if(k in s)state[k]=s[k];
+  if(temCor()){CORD.pk=s.corPk;CORD.aba=s.corAba;}
+  aplicar=true;try{render();}finally{aplicar=false;}
+  window.scrollTo(0,s.y||0);
+ }
+ window.addEventListener('popstate',e=>{
+  if(ignorar){ignorar=false;return;}
+  if(fechada)return;
+  const st=e.state;if(!st||st.nv!==SID)return;
+  if(marcaModal){ /* Voltar com um formulário aberto: fecha só o formulário */
+   marcaModal=false;
+   if(!fecharPorCima()){history.pushState({nv:SID,i:I,m:1},'');marcaModal=true;}
+   return;}
+  const d=st.i-I;if(!d||!H[st.i])return;
+  if(document.body.classList.contains('menu-aberto')){document.body.classList.remove('menu-aberto');ignorar=true;history.go(-d);return;}
+  if(!podeSair()){ignorar=true;history.go(-d);return;}
+  I=st.i;aplicarPasso(H[I]);
+ });
+ window.addEventListener('scroll',()=>{if(!aplicar&&H[I]&&!$('#ov'))H[I].y=window.scrollY;},{passive:true});
+ /* formulários com dados por gravar: perguntar antes de os perder */
+ const sujar=e=>{const ov=e.target.closest&&e.target.closest('#ov');if(ov)ov.dataset.sujo='1';};
+ document.addEventListener('input',sujar,true);document.addEventListener('change',sujar,true);
+ window.addEventListener('keydown',e=>{const ov=$('#ov');if(e.key==='Escape'&&ov&&ov.dataset.sujo&&!confirm('Há dados por guardar neste formulário. Fechar sem guardar?'))e.stopImmediatePropagation();},true);
+
+ function retroceder(){if(I>0)history.back();}
+ function avancar(){if(I<H.length-1)history.forward();}
+ function fechar(){if(!podeSair())return;ir('painel');}
+
+ /* ---- terminar sessão: grava primeiro o que estiver pendente ---- */
+ async function gravarTudo(){
+  const b=$('#mOk');if(b&&b.disabled){alert('Ainda está a gravar. Espere um momento e volte a carregar em Sair.');return false;}
+  if(!fecharPorCima()||!podeSair())return false;
+  if(typeof pendente!=='undefined'&&pendente)await gravarAgora();
+  if(typeof pendente!=='undefined'&&pendente)return confirm('Não foi possível gravar as últimas alterações. Sair mesmo assim e perdê-las?');
+  return true;
+ }
+ async function sair(){
+  if(NUVEM&&NUV.msal){if(await gravarTudo())terminarNuvem();return;}
+  if(!confirm('Fechar a aplicação?'))return;
+  if(!await gravarTudo())return;
+  fechada=true;obs.disconnect();
+  [...document.body.children].forEach(x=>{if(x.id!=='app'&&x.tagName!=='SCRIPT'&&x.id!=='print')x.remove();});
+  $('#app').innerHTML='<div class="boas"><h1>Sessão terminada</h1><p>Está tudo gravado. Pode fechar esta janela.</p><p><button class="btn" onclick="location.reload()">Voltar a abrir</button></p></div>';
+  window.close();
+ }
+ const terminarNuvem=sairNuvem;
+ sairNuvem=()=>{sair();};
+
+ /* ---- barra Retroceder / Avançar / Fechar / Sair, no mesmo sítio em todas as páginas ---- */
+ function barra(){
+  const main=$('.layout>main');if(!main)return;
+  let n=main.querySelector(':scope>.navbar');
+  if(!n){n=document.createElement('div');n.className='navbar';
+   n.innerHTML='<button type="button" data-n="retroceder">← Retroceder</button><button type="button" data-n="avancar">Avançar →</button><button type="button" data-n="fechar" title="Fechar e voltar ao Menu Inicial">✕ Fechar</button><span></span><button type="button" data-n="sair" class="nsair">⎋ Sair</button>';
+   n.onclick=e=>{const a=e.target.dataset.n;if(a)({retroceder,avancar,fechar,sair})[a]();};
+   main.insertBefore(n,main.firstChild);
+   const t=$('.topo');n.style.top=(t&&t.offsetHeight||0)+'px';}
+  const off={retroceder:I<=0,avancar:I>=H.length-1,fechar:state.view==='painel'};
+  for(const k in off){const b=n.querySelector('[data-n='+k+']');if(b.disabled!==off[k])b.disabled=off[k];}
+  const nv=$('.layout>aside nav');
+  if(nv&&!nv.querySelector('a.sair')){const a=document.createElement('a');a.className='sair';a.textContent='⎋ Sair (terminar sessão)';a.onclick=sair;nv.appendChild(a);}
+ }
+ /* ---- ligações: tudo o que abre pasta, documento ou endereço fica a violeta com contorno tracejado ---- */
+ const ABRE=/\b(abrirDoc\w*|abrirFich|abrirOriginal|abrirAD|abrirHandle|abrirRefArq|abrirCaminho|abrirPendDoc|abrirPendOrig|abrirPasta\w*|abrirContab|verPDF|verEntrada|verFolhaPDF|verPastasNaApp|pastasProc)\s*\(/;
+ function ligacoes(){
+  document.querySelectorAll('.layout>main a,.layout>main button,#ov a,#ov button').forEach(el=>{
+   if(el.dataset.lg||el.closest('.navbar,.tabs,.tipos'))return;el.dataset.lg='1';
+   const h=el.getAttribute('onclick')||'',href=el.getAttribute('href');
+   if(ABRE.test(h)||(href&&href!=='#'))el.classList.add('lig-doc');
+   else if(el.tagName==='A'&&!/\b(btn|chip)\b/.test(el.className)&&(h||el.onclick))el.classList.add('lig');
+  });
+  document.querySelectorAll('.layout>main tr[onclick],#ov tr[onclick]').forEach(tr=>{
+   if(tr.dataset.lg)return;tr.dataset.lg='1';
+   const td=[...tr.cells].find(c=>c.textContent.trim()&&!c.querySelector('input,a,button'));if(!td)return;
+   const s=document.createElement('span');s.className=ABRE.test(tr.getAttribute('onclick'))?'lig-doc':'lig';
+   while(td.firstChild)s.appendChild(td.firstChild);td.appendChild(s);
+  });
+ }
+ function vigiar(){
+  if(fechada)return;
+  barra();ligacoes();
+  const ov=$('#ov');
+  if(ov&&!marcaModal&&I>=0){history.pushState({nv:SID,i:I,m:1},'');marcaModal=true;}
+  else if(!ov&&marcaModal){marcaModal=false;ignorar=true;history.back();}
+ }
+ const obs=new MutationObserver(vigiar);
+ obs.observe(document.body,{childList:true,subtree:true});
+ const desenhar=render;
+ render=function(){if(fechada)return;desenhar.apply(this,arguments);registar();barra();};
+
+ const css=document.createElement('style');
+ css.textContent=`.navbar{position:sticky;z-index:20;display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:var(--bg,#f4f5f7);padding:6px 0 8px;margin-bottom:6px}
+.navbar span{flex:1}.navbar button{font:inherit;font-size:13px;font-weight:600;border:1px solid #c3c9d4;background:#fff;color:#1d2330;border-radius:8px;padding:6px 11px;cursor:pointer}
+.navbar button:hover:enabled{background:#eef1f6}.navbar button:disabled{opacity:.38;cursor:default}.navbar .nsair{color:#a12622;border-color:#e3b4b2}
+a.lig,span.lig{color:#6d28d9!important;text-decoration:underline;text-decoration-style:solid;text-underline-offset:3px;cursor:pointer}
+.lig-doc{color:#5b21b6!important;background:#f1e9fe!important;border:1px dashed #7c3aed!important;border-radius:6px;text-decoration:none;cursor:pointer}
+a.lig-doc,span.lig-doc{display:inline-block;padding:0 6px}a.lig-doc:hover,button.lig-doc:hover{background:#e4d5fd!important;text-decoration:underline}
+@media(max-width:480px){.navbar{gap:4px}.navbar button{font-size:12px;padding:6px 7px}}
+@media print{.navbar{display:none!important}a.lig,span.lig,.lig-doc{color:inherit!important;background:none!important;border:0!important;text-decoration:none!important;padding:0!important}}`;
+ document.head.appendChild(css);
+ return{retroceder,avancar,fechar,sair};
+})();
 
 (NUVEM?iniciarNuvem:iniciar)();
 
