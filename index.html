@@ -1932,20 +1932,24 @@ const NAVG=(()=>{
   if(ignorar){ignorar=false;return;}
   if(fechada)return;
   const st=e.state;if(!st||st.nv!==SID)return;
-  if(marcaModal){ /* Voltar com um formulário aberto: fecha só o formulário */
+  if(marcaModal){ /* Voltar com o menu ou um formulário aberto: fecha só isso */
    marcaModal=false;
+   if(menuAberto()){fecharMenu();return;}
    if(!fecharPorCima()){history.pushState({nv:SID,i:I,m:1},'');marcaModal=true;}
    return;}
   const d=st.i-I;if(!d||!H[st.i])return;
-  if(document.body.classList.contains('menu-aberto')){document.body.classList.remove('menu-aberto');ignorar=true;history.go(-d);return;}
   if(!podeSair()){ignorar=true;history.go(-d);return;}
   I=st.i;aplicarPasso(H[I]);
  });
  window.addEventListener('scroll',()=>{if(!aplicar&&H[I]&&!$('#ov'))H[I].y=window.scrollY;},{passive:true});
+ /* menu lateral (janela estreita / telemóvel): fecha ao tocar fora, com o botão, com Esc e com o Voltar */
+ const menuAberto=()=>document.body.classList.contains('menu-aberto');
+ const fecharMenu=()=>document.body.classList.remove('menu-aberto');
+ window.addEventListener('click',e=>{if(menuAberto()&&!e.target.closest('.layout>aside,.topo .menu')){e.preventDefault();e.stopPropagation();fecharMenu();}},true);
  /* formulários com dados por gravar: perguntar antes de os perder */
  const sujar=e=>{const ov=e.target.closest&&e.target.closest('#ov');if(ov)ov.dataset.sujo='1';};
  document.addEventListener('input',sujar,true);document.addEventListener('change',sujar,true);
- window.addEventListener('keydown',e=>{const ov=$('#ov');if(e.key==='Escape'&&ov&&ov.dataset.sujo&&!confirm('Há dados por guardar neste formulário. Fechar sem guardar?'))e.stopImmediatePropagation();},true);
+ window.addEventListener('keydown',e=>{if(e.key==='Escape'&&menuAberto()){e.stopImmediatePropagation();fecharMenu();return;}const ov=$('#ov');if(e.key==='Escape'&&ov&&ov.dataset.sujo&&!confirm('Há dados por guardar neste formulário. Fechar sem guardar?'))e.stopImmediatePropagation();},true);
 
  function retroceder(){if(I>0)history.back();}
  function avancar(){if(I<H.length-1)history.forward();}
@@ -1982,6 +1986,8 @@ const NAVG=(()=>{
    const t=$('.topo');n.style.top=(t&&t.offsetHeight||0)+'px';}
   const off={retroceder:I<=0,avancar:I>=H.length-1,fechar:state.view==='painel'};
   for(const k in off){const b=n.querySelector('[data-n='+k+']');if(b.disabled!==off[k])b.disabled=off[k];}
+  const as=$('.layout>aside');
+  if(as&&!as.querySelector('.fmenu')){const f=document.createElement('button');f.type='button';f.className='fmenu';f.textContent='← Fechar menu';f.onclick=fecharMenu;as.insertBefore(f,as.firstChild);}
   const nv=$('.layout>aside nav');
   if(nv&&!nv.querySelector('a.sair')){const a=document.createElement('a');a.className='sair';a.textContent='⎋ Sair (terminar sessão)';a.onclick=sair;nv.appendChild(a);}
  }
@@ -2004,12 +2010,12 @@ const NAVG=(()=>{
  function vigiar(){
   if(fechada)return;
   barra();ligacoes();
-  const ov=$('#ov');
+  const ov=$('#ov')||menuAberto();
   if(ov&&!marcaModal&&I>=0){history.pushState({nv:SID,i:I,m:1},'');marcaModal=true;}
   else if(!ov&&marcaModal){marcaModal=false;ignorar=true;history.back();}
  }
  const obs=new MutationObserver(vigiar);
- obs.observe(document.body,{childList:true,subtree:true});
+ obs.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
  const desenhar=render;
  render=function(){if(fechada)return;desenhar.apply(this,arguments);registar();barra();};
 
@@ -2020,6 +2026,9 @@ const NAVG=(()=>{
 a.lig,span.lig{color:#6d28d9!important;text-decoration:underline;text-decoration-style:solid;text-underline-offset:3px;cursor:pointer}
 .lig-doc{color:#5b21b6!important;background:#f1e9fe!important;border:1px dashed #7c3aed!important;border-radius:6px;text-decoration:none;cursor:pointer}
 a.lig-doc,span.lig-doc{display:inline-block;padding:0 6px}a.lig-doc:hover,button.lig-doc:hover{background:#e4d5fd!important;text-decoration:underline}
+aside .fmenu{display:none}
+@media(max-width:760px){aside .fmenu{display:block;font:inherit;font-weight:600;margin:10px 14px 0;padding:8px 12px;border-radius:8px;border:1px solid #ffffff55;background:transparent;color:#fff;cursor:pointer}
+body.menu-aberto::after{content:'';position:fixed;inset:0;background:rgba(10,16,30,.45);z-index:45;cursor:pointer}}
 @media(max-width:480px){.navbar{gap:4px}.navbar button{font-size:12px;padding:6px 7px}}
 @media print{.navbar{display:none!important}a.lig,span.lig,.lig-doc{color:inherit!important;background:none!important;border:0!important;text-decoration:none!important;padding:0!important}}`;
  document.head.appendChild(css);
