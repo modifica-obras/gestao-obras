@@ -204,7 +204,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.19';
+const VERSAO_APP='8.20';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -1299,7 +1299,7 @@ function formDespesa(id){const i=itemDespesa(id);if(!i){alert('Documento não en
  <label class="campo"><span>Data</span><input type="date" name="data" value="${esc(i.data||hoje())}"></label><label class="campo"><span>Taxa de IVA (%)</span><input name="taxaIva" inputmode="decimal" value="${i.taxaIva!=null?i.taxaIva:23}"></label>
  <label class="campo"><span>Valor sem IVA</span><input name="base"${dv('base')} inputmode="decimal" value="${i.base!=null?fmtInput(num(i.base)):''}"></label><label class="campo"><span>Total com IVA</span><input name="total"${dv('total')} inputmode="decimal" value="${i.total!=null?fmtInput(num(i.total)):''}"></label>
  <label class="campo larg"><span>Descrição</span><input name="descricao" value="${esc(i.resumo||'')}"></label></div>
- ${i.origemAD?'':htmlPagamento()}
+ ${i.origemAD?'':htmlPagamento(i.dataVencimento)}
  <h3>A que obra(s) pertence?</h3><label class="a-ci"><input type="checkbox" name="semObra"> Não é de nenhuma obra (despesa geral, p. ex. um almoço)</label>
  <div id="semObraCat" style="display:none"><label class="campo"><span>Tipo de despesa geral</span><select name="catGeral">${DB.config.catEncargos.map(c=>`<option ${c==='Outros encargos'?'selected':''}>${esc(c)}</option>`).join('')}</select></label></div>
  <div id="blocoObras"><div id="afets">${linhaHTML(0,{obraId:ob?ob.id:'',categoria:i.categoriaSugerida||DB.config.categorias[1]||DB.config.categorias[0],modo:'total'})}</div>
@@ -1334,7 +1334,7 @@ function formDespesa(id){const i=itemDespesa(id);if(!i){alert('Documento não en
   const total=x.fat.total||r2(x.fat.base*(1+x.fat.taxaIva/100));const pg=i.origemAD?null:lerPagamentoForm(f,total);
   if(!i.origemAD&&!pg){alert('Diga como pagou (ou escolha "Falta pagar").');return;}const b=document.getElementById('mOk');b.disabled=true;b.textContent='A lançar…';
   i.nifFornecedor=soNif(f.elements.nif.value);
-  try{const ok=await lancarDespesa(i,{fornecedor:f.elements.fornecedor.value.trim(),numero:f.elements.numero.value.trim(),data:f.elements.data.value||hoje(),descricao:f.elements.descricao.value.trim(),taxaIva:x.fat.taxaIva,base:x.fat.base,total,pagamento:pg},c,x.opc);fecharModal();persistir();render();if(ok===false)estadoGrav('Despesa não lançada: fatura repetida');}
+  try{const ok=await lancarDespesa(i,{fornecedor:f.elements.fornecedor.value.trim(),numero:f.elements.numero.value.trim(),data:f.elements.data.value||hoje(),descricao:f.elements.descricao.value.trim(),taxaIva:x.fat.taxaIva,base:x.fat.base,total,pagamento:pg,dataVencimento:pg&&pg.estado==='por-pagar'?f.elements.dataVenc.value:''},c,x.opc);fecharModal();persistir();render();if(ok===false)estadoGrav('Despesa não lançada: fatura repetida');}
   catch(err){alert(err.message);b.disabled=false;b.textContent='Lançar despesa';}};}
 async function lancarDespesa(i,dados,c,opc){const dec=await decidirFaturaRepetida(dados);if(dec==='cancelar')return false;if(dec==='substituir')await apagarLancamentoFatura(dados);
  /* o ficheiro NÃO é movido nem copiado: a despesa fica ligada ao documento do Arquivo Digital (ou, até ser arquivado, ao ficheiro na entrada) */
@@ -1345,7 +1345,7 @@ async function lancarDespesa(i,dados,c,opc){const dec=await decidirFaturaRepetid
  const ref=ad?'ag:'+ad.id:'ent:'+i.ficheiro;const nome=ad?nomeDeCaminho(ad.caminho)||i.ficheiro:i.ficheiro;
  const meta={nome,ficheiro:ref,hash:hash||(ad&&ad.hash)||'',tamanho:tam,mime,data:hoje(),entradaNome:i.ficheiro,categoria:opc.semObra?'':c.linhas[0].categoria};
  const desc=dados.descricao||('Fatura '+dados.fornecedor);const ids=[];let principal=null,docId=null,encargoId='';
- const pg=dados.pagamento||null;const extraPag=pg?{pagamento:pg,pago:pg.estado==='pago'}:{};
+ const pg=dados.pagamento||null;const extraPag=pg?{pagamento:pg,pago:pg.estado==='pago',...(dados.dataVencimento?{dataVencimento:dados.dataVencimento}:{})}:{};
  if(opc.semObra){const v=r2(opc.custoComIva?num(dados.total):num(dados.base));encargoId=uid();
   DB.encargos.push({id:encargoId,mes:dados.data.slice(0,7),categoria:opc.catGeral,descricao:`${desc} (${dados.numero||dados.fornecedor})`,valor:v,data:dados.data,fornecedor:dados.fornecedor,nif:i.nifFornecedor||'',documento:dados.numero,arquivoId:ad?ad.id:'',entradaFicheiro:ad?'':i.ficheiro,entradaHash:ad?'':hash,...extraPag});}
  else{principal=obraPorId(c.linhas[0].obraId);docId=uid();principal.docs.push({...meta,id:docId,tipo:'Fatura'});}
@@ -1359,7 +1359,7 @@ async function lancarDespesa(i,dados,c,opc){const dec=await decidirFaturaRepetid
  if(!i.origemAD){const it=FILA.itens.find(x=>x.id===i.id);if(it){Object.assign(it,{estado:'lançado',lancadoPor:'aplicação',lancadoEm:new Date().toISOString(),destinoFinal:ad?'Arquivo Digital '+ad.id:'Arquivo Digital (por arquivar)',custos:ids,encargoId});try{await gravarFila();}catch(e){console.warn(e);}}}
  /* conferido e lançado aqui = validado: o Arquivo Digital arquiva logo, sem voltar a perguntar */
  if(!ad){const fb=num(dados.base),ft=num(dados.total)||r2(fb*(1+num(dados.taxaIva)/100));
-  await escreverSidecar(i.ficheiro,{validado:true,tipo:i.tipo==='Nota de crédito'?'Nota de crédito':'Fatura',data:dados.data,base:fb,iva:r2(ft-fb),total:ft,nif:soNif(i.nifFornecedor||''),numero:dados.numero||'',entidade:dados.fornecedor||'',obra:principal?principal.codigo||'':'',custoId:ids[0]||'',custoIds:ids,encargoId,pago:!!(pg&&pg.estado==='pago'),...(pg?{pagamento:pg}:{})});}
+  await escreverSidecar(i.ficheiro,{validado:true,tipo:i.tipo==='Nota de crédito'?'Nota de crédito':'Fatura',data:dados.data,base:fb,iva:r2(ft-fb),total:ft,nif:soNif(i.nifFornecedor||''),numero:dados.numero||'',entidade:dados.fornecedor||'',obra:principal?principal.codigo||'':'',custoId:ids[0]||'',custoIds:ids,encargoId,pago:!!(pg&&pg.estado==='pago'),...(pg?{pagamento:pg}:{}),...(dados.dataVencimento?{dataVencimento:dados.dataVencimento}:{})});}
  oferecerEntidade(dados.fornecedor,i.nifFornecedor,opc.semObra?'':c.linhas[0].categoria);return true;}
 /* ---------- só arquivar ---------- */
 function formArquivar(id){alert('Os documentos passaram a ser arquivados pela aplicação Arquivo Digital. Aqui só se lançam as despesas.');}
@@ -2931,6 +2931,9 @@ function nifsDoTexto(t){const r=[];for(const m of String(t||'').matchAll(/(?:\bP
 function nomeDoTexto(t,nif){const L=String(t||'').split('\n').map(x=>x.trim()).filter(Boolean);const soc=/\b(lda|limitada|s\.?\s?a\.?|unipessoal|sociedade|& filhos|e filhos|comercial|construç|materiais)\b/i;
  if(nif){const i=L.findIndex(l=>l.replace(/\s/g,'').includes(nif));if(i>=0)for(let k=Math.max(0,i-3);k<=i;k++){if(soc.test(L[k])&&!/modifica/i.test(L[k]))return L[k].replace(/(contribuinte|nif|n\.?\s*i\.?\s*f\.?).*$/i,'').replace(/[:\-–]\s*$/,'').trim();}}
  const s=L.slice(0,12).find(l=>soc.test(l)&&!/modifica|cliente|exmo|exm\.?/i.test(l)&&l.length<70);return s?s.trim():'';}
+/* data limite de pagamento escrita na fatura (dd-mm-aaaa, dd/mm/aaaa, dd.mm.aaaa ou aaaa-mm-dd) */
+function vencimentoDoTexto(t){const m=/(?:vencimento|data\s+limite(?:\s+de\s+pagamento)?|pagar\s+at[eé]|pagamento\s+at[eé])\D{0,25}?(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4})/i.exec(String(t||''));if(!m)return'';
+ const p=m[1].split(/[-\/.]/).map(Number);const[a,me,d]=p[0]>31?p:[p[2],p[1],p[0]];if(me<1||me>12||d<1||d>31)return'';return a+'-'+String(me).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
 /* lê um documento e devolve os dados e o que fica a confirmar */
 async function lerDocumentoDespesa(blob,nome){const r={origem:'',duvidas:[]};const pdf=/pdf/.test(blob.type)||/\.pdf$/i.test(nome||'');let texto='',qr=null;
  try{if(pdf){const p=await lerPDFDespesa(blob);texto=p.texto;qr=p.qr;if(!qr&&p.canvas){try{texto=await ocrImagem(p.canvas);}catch(e){r.erro=e.message;}}}
@@ -2943,13 +2946,13 @@ async function lerDocumentoDespesa(blob,nome){const r={origem:'',duvidas:[]};con
  /* nome: entidade conhecida com esse NIF (certo) ou o texto (a confirmar) */
  const e=r.nif&&DB?entidades().find(x=>soNif(x.nif)===r.nif):null;if(e)r.fornecedor=e.nome;else{const n=nomeDoTexto(texto,r.nif);if(n){r.fornecedor=n;r.duvidas.push('fornecedor');}}
  if(r.total==null&&r.base!=null&&r.taxaIva!=null)r.total=r2(r.base*(1+r.taxaIva/100));
- r.texto=String(texto).slice(0,3000);return r;}
+ r.vencimento=vencimentoDoTexto(texto);r.texto=String(texto).slice(0,3000);return r;}
 /* aplica a leitura a um item da caixa de entrada (sem apagar o que já tinha) */
 function avisoLeitura(i){const l=i.leitura;if(!l)return`<p class="sub">Pode pedir à aplicação que leia o documento e preencha os campos.</p>`;
  if(l.origem==='qr')return`<p class="leitura ok">Dados lidos do código QR da AT.${l.duvidas.length?' Confirme os campos assinalados a amarelo.':''}</p>`;
  if(l.origem==='texto')return`<p class="leitura">Dados lidos do texto do documento: <b>confirme os campos assinalados a amarelo</b> antes de lançar.</p>`;
  return`<p class="leitura">Não consegui ler o documento${l.erro?' ('+esc(l.erro)+')':''}. Preencha à mão.</p>`;}
-function aplicarLeitura(i,r){const map={fornecedor:'fornecedor',nif:'nifFornecedor',base:'base',total:'total',iva:'iva',data:'data',numero:'numero',taxaIva:'taxaIva'};
+function aplicarLeitura(i,r){const map={fornecedor:'fornecedor',nif:'nifFornecedor',base:'base',total:'total',iva:'iva',data:'data',numero:'numero',taxaIva:'taxaIva',vencimento:'dataVencimento'};
  const postos=new Set();for(const[k,d]of Object.entries(map))if(r[k]!=null&&r[k]!==''&&(i[d]==null||i[d]===''||i[d]===r[k])){i[d]=r[k];postos.add(k);}
  /* só fica "a confirmar" o que veio da leitura do texto; o que já existia (p. ex. dados do Arquivo Digital) prevalece */
  i.leitura={origem:r.origem,duvidas:(r.duvidas||[]).filter(k=>postos.has(k)),erro:r.erro||''};}
@@ -3138,10 +3141,11 @@ const MEIOS=[['numerario','Dinheiro'],['conta','Conta / MB Way'],['cartao','Cart
 const ordemContas=l=>l.slice().sort((a,b)=>(a.titular!=='MODIFICA')-(b.titular!=='MODIFICA'));
 function contasDoMeio(m){const l=ordemContas(contasPag());if(m==='numerario')return l.filter(c=>c.tipo==='caixa');
  if(m==='conta')return l.filter(c=>c.tipo!=='caixa'&&c.tipo!=='cartao');if(m==='cartao'){const k=l.filter(c=>c.tipo==='cartao');return k.length?k.concat(l.filter(c=>c.tipo==='banco')):l.filter(c=>c.tipo!=='caixa');}return[];}
-function htmlPagamento(){return`<h3>Como pagou?</h3><div class="chips" id="pagChips">${MEIOS.map(([v,t])=>`<label><input type="radio" name="meio" value="${v}"><span>${t}</span></label>`).join('')}</div>
- <div class="campos" id="pagMais" style="display:none"><label class="campo"><span id="pagContaLbl">Caixa / conta</span><select name="contaId"></select></label><label class="campo"><span>Data do pagamento</span><input type="date" name="dataPag"></label><label class="campo"><span>Referência (opcional)</span><input name="refPag"></label></div>`;}
+function htmlPagamento(venc){return`<h3>Como pagou?</h3><div class="chips" id="pagChips">${MEIOS.map(([v,t])=>`<label><input type="radio" name="meio" value="${v}"><span>${t}</span></label>`).join('')}</div>
+ <div class="campos" id="pagMais" style="display:none"><label class="campo"><span id="pagContaLbl">Caixa / conta</span><select name="contaId"></select></label><label class="campo"><span>Data do pagamento</span><input type="date" name="dataPag"></label><label class="campo"><span>Referência (opcional)</span><input name="refPag"></label></div>
+ <div class="campos" id="pagVenc" style="display:none"><label class="campo"><span>Data de vencimento (quando prevê pagar)</span><input type="date" name="dataVenc" value="${esc(venc||'')}"></label></div>`;}
 function ligarPagamento(f){const meio=()=>(f.querySelector('[name=meio]:checked')||{}).value||'';
- const mostrar=()=>{const m=meio(),pago=m&&m!=='falta';document.getElementById('pagMais').style.display=pago?'':'none';if(!pago)return;const sel=f.elements.contaId,l=contasDoMeio(m),antes=sel.value;
+ const mostrar=()=>{const m=meio(),pago=m&&m!=='falta';document.getElementById('pagMais').style.display=pago?'':'none';document.getElementById('pagVenc').style.display=m==='falta'?'':'none';if(!pago)return;const sel=f.elements.contaId,l=contasDoMeio(m),antes=sel.value;
   document.getElementById('pagContaLbl').textContent=m==='numerario'?'De que caixa?':m==='cartao'?'Que cartão?':'De que conta?';
   sel.innerHTML=(m==='numerario'?'':'<option value="">— não sei / escolher depois —</option>')+l.map(c=>`<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('');if(l.some(c=>c.id===antes))sel.value=antes;
   if(!f.elements.dataPag.value)f.elements.dataPag.value=f.elements.data.value||hoje();};
