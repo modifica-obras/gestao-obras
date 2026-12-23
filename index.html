@@ -204,7 +204,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.21';
+const VERSAO_APP='8.22';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -1986,10 +1986,13 @@ const NAVG=(()=>{
    const t=$('.topo');n.style.top=(t&&t.offsetHeight||0)+'px';}
   const off={retroceder:I<=0,avancar:I>=H.length-1,fechar:state.view==='painel'};
   for(const k in off){const b=n.querySelector('[data-n='+k+']');if(b.disabled!==off[k])b.disabled=off[k];}
-  const as=$('.layout>aside');
-  if(as&&!as.querySelector('.fmenu')){const f=document.createElement('button');f.type='button';f.className='fmenu';f.textContent='← Fechar menu';f.onclick=fecharMenu;as.insertBefore(f,as.firstChild);}
+  /* rodapé do menu: "Fechar menu" (só na janela estreita) e, por baixo, "Sair" */
   const nv=$('.layout>aside nav');
-  if(nv&&!nv.querySelector('a.sair')){const a=document.createElement('a');a.className='sair';a.textContent='⎋ Sair (terminar sessão)';a.onclick=sair;nv.appendChild(a);}
+  if(nv&&!nv.querySelector(':scope>.mrodape')){
+   const r=document.createElement('div');r.className='mrodape';
+   const f=document.createElement('button');f.type='button';f.className='fmenu';f.textContent='← Fechar menu';f.onclick=fecharMenu;
+   let a=nv.querySelector('a.sair');if(!a){a=document.createElement('a');a.className='sair';a.textContent='⎋ Sair (terminar sessão)';a.onclick=sair;}
+   r.append(f,a);const cs=getComputedStyle(nv.parentElement);r.style.backgroundColor=cs.backgroundColor;r.style.bottom='-'+cs.paddingBottom;nv.appendChild(r);}
  }
  /* ---- ligações: tudo o que abre pasta, documento ou endereço fica a violeta com contorno tracejado ---- */
  const ABRE=/\b(abrirDoc\w*|abrirFich|abrirOriginal|abrirAD|abrirHandle|abrirRefArq|abrirCaminho|abrirPendDoc|abrirPendOrig|abrirPasta\w*|abrirContab|verPDF|verEntrada|verFolhaPDF|verPastasNaApp|pastasProc)\s*\(/;
@@ -2027,7 +2030,8 @@ a.lig,span.lig{color:#6d28d9!important;text-decoration:underline;text-decoration
 .lig-doc{color:#5b21b6!important;background:#f1e9fe!important;border:1px dashed #7c3aed!important;border-radius:6px;text-decoration:none;cursor:pointer}
 a.lig-doc,span.lig-doc{display:inline-block;padding:0 6px}a.lig-doc:hover,button.lig-doc:hover{background:#e4d5fd!important;text-decoration:underline}
 aside .fmenu{display:none}
-@media(max-width:760px){aside .fmenu{display:block;font:inherit;font-weight:600;margin:10px 14px 0;padding:8px 12px;border-radius:8px;border:1px solid #ffffff55;background:transparent;color:#fff;cursor:pointer}
+@media(max-width:760px){.mrodape{position:sticky;bottom:0;border-top:1px solid #ffffff33;padding:4px 0}
+aside .fmenu{display:block;width:calc(100% - 28px);font:inherit;font-weight:600;margin:6px 14px;padding:8px 12px;border-radius:8px;border:1px solid #ffffff55;background:transparent;color:#fff;cursor:pointer}
 body.menu-aberto::after{content:'';position:fixed;inset:0;background:rgba(10,16,30,.45);z-index:45;cursor:pointer}}
 @media(max-width:480px){.navbar{gap:4px}.navbar button{font-size:12px;padding:6px 7px}}
 @media print{.navbar{display:none!important}a.lig,span.lig,.lig-doc{color:inherit!important;background:none!important;border:0!important;text-decoration:none!important;padding:0!important}}`;
