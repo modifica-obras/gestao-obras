@@ -51,7 +51,7 @@ input,select,textarea{font:inherit;padding:7px 9px;border:1px solid #cfd4dc;bord
 .upload{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:10px;background:#f7f9fc;border:1px dashed #c5d3e8;border-radius:8px}
 .ov{position:fixed;inset:0;background:rgba(20,28,45,.45);display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto;z-index:50}
 .modal{background:#fff;border-radius:12px;padding:20px 22px;width:640px;max-width:100%;box-shadow:0 20px 50px rgba(0,0,0,.25)}
-.campos{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}.campo{display:flex;flex-direction:column;gap:4px}.campo span{font-size:12px;color:var(--sub);font-weight:600}.campo.larg{grid-column:1/-1}.campo small{color:var(--sub);font-size:11px}
+.campos{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}.campo{display:flex;flex-direction:column;gap:4px;min-width:0}.campo select{max-width:100%}.campo span{font-size:12px;color:var(--sub);font-weight:600}.campo.larg{grid-column:1/-1}.campo small{color:var(--sub);font-size:11px}
 .mbtns{display:flex;gap:8px;margin-top:18px}
 details{border-top:1px solid var(--ln);padding:10px 0}details summary{cursor:pointer;padding:2px 0}details .t{margin-top:8px}
 .boas{max-width:820px;margin:60px auto;padding:0 20px}.opcoes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}.op{background:#fff;border:1px solid var(--ln);border-radius:10px;padding:18px}.op h3{color:var(--tx);text-transform:none;letter-spacing:0;font-size:15px;margin:0 0 8px}
@@ -209,7 +209,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.26';
+const VERSAO_APP='8.27';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -923,12 +923,15 @@ function vOrcamento(){const o=orcPorId(state.orcId);if(!o){state.view='orcamento
  <div><div class="card"><div class="card-h"><h2>Pasta do orçamento</h2>${orcHandle?`<button class="btn sec" onclick="criarPastaOrc('${o.id}')">${o.pastaRel?'Verificar subpastas':'Criar pasta'}</button>`:''}</div>
  ${base?`${linkPasta(base)}<table class="t" style="margin-top:8px"><tbody>${estrOrc().map(t=>`<tr><td>${esc(t)}</td><td class="acao"><a href="${esc(fileUrl(base+'\\'+t))}" target="_blank">abrir</a></td></tr>`).join('')}</tbody></table>`:(orcHandle?'<p class="sub">Ainda sem pasta.</p>':'<p class="sub">Ligue a pasta ORÇAMENTOS MODIFICA em <a onclick="ir(\'config\')">Configurações</a>.</p>')}</div>
  ${cartaoPK(o.refPK,o.id)}</div></div>`;}
+/* a nota da proposta de associação deixa de valer quando a obra é escolhida à mão */
+const semNotaAssociacao=t=>String(t||'').split('\n').filter(l=>!/^\[(Associação por confirmar|Sem obra)\]/.test(l)).join('\n');
 function formOrc(id){const o=id?orcPorId(id):null;const ini=o?{...o}:{data:hoje(),estado:'Em preparação'};if(!o)ini.ref=gerarRefOrc(ini.data,'');let auto=o?null:ini.ref;
  modal({titulo:o?'Editar orçamento':'Novo orçamento',valores:{...ini,...valoresPapeis(o)},campos:[
   {k:'refPK',label:'Ref.ª PK (processo)',ph:'PKXXX — ex.: PK691',ajuda:'Se já existir uma obra ou orçamento com este PK, os dados do cliente são preenchidos.'},{k:'data',label:'Data',tipo:'date',req:1},
   {k:'ref',label:'Ref.ª do orçamento',req:1,larg:1,ajuda:o?'':'Gerada automaticamente: OM_PKxxx_data, ou OMn_… se já existir uma igual.'},
   {k:'designacao',label:'Designação / obra',req:1,larg:1,ph:'ex.: Remodelação de habitação — Rua Pedro Álvares Cabral'},
   ...camposPapeis(),{k:'morada',label:'Morada da obra',larg:1},
+  {k:'obraId',label:'Obra associada',tipo:'select',larg:1,opcoes:[['','(sem obra)'],...DB.obras.slice().sort((a,b)=>String(b.codigo||'').localeCompare(String(a.codigo||''))).map(x=>[x.id,nomeObra(x.id)])],ajuda:'Só liga o orçamento a uma obra que já existe. Não muda o estado nem os valores.'},
   {k:'estado',label:'Estado',tipo:'select',opcoes:ESTADOS_ORC},{k:'valor',label:o?'Valor (vem da versão atual)':'Valor da 1.ª versão (sem IVA)',tipo:'num'},{k:'validade',label:'Validade da proposta',tipo:'date'},
   {k:'notas',label:'Notas',tipo:'textarea',larg:1}],
   aoMostrar:f=>{const E=f.elements;const regen=()=>{if(auto&&E.ref.value===auto){auto=gerarRefOrc(E.data.value||hoje(),refPK(E.refPK.value),o&&o.id);E.ref.value=auto;}};
@@ -937,7 +940,7 @@ function formOrc(id){const o=id?orcPorId(id):null;const ini=o?{...o}:{data:hoje(
     if(fonte){const vazio=!E.cliente.value;[['cliente','cliente'],['nif','nif'],['morada','morada']].forEach(([a,b])=>{if(!E[a].value&&fonte[b])E[a].value=fonte[b];});if(!E.designacao.value)E.designacao.value=fonte.designacao||fonte.nome||'';
      if(vazio){const vp=valoresPapeis(fonte);E.donoObraIgual.value=vp.donoObraIgual;E.faturacaoIgual.value=vp.faturacaoIgual;['donoObra','donoObraNif',...CAMPOS_FAT].forEach(k=>{if(fonte[k])E[k].value=fonte[k];});E.donoObraIgual.dispatchEvent(new Event('change'));}}});
    E.data.addEventListener('change',regen);ligarFormPapeis(f);},
-  aoGuardar:async v=>{v.refPK=refPK(v.refPK);gravarPapeisForm(v);if(DB.orcamentos.some(x=>x.id!==(o&&o.id)&&String(x.ref).toLowerCase()===v.ref.toLowerCase()))throw new Error('Já existe um orçamento com a ref.ª '+v.ref+'.');
+  aoGuardar:async v=>{v.refPK=refPK(v.refPK);gravarPapeisForm(v);if(o&&v.obraId!==(o.obraId||''))v.notas=semNotaAssociacao(v.notas);if(DB.orcamentos.some(x=>x.id!==(o&&o.id)&&String(x.ref).toLowerCase()===v.ref.toLowerCase()))throw new Error('Já existe um orçamento com a ref.ª '+v.ref+'.');
    if(o){const mudouNome=o.designacao!==v.designacao;migrarOrc(o);const va=versaoAtual(o)||ultimaVersao(o);if(va){if(v.ref)va.ref=v.ref;if(v.valor!=='')va.valor=v.valor;}Object.assign(o,v);aplicarPapeisGravados(o);if(mudouNome&&o.pastaRel)alert('A ref.ª ou a designação mudaram, mas a pasta mantém o nome antigo para não partir ligações. Pode mudar o nome da pasta no Explorador de Ficheiros e usar "Verificar subpastas".');}
    else{const n={id:uid(),...v,docs:[],criadoEm:hoje(),versoes:[{id:uid(),ref:v.ref,data:v.data,valor:v.valor,estado:v.estado==='Enviado'?'atual':'rasc',entregueEm:v.estado==='Enviado'?v.data:'',notas:'Versão inicial'}]};aplicarPapeisGravados(n);DB.orcamentos.push(n);state.view='orcamento';state.orcId=n.id;if(orcHandle){try{await criarEstruturaOrc(n);}catch(e){alert('O orçamento foi criado, mas a pasta não: '+e.message);}}}}});}
 async function criarPastaOrc(id){const o=orcPorId(id);try{await criarEstruturaOrc(o);persistir();render();}catch(e){alert(e.message);}}
