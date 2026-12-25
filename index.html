@@ -209,7 +209,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.27';
+const VERSAO_APP='8.28';
 /* =========================================================
    Gestão de Obras — aplicação local (um só ficheiro)
    Dados: dados.json numa pasta escolhida (Edge/Chrome)
@@ -1793,6 +1793,11 @@ const RE_PUBLICA=/c[aâ]mara municipal|munic[ií]pio|junta de freguesia|autorida
 const entidades=()=>DB.entidades||(DB.entidades=[]);
 const entPorId=id=>entidades().find(e=>e.id===id);
 const nifOk=n=>{n=String(n||'').replace(/\D/g,'');if(n.length!==9)return false;let s=0;for(let i=0;i<8;i++)s+=+n[i]*(9-i);const c=11-s%11;return(c>=10?0:c)===+n[8];};
+/* IBAN e NISS: validar pelos dígitos de controlo e gravar sempre sem espaços */
+const limpaIban=x=>String(x||'').replace(/[^0-9a-z]/gi,'').toUpperCase();
+const ibanOk=x=>{x=limpaIban(x);if(!/^[A-Z]{2}\d{2}[0-9A-Z]{11,30}$/.test(x)||(x.startsWith('PT')&&x.length!==25))return false;let r=0;for(const c of(x.slice(4)+x.slice(0,4)))for(const d of String(parseInt(c,36)))r=(r*10+ +d)%97;return r===1;};
+const fmtIban=x=>limpaIban(x).replace(/(.{4})(?=.)/g,'$1 ');
+const nissOk=x=>{x=String(x||'').replace(/\D/g,'');if(!/^[12]\d{10}$/.test(x))return false;const p=[29,23,19,17,13,11,7,5,3,2];let s=0;for(let i=0;i<10;i++)s+=+x[i]*p[i];return 9-s%10===+x[10];};
 function entPorNomeOuNif(nome,nif){const n=String(nif||'').replace(/\D/g,''),k=normTxt(nome);return entidades().find(e=>(n&&String(e.nif||'').replace(/\D/g,'')===n)||(k&&normTxt(e.nome)===k))||null;}
 function adivinharTipo(nome,categoria){if(RE_PUBLICA.test(nome||''))return'Entidade pública';if(/subempreit/i.test(categoria||''))return'Subempreiteiro';if(/m[ãa]o de obra/i.test(categoria||''))return'Subempreiteiro';return'Fornecedor';}
 /* ---------- identificação automática ---------- */
@@ -1832,6 +1837,7 @@ function formEntidade(id,pre,depois){const e=id?entPorId(id):null;const v=e||Obj
   {k:'nome',label:'Denominação / nome',req:1,larg:1},{k:'nif',label:'Contribuinte (NIF)',ph:'9 dígitos'},{k:'atividade',label:'Atividade / especialidade / função',ph:'ex.: Eletricista, Materiais de construção'},
   {k:'morada',label:'Morada',larg:1},{k:'codPostal',label:'Código postal',ph:'0000-000'},{k:'localidade',label:'Localidade'},
   {k:'telefone',label:'Telefone / telemóvel',tipo:'tel'},{k:'email',label:'E-mail',tipo:'email'},{k:'contacto',label:'Pessoa de contacto'},{k:'ativo',label:'Ativa',tipo:'select',opcoes:['Sim','Não']},
+  {k:'iban',label:'IBAN',ph:'PT50 …'},{k:'niss',label:'N.º da Segurança Social (NISS)',ph:'11 dígitos'},{k:'dataAdmissao',label:'Data de admissão',tipo:'date'},
   {k:'notas',label:'Notas',tipo:'textarea',larg:1}],
   aoMostrar:f=>{f.querySelector('.campos').insertAdjacentHTML('afterend',htmlContrato(v)+`<h3>Preços por unidade (para despesas sem fatura)</h3><div id="tarifas"></div><p><a id="maisTarifa">+ acrescentar preço</a></p>
    ${m.length?`<h3>Despesas lançadas</h3><p class="sub">${m.length} despesa(s) · ${fmtE(m.reduce((s,c)=>s+num(c.valor),0))} · última em ${esc(fmtData(m.map(c=>c.data).sort().pop()))}</p>`:''}`);
@@ -1842,8 +1848,14 @@ function formEntidade(id,pre,depois){const e=id?entPorId(id):null;const v=e||Obj
    box.addEventListener('change',ler);box.addEventListener('input',ler);box.addEventListener('click',ev=>{if(ev.target.classList.contains('a-x')){ler();tarifas.splice(+ev.target.parentNode.dataset.i,1);desenhar();}});
    f.querySelector('#maisTarifa').onclick=()=>{ler();const tp=f.elements.tipo.value;tarifas.push({id:uid(),descricao:'',preco:'',unidade:/Trabalhador|Colaborador/.test(tp)?'h':/Subempreit/.test(tp)?'dia':'un',iva:/Trabalhador|Colaborador/.test(tp)?0:23});desenhar();};
    f.elements.nif.addEventListener('change',()=>{const n=f.elements.nif.value.replace(/\D/g,'');if(n&&!nifOk(n))alert('Atenção: o NIF '+n+' não parece válido (o dígito de controlo não bate certo).');});
+   const E=f.elements;E.iban.value=fmtIban(v.iban);
+   E.iban.addEventListener('change',()=>{const x=limpaIban(E.iban.value);E.iban.value=fmtIban(x);if(x&&!ibanOk(x))alert('Atenção: o IBAN não parece válido (os dígitos de controlo não batem certo).');});
+   E.niss.addEventListener('change',()=>{const x=E.niss.value.replace(/\D/g,'');if(x&&!nissOk(x))alert('Atenção: o NISS '+x+' não parece válido (o dígito de controlo não bate certo).');});
+   /* NISS e data de admissão: só no pessoal, ou quando já estão preenchidos */
+   const soPessoal=()=>{for(const k of['niss','dataAdmissao'])E[k].closest('label').style.display=/Trabalhador|Colaborador/.test(E.tipo.value)||E[k].value?'':'none';};
+   E.tipo.addEventListener('change',soPessoal);soPessoal();
    desenhar();ligarContrato(f);if(!e&&!v.tipo)f.elements.tipo.focus();},
-  aoGuardar:(x,f)=>{f=f||document.getElementById('mform');if(!x.tipo)throw new Error('Escolha o tipo de entidade.');x.nif=String(x.nif||'').replace(/\s/g,'');
+  aoGuardar:(x,f)=>{f=f||document.getElementById('mform');if(!x.tipo)throw new Error('Escolha o tipo de entidade.');x.nif=String(x.nif||'').replace(/\s/g,'');x.iban=limpaIban(x.iban);x.niss=String(x.niss||'').replace(/\s/g,'');
    const dup=entidades().find(o=>o!==e&&((x.nif&&o.nif&&o.nif.replace(/\D/g,'')===x.nif.replace(/\D/g,''))||normTxt(o.nome)===normTxt(x.nome)));
    if(dup&&!confirm(`Já existe "${dup.nome}" (${dup.tipo}${dup.nif?', NIF '+dup.nif:''}). Criar/gravar mesmo assim?`))throw new Error('Não gravado.');
    const t=tarifas.filter(t=>t.descricao||t.preco);const alvo=e||{id:uid(),criadoEm:hoje(),origem:'manual'};Object.assign(alvo,x,{tarifas:t,porConfirmar:false});if(!e)entidades().push(alvo);
