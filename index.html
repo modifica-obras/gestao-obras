@@ -209,7 +209,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.29';
+const VERSAO_APP='8.30';
 /* cores: despesa com documento (fatura) a vermelho; mão de obra e valores sem documento ficam sem cor */
 const corCusto=c=>c.pontoId||c.origem==='registo de ponto'||c.semDocumento?'':'fat';
 /* =========================================================
@@ -1519,7 +1519,7 @@ function formDespesa(id){const i=itemDespesa(id);if(!i){alert('Documento não en
  box.addEventListener('click',e=>{if(e.target.classList.contains('a-x')){if(box.children.length>1){e.target.parentNode.remove();previa();}}});
  document.getElementById('maisObra').onclick=()=>{box.insertAdjacentHTML('beforeend',linhaHTML(k++,{obraId:'',categoria:i.categoriaSugerida||DB.config.categorias[0],modo:'pct'}));box.querySelectorAll('.afet').forEach(d=>{if(d.querySelector('.a-modo').value==='total')d.querySelector('.a-modo').value='pct';});previa();};
  document.getElementById('mCancel').onclick=()=>{fecharModal();if(state.acabadoCarregar===id&&!i.origemAD){state.acabadoCarregar='';
-  escreverSidecar(i.ficheiro,{validado:false,tipo:'Fatura',data:f.elements.data.value||'',base:num(f.elements.base.value)||null,total:num(f.elements.total.value)||null,iva:num(f.elements.total.value)&&num(f.elements.base.value)?r2(num(f.elements.total.value)-num(f.elements.base.value)):null,nif:soNif(f.elements.nif.value),numero:f.elements.numero.value.trim(),entidade:f.elements.fornecedor.value.trim(),obra:(obraPorId(box.querySelector('.a-obra').value)||{}).codigo||''});}};previa();
+  escreverSidecar(i.ficheiro,{validado:false,tipo:'Fatura',data:f.elements.data.value||'',base:num(f.elements.base.value)||null,total:num(f.elements.total.value)||null,iva:num(f.elements.total.value)&&num(f.elements.base.value)?r2(num(f.elements.total.value)-num(f.elements.base.value)):null,nif:soNif(f.elements.nif.value),numero:f.elements.numero.value.trim(),...atcudDe(i,f.elements.numero.value),entidade:f.elements.fornecedor.value.trim(),obra:(obraPorId(box.querySelector('.a-obra').value)||{}).codigo||''});}};previa();
  document.getElementById('mLer').onclick=()=>lerEPreencher(id);
  if(!i.origemAD){ligarPagamento(f);DESP.ligar(f);if(!i.despesa)[['tipo','d_tipo'],['viaturaId','d_viat'],['matricula','d_mat'],['litros','d_litros'],['km','d_km']].forEach(([k,c])=>{if(pd[k]){const e=f.elements[c];e.classList.add('duvida');e.addEventListener('change',()=>e.classList.remove('duvida'),{once:true});}});
   f.elements.d_tipo.addEventListener('change',()=>{const k=catDeDespesa(f.elements.d_tipo.value),s=box.querySelector('.a-cat');if(k&&box.children.length===1&&!s.dataset.manual)s.value=k;previa();});box.addEventListener('change',e=>{if(e.target.classList.contains('a-cat'))e.target.dataset.manual='1';});}
@@ -1549,10 +1549,10 @@ async function lancarDespesa(i,dados,c,opc){const dec=await decidirFaturaRepetid
  const despesa=dados.despesa||(!opc.semObra&&!ad)?{tipo:'',conta:'',viatura:null,...(dados.despesa||{}),afetacao:opc.semObra?[]:c.linhas.map(l=>{const fr=l.modo==='total'?1:l.modo==='pct'?num(l.valor)/100:c.base>0?l.semIva/c.base:1;return{ref:(obraPorId(l.obraId)||{}).codigo||'',pct:Math.round(fr*1e4)/100,valor:r2((num(dados.total)||c.total)*fr)};}).filter(x=>x.ref)}:null;
  const pg=dados.pagamento||null;const extraPag=pg?{pagamento:pg,pago:pg.estado==='pago',...(dados.dataVencimento?{dataVencimento:dados.dataVencimento}:{})}:{};if(despesa&&(despesa.tipo||despesa.viatura))extraPag.despesa={tipo:despesa.tipo,conta:despesa.conta,viatura:despesa.viatura};
  if(opc.semObra){const v=r2(opc.custoComIva?num(dados.total):num(dados.base));encargoId=uid();
-  DB.encargos.push({id:encargoId,mes:dados.data.slice(0,7),categoria:opc.catGeral,descricao:`${desc} (${dados.numero||dados.fornecedor})`,valor:v,data:dados.data,fornecedor:dados.fornecedor,nif:i.nifFornecedor||'',documento:dados.numero,arquivoId:ad?ad.id:'',entradaFicheiro:ad?'':i.ficheiro,entradaHash:ad?'':hash,...extraPag});}
+  DB.encargos.push({id:encargoId,mes:dados.data.slice(0,7),categoria:opc.catGeral,descricao:`${desc} (${dados.numero||dados.fornecedor})`,valor:v,data:dados.data,fornecedor:dados.fornecedor,nif:i.nifFornecedor||'',documento:dados.numero,...atcudDe(i,dados.numero),arquivoId:ad?ad.id:'',entradaFicheiro:ad?'':i.ficheiro,entradaHash:ad?'':hash,...extraPag});}
  else{principal=obraPorId(c.linhas[0].obraId);docId=uid();principal.docs.push({...meta,id:docId,tipo:'Fatura'});}
  for(const l of opc.semObra?[]:c.linhas){const parcial=l.modo!=='total'||c.linhas.length>1;const cu={id:uid(),obraId:l.obraId,data:dados.data,categoria:l.categoria,descricao:desc+(parcial?` (parte: ${l.modo==='pct'?fmtN(num(l.valor),0)+'%':fmtE(l.semIva)+' s/IVA'})`:'')+(opc.custoComIva?' — c/ IVA não dedutível':''),
-   fornecedor:dados.fornecedor,nif:i.nifFornecedor||'',entidadeId:(entPorNomeOuNif(dados.fornecedor,i.nifFornecedor)||{}).id,documento:dados.numero,valor:l.custo,iva:opc.custoComIva?0:dados.taxaIva,anexoId:docId,origem:ad?'arquivo digital':'digitalizacao',
+   fornecedor:dados.fornecedor,nif:i.nifFornecedor||'',entidadeId:(entPorNomeOuNif(dados.fornecedor,i.nifFornecedor)||{}).id,documento:dados.numero,...atcudDe(i,dados.numero),valor:l.custo,iva:opc.custoComIva?0:dados.taxaIva,anexoId:docId,origem:ad?'arquivo digital':'digitalizacao',
    arquivoId:ad?ad.id:'',entradaFicheiro:ad?'':i.ficheiro,entradaHash:ad?'':hash,...extraPag};DB.custos.push(cu);ids.push(cu.id);
   if(l.obraId!==principal.id){const o=obraPorId(l.obraId);o.docs.push({...meta,id:uid(),tipo:'Fatura',custoId:cu.id,nota:'despesa repartida com a obra '+principal.codigo});}}
  if(principal)principal.docs.find(d=>d.id===docId).custoId=ids[0];
@@ -1561,7 +1561,7 @@ async function lancarDespesa(i,dados,c,opc){const dec=await decidirFaturaRepetid
  if(!i.origemAD){const it=FILA.itens.find(x=>x.id===i.id);if(it){Object.assign(it,{estado:'lançado',lancadoPor:'aplicação',lancadoEm:new Date().toISOString(),destinoFinal:ad?'Arquivo Digital '+ad.id:'Arquivo Digital (por arquivar)',custos:ids,encargoId});try{await gravarFila();}catch(e){console.warn(e);}}}
  /* conferido e lançado aqui = validado: o Arquivo Digital arquiva logo, sem voltar a perguntar */
  if(!ad){const fb=num(dados.base),ft=num(dados.total)||r2(fb*(1+num(dados.taxaIva)/100));
-  await escreverSidecar(i.ficheiro,{validado:true,tipo:i.tipo==='Nota de crédito'?'Nota de crédito':'Fatura',data:dados.data,base:fb,iva:r2(ft-fb),total:ft,nif:soNif(i.nifFornecedor||''),numero:dados.numero||'',entidade:dados.fornecedor||'',obra:principal?principal.codigo||'':'',custoId:ids[0]||'',custoIds:ids,encargoId,...(despesa?{despesa}:{}),pago:!!(pg&&pg.estado==='pago'),...(pg?{pagamento:pg}:{}),...(dados.dataVencimento?{dataVencimento:dados.dataVencimento}:{})});}
+  await escreverSidecar(i.ficheiro,{validado:true,tipo:i.tipo==='Nota de crédito'?'Nota de crédito':(i.leitura||{}).origem==='barras'?'Guia / DUC (Estado)':'Fatura',data:dados.data,base:fb,iva:r2(ft-fb),total:ft,nif:soNif(i.nifFornecedor||''),numero:dados.numero||'',...atcudDe(i,dados.numero),entidade:dados.fornecedor||'',obra:principal?principal.codigo||'':'',custoId:ids[0]||'',custoIds:ids,encargoId,...(despesa?{despesa}:{}),pago:!!(pg&&pg.estado==='pago'),...(pg?{pagamento:pg}:{}),...(dados.dataVencimento?{dataVencimento:dados.dataVencimento}:{})});}
  oferecerEntidade(dados.fornecedor,i.nifFornecedor,opc.semObra?'':c.linhas[0].categoria);return true;}
 /* ---------- só arquivar ---------- */
 function formArquivar(id){alert('Os documentos passaram a ser arquivados pela aplicação Arquivo Digital. Aqui só se lançam as despesas.');}
@@ -1736,7 +1736,7 @@ function novaDespesa(){let inp=document.getElementById('inpDespesa');if(!inp){in
 async function prepararImagem(f){if(!/^image\/(jpeg|png|heic|heif|webp)/.test(f.type)||f.size<1.2*1024*1024)return f;
  try{const bm=await createImageBitmap(f);const k=Math.min(1,2400/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);
   c.getContext('2d').drawImage(bm,0,0,c.width,c.height);const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.85));return b&&b.size<f.size?new File([b],f.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'}):f;}catch(e){return f;}}
-async function carregarDespesa(original){const r=await permissao(entradaHandle,true);if(!r)throw new Error('A pasta das digitalizações não está ligada.');
+async function carregarDespesa(original,lido){const r=await permissao(entradaHandle,true);if(!r)throw new Error('A pasta das digitalizações não está ligada.');
  estadoGrav('A preparar o documento…');const hashOrig=await impressao(original);/* o original entra na entrada tal como foi tirado (regra do Ricardo: guardar sempre o original) */let file=original;
  const hash=hashOrig;/* a impressão é a do original, para reconhecer a mesma fotografia/PDF */
  /* 1. já arquivado? */
@@ -1758,8 +1758,12 @@ async function carregarDespesa(original){const r=await permissao(entradaHandle,t
  const nome=await nomeLivre(r,`DESPESA_${carimbo}.${ext}`);await escrever(r,nome,file);
  const item={id:uid(),ficheiro:nome,estado:'pendente',tipo:'Fatura de fornecedor',confianca:'',recebidoEm:agora.toISOString(),origem:NUVEM?'telemóvel / internet':'aplicação',hash,hashFich,resumo:''};
  /* lê o documento no próprio aparelho e preenche nome, NIF, valores (a confirmar pelo Ricardo) */
- janelaLer();try{aplicarLeitura(item,await lerDocumentoDespesa(original,original.name));}catch(e){console.warn(e);item.leitura={origem:'',duvidas:[],erro:e.message};}finally{fecharModal();}
- FILA.itens.push(item);await gravarFila();estadoGrav('Documento carregado');render();state.acabadoCarregar=item.id;formDespesa(item.id);}
+ janelaLer();try{aplicarLeitura(item,await lerDocumentoDespesa(original,original.name,lido));}catch(e){console.warn(e);item.leitura={origem:'',duvidas:[],erro:e.message};}finally{fecharModal();}
+ FILA.itens.push(item);await gravarFila();LEITOR.chegou(lido||{qr:qrDoItem(item)});estadoGrav('Documento carregado');render();state.acabadoCarregar=item.id;formDespesa(item.id);}
+
+/* código QR lido num documento da entrada; o ATCUD só segue se o n.º do documento não tiver sido mudado à mão */
+function qrDoItem(i){const c=((i||{}).leitura||{}).codigos;return c&&c.qr?lerQRAT(c.qr):null;}
+function atcudDe(i,numero){const q=qrDoItem(i);return q&&q.atcud&&(numero||'').trim()===q.numero?{atcud:q.atcud}:{};}
 
 /* ---------- verificações antes de arquivar e de lançar ---------- */
 /* nome igual na pasta de destino: substituir / manter os dois / cancelar */
@@ -3314,21 +3318,15 @@ async function ocrImagem(src){if(!window.Tesseract)await carregarScript(baseOCR(
  const r=await _ocrWorker.recognize(src);return r.data.text||'';}
 async function pdfjsLib_(){if(_pdfjs)return _pdfjs;const m=await import(baseOCR()+'pdf.min.mjs');m.GlobalWorkerOptions.workerSrc=baseOCR()+'pdf.worker.min.mjs';return _pdfjs=m;}
 /* código QR das faturas portuguesas (Portaria 195/2020): A NIF emitente, B NIF adquirente, D tipo, F data, G n.º, I/J/K bases e IVA por taxa, L não sujeito, N total IVA, O total */
-function lerQRAT(t){if(!/^A:\d{9}\*/.test(String(t||'')))return null;const o={};String(t).split('*').forEach(p=>{const i=p.indexOf(':');if(i>0)o[p.slice(0,i)]=p.slice(i+1);});
- const n=k=>num(String(o[k]||'').replace(',','.'));const f=o.F||'';const base=['I2','I3','I5','I7','J2','J3','J5','J7','K2','K3','K5','K7','L'].reduce((s,k)=>s+n(k),0);
- return{nifEmitente:o.A,nifAdquirente:o.B,tipoAT:o.D,data:f.length===8?f.slice(0,4)+'-'+f.slice(4,6)+'-'+f.slice(6,8):'',numero:o.G||'',base:r2(base),iva:n('N'),total:n('O')};}
-function qrDeCanvas(cv){if(typeof jsQR!=='function')return null;const x=cv.getContext('2d',{willReadFrequently:true});const w=cv.width,h=cv.height;
- const tenta=(sx,sy,sw,sh)=>{try{const r=jsQR(x.getImageData(sx,sy,sw,sh).data,sw,sh,{inversionAttempts:'attemptBoth'});return r&&r.data?lerQRAT(r.data):null;}catch(e){return null;}};
- let q=tenta(0,0,w,h);if(q)return q;const hw=Math.floor(w/2),hh=Math.floor(h/2);for(const[a,b]of[[0,hh],[hw,hh],[0,0],[hw,0]]){q=tenta(a,b,hw,hh);if(q)return q;}return null;}
+function lerQRAT(t){return LEITOR.lerAT(t);}/* leitura dos códigos: módulo comum 93_leitor.js */
+function qrDeCanvas(cv){return LEITOR.qrDeCanvas(cv);}
 function carregarImg(blob){return new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=URL.createObjectURL(blob);});}
-async function qrDaImagem(blob){let img;try{img=await carregarImg(blob);}catch(e){return null;}
- for(const lado of[1600,2400,1000]){const s=Math.min(1,lado/Math.max(img.width,img.height));const cv=document.createElement('canvas');cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);
-  cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);const q=qrDeCanvas(cv);if(q)return q;}return null;}
-async function lerPDFDespesa(blob){const out={texto:'',qr:null};const pdfjs=await pdfjsLib_();const doc=await pdfjs.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false}).promise;
+async function qrDaImagem(blob){return(await LEITOR.daImagem(blob)).qr;}
+async function lerPDFDespesa(blob){const out={texto:'',cod:null};const pdfjs=await pdfjsLib_();const doc=await pdfjs.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false}).promise;
  for(let p=1;p<=Math.min(doc.numPages,3);p++){const pg=await doc.getPage(p);const tc=await pg.getTextContent();let ly=null,linha='';
   for(const it of tc.items){const yy=Math.round(it.transform[5]);if(ly!=null&&Math.abs(yy-ly)>2){out.texto+=linha+'\n';linha='';}linha+=(linha?' ':'')+it.str;ly=yy;}out.texto+=linha+'\n';
-  if(!out.qr&&p<=2){const vp=pg.getViewport({scale:2.5});const cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;out.qr=qrDeCanvas(cv);
-   if(p===1&&out.texto.replace(/\s/g,'').length<20)out.canvas=cv;}}
+  if(p===1&&out.texto.replace(/\s/g,'').length<20){const vp=pg.getViewport({scale:2.5});const cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;out.canvas=cv;}}
+ try{out.cod=await LEITOR.doPDF(doc);}catch(e){console.warn(e);}
  return out;}
 /* ---------- extração a partir do texto ---------- */
 const valorPT=s=>num(String(s).replace(/[ \u00a0.](?=\d{3}\b)/g,'').replace(/\.(?=\d{3},)/g,''));
@@ -3345,32 +3343,37 @@ function nomeDoTexto(t,nif){const L=String(t||'').split('\n').map(x=>x.trim()).f
 function vencimentoDoTexto(t){const m=/(?:vencimento|data\s+limite(?:\s+de\s+pagamento)?|pagar\s+at[eé]|pagamento\s+at[eé])\D{0,25}?(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4})/i.exec(String(t||''));if(!m)return'';
  const p=m[1].split(/[-\/.]/).map(Number);const[a,me,d]=p[0]>31?p:[p[2],p[1],p[0]];if(me<1||me>12||d<1||d>31)return'';return a+'-'+String(me).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
 /* lê um documento e devolve os dados e o que fica a confirmar */
-async function lerDocumentoDespesa(blob,nome){const r={origem:'',duvidas:[]};const pdf=/pdf/.test(blob.type)||/\.pdf$/i.test(nome||'');let texto='',qr=null;
- try{if(pdf){const p=await lerPDFDespesa(blob);texto=p.texto;qr=p.qr;if(p.canvas){try{texto=await ocrImagem(p.canvas);}catch(e){if(!qr)r.erro=e.message;}}}
-  else if(/^image\//.test(blob.type)||/\.(jpe?g|png|webp|heic)$/i.test(nome||'')){qr=await qrDaImagem(blob);/* mesmo com o código QR lê-se o texto: é lá que estão o combustível, os litros e a matrícula */try{texto=await ocrImagem(blob);}catch(e){if(!qr)r.erro=e.message;}}}
+/* lido = {qr,bar} do leitor de códigos (câmara): prevalece sobre o que se ler no ficheiro */
+async function lerDocumentoDespesa(blob,nome,lido){const r={origem:'',duvidas:[]};const pdf=/pdf/.test(blob.type)||/\.pdf$/i.test(nome||'');let texto='',cod=null;
+ try{if(pdf){const p=await lerPDFDespesa(blob);texto=p.texto;cod=p.cod;if(p.canvas){try{texto=await ocrImagem(p.canvas);}catch(e){if(!cod||!cod.qr)r.erro=e.message;}}}
+  else if(/^image\//.test(blob.type)||/\.(jpe?g|png|webp|heic)$/i.test(nome||'')){cod=await LEITOR.daImagem(blob);/* mesmo com o código QR lê-se o texto: é lá que estão o combustível, os litros e a matrícula */try{texto=await ocrImagem(blob);}catch(e){if(!cod.qr)r.erro=e.message;}}}
  catch(e){r.erro=e.message;}
+ const{qr,bar}=LEITOR.decidir(cod,lido);if(qr||bar){delete r.erro;r.codigos={qr:qr?qr.bruto:'',bar,ficheiro:((cod||{}).qrs||[]).map(q=>q.bruto)};}
  if(qr&&qr.nifEmitente!==NIF_MODIFICA){Object.assign(r,{origem:'qr',nif:qr.nifEmitente,base:qr.base||null,iva:qr.iva,total:qr.total,data:qr.data,numero:qr.numero,tipoAT:qr.tipoAT});if(qr.base>0)r.taxaIva=Math.round(qr.iva/qr.base*100);}
+ else if(bar){Object.assign(r,{origem:'barras',fornecedor:bar.entidade,total:bar.total,base:bar.total});if(bar.total!=null){r.iva=0;r.taxaIva=0;}}
  else if(texto){r.origem='texto';const ns=nifsDoTexto(texto).filter(n=>n!==NIF_MODIFICA);r.nif=ns[0]||'';r.total=totalAPagar(texto);r.base=baseSemIva(texto);
   if(r.total!=null&&r.base!=null&&r.base>r.total)r.base=null;if(r.total!=null&&r.base!=null&&r.base>0)r.taxaIva=Math.round((r.total/r.base-1)*100);
   ['nif','base','total'].forEach(k=>{if(r[k]!=null&&r[k]!=='')r.duvidas.push(k);});const m=/\b((?:FT|FR|FS|FAC|FA|VFT)\s?[A-Z0-9]*\s?\d{0,4}\/\d{1,8})\b/.exec(texto);if(m){r.numero=m[1];r.duvidas.push('numero');}}
  /* nome: entidade conhecida com esse NIF (certo) ou o texto (a confirmar) */
- const e=r.nif&&DB?entidades().find(x=>soNif(x.nif)===r.nif):null;if(e)r.fornecedor=e.nome;else{const n=nomeDoTexto(texto,r.nif);if(n){r.fornecedor=n;r.duvidas.push('fornecedor');}}
+ const e=r.origem==='barras'?{nome:r.fornecedor}:r.nif&&DB?entidades().find(x=>soNif(x.nif)===r.nif):null;if(e)r.fornecedor=e.nome;else{const n=nomeDoTexto(texto,r.nif);if(n){r.fornecedor=n;r.duvidas.push('fornecedor');}}
  if(r.total==null&&r.base!=null&&r.taxaIva!=null)r.total=r2(r.base*(1+r.taxaIva/100));
  r.vencimento=vencimentoDoTexto(texto);if(!VIATURAS_GF.length)await lerContasGF();r.despesaProp=DESP.propor({texto,entidade:r.fornecedor,total:r.total});r.texto=String(texto).slice(0,3000);return r;}
 /* aplica a leitura a um item da caixa de entrada (sem apagar o que já tinha) */
 function avisoLeitura(i){const l=i.leitura;if(!l)return`<p class="sub">Pode pedir à aplicação que leia o documento e preencha os campos.</p>`;
- if(l.origem==='qr')return`<p class="leitura ok">Dados lidos do código QR da AT.${l.duvidas.length?' Confirme os campos assinalados a amarelo.':''}</p>`;
+ const c=l.codigos,av=c?LEITOR.decidir({qrs:(c.ficheiro||[]).map(lerQRAT).filter(Boolean)},{qr:c.qr?lerQRAT(c.qr):null,bar:c.bar},i.id).html:'';
+ if(l.origem==='barras')return`<p class="leitura ok">Dados lidos do código de barras das Finanças. Confirme antes de lançar.</p>`;
+ if(l.origem==='qr')return`<p class="leitura ok">Dados lidos do código QR da AT.${l.duvidas.length?' Confirme os campos assinalados a amarelo.':''}</p>${av}`;
  if(l.origem==='texto')return`<p class="leitura">Dados lidos do texto do documento: <b>confirme os campos assinalados a amarelo</b> antes de lançar.</p>`;
  return`<p class="leitura">Não consegui ler o documento${l.erro?' ('+esc(l.erro)+')':''}. Preencha à mão.</p>`;}
 function aplicarLeitura(i,r){const map={fornecedor:'fornecedor',nif:'nifFornecedor',base:'base',total:'total',iva:'iva',data:'data',numero:'numero',taxaIva:'taxaIva',vencimento:'dataVencimento'};
  if(r.despesaProp&&!i.despesa)i.despesaProp=r.despesaProp;const postos=new Set();for(const[k,d]of Object.entries(map))if(r[k]!=null&&r[k]!==''&&(i[d]==null||i[d]===''||i[d]===r[k])){i[d]=r[k];postos.add(k);}
  /* só fica "a confirmar" o que veio da leitura do texto; o que já existia (p. ex. dados do Arquivo Digital) prevalece */
- i.leitura={origem:r.origem,duvidas:(r.duvidas||[]).filter(k=>postos.has(k)),erro:r.erro||''};}
+ i.leitura={origem:r.origem,duvidas:(r.duvidas||[]).filter(k=>postos.has(k)),erro:r.erro||'',...(r.codigos?{codigos:r.codigos}:{})};}
 function janelaLer(){fecharModal();document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><div class="modal" style="width:420px"><h2>A ler o documento…</h2><p>Primeiro o código QR da AT; se não houver, leio o texto (pode demorar uns segundos).</p></div></div>`);}
 async function lerParaItem(i){let blob=null;try{blob=i.origemAD?await lerBlobAD({ficheiro:'ag:'+i.origemAD}):await(await ficheiroEntrada(i.ficheiro)).getFile();}catch(e){}if(!blob){alert('Não consegui abrir o ficheiro para o ler.');return null;}
- estadoGrav('A ler o documento…');janelaLer();let r;try{r=await lerDocumentoDespesa(blob,i.ficheiro);}finally{fecharModal();}
+ estadoGrav('A ler o documento…');janelaLer();let r;const cl=(i.leitura||{}).codigos;/* o código lido com a câmara continua a valer */try{r=await lerDocumentoDespesa(blob,i.ficheiro,cl&&(cl.qr||cl.bar)?{qr:cl.qr?lerQRAT(cl.qr):null,bar:cl.bar}:null);}finally{fecharModal();}
  /* ler de novo substitui o que a leitura anterior tinha posto */if(i.leitura)for(const k of['fornecedor','nifFornecedor','base','total','numero'])if(r[k==='nifFornecedor'?'nif':k]!=null)i[k]='';
- aplicarLeitura(i,r);(state.leituras||(state.leituras={}))[i.id]=r;estadoGrav(r.origem==='qr'?'Lido pelo código QR':r.origem?'Lido pelo texto: confirme os campos assinalados':'Não consegui ler o documento');return r;}
+ aplicarLeitura(i,r);(state.leituras||(state.leituras={}))[i.id]=r;estadoGrav(r.origem==='qr'||r.origem==='barras'?'Lido pelo código':r.origem?'Lido pelo texto: confirme os campos assinalados':'Não consegui ler o documento');return r;}
 async function lerEPreencher(id){const i=itemDespesa(id);if(!i)return;fecharModal();const r=await lerParaItem(i);if(r&&r.erro&&!r.origem)alert('Não consegui ler o documento: '+r.erro);try{if(FILA.itens.includes(i))await gravarFila();}catch(e){}formDespesa(id);}
 /* ---------- eliminar despesas ---------- */
 const selCus=()=>state.selCus||(state.selCus={});
@@ -3565,6 +3568,211 @@ function ligarPagamento(f){const meio=()=>(f.querySelector('[name=meio]:checked'
 function lerPagamentoForm(f,total){const m=(f.querySelector('[name=meio]:checked')||{}).value;if(!m)return null;if(m==='falta')return{estado:'por-pagar'};
  const id=f.elements.contaId.value,c=contasPag().find(x=>x.id===id);
  return{estado:'pago',data:f.elements.dataPag.value||f.elements.data.value||hoje(),meio:m,contaId:id,caixa:m==='numerario'&&c?c.titular:'',valor:r2(total),referencia:f.elements.refPag.value.trim()};}
+
+/* =========================================================
+   Leitor de QR Code e código de barras — MÓDULO COMUM às 4 aplicações.
+   Igual em todas (como 94_cores.js, 95_eliminar.js e 98_navegacao.js): mudar sempre nas quatro.
+   Pedido do Ricardo de 26/12/2026: carregar faturas e documentos lendo o código.
+   - Código QR da AT (Portaria 195/2020; Especificações Técnicas do Código QR):
+     A NIF do emitente · B NIF do adquirente · C país · D tipo · E estado (A = anulado) · F data aaaammdd · G n.º do documento · H ATCUD ·
+     I/J/K 1 espaço fiscal, 2 base isenta, 3-4 reduzida, 5-6 intermédia, 7-8 normal (base e IVA) · L não sujeito · M imposto do selo ·
+     N total de impostos · O total com impostos · P retenção na fonte · S livre. NÃO traz o nome do fornecedor nem a imagem.
+   - Código de barras: nos talões e faturas é um número interno da loja e não traz os dados da fatura.
+     Só o dos documentos de pagamento das Finanças (Code 128: 27 algarismos terminados em 0781, seguidos ou não de 14 com o valor) diz o valor.
+   - Câmara em direto: usa o leitor do próprio aparelho se existir (Android); no iPhone e no PC usa o jsQR, incluído na aplicação. Não precisa de internet.
+   - O código não substitui o documento: a leitura pede a fotografia ou o PDF. Sem ele, fica em DB.qrEspera
+     ("falta o documento") e não entra em nenhum mapa nem conta até se juntar o ficheiro.
+   Cada aplicação chama LEITOR.usar({...}) com o que é próprio dela (nome pelo NIF, repetidos, lançar).
+   ========================================================= */
+const LEITOR=(()=>{
+ const EMP={'504270087':'PROCESSO K','506007685':'MODIFICA'};
+ const TIPOS={FT:'Fatura',FS:'Fatura simplificada',FR:'Fatura-recibo',ND:'Nota de débito',NC:'Nota de crédito',RC:'Recibo',RG:'Recibo',GR:'Guia de remessa',GT:'Guia de transporte',GA:'Guia de movimentação de ativos',GC:'Guia de consignação',GD:'Guia de devolução',
+  CM:'Consulta de mesa',CC:'Crédito de consignação',FC:'Fatura de consignação',FO:'Folha de obra',NE:'Nota de encomenda',OU:'Outro documento',OR:'Orçamento',PF:'Fatura pró-forma',RP:'Prémio',RE:'Estorno',CS:'Imputação a co-seguradoras',LD:'Imputação a co-seguradora líder',RA:'Resseguro aceite'};
+ const DESPESA=['FT','FS','FR','ND','RP'];
+ const arr=x=>Math.round((x+Number.EPSILON)*100)/100,val=x=>{const n=parseFloat(String(x||'').replace(',','.'));return isFinite(n)?n:0;};
+ let cfg={nome:()=>'',repetido:()=>null,lancar:()=>{},emitidas:false};
+
+ /* ---------- o que o código diz ---------- */
+ function lerAT(t){t=String(t||'').trim();if(!/^A:\d{9}\*/.test(t))return null;const o={};t.split('*').forEach(p=>{const i=p.indexOf(':');if(i>0)o[p.slice(0,i).trim()]=p.slice(i+1).trim();});
+  const soma=ks=>arr(ks.reduce((s,k)=>s+val(o[k]),0));const f=o.F||'',m=+f.slice(4,6),d=+f.slice(6,8);const data=/^20\d{6}$/.test(f)&&m>=1&&m<=12&&d>=1&&d<=31?f.slice(0,4)+'-'+f.slice(4,6)+'-'+f.slice(6,8):'';
+  const total=val(o.O),selo=val(o.M),iva=arr(val(o.N)-selo);let base=soma(['I2','I3','I5','I7','J2','J3','J5','J7','K2','K3','K5','K7','L']);if(!base&&total)base=arr(total-iva-selo);
+  const atcud=/^[A-Z0-9]{4,}-.+/i.test(o.H||'')?o.H:'';
+  return{nifEmitente:o.A,nifEmit:o.A,nifAdquirente:o.B||'',nifAdq:o.B||'',pais:o.C||'',tipoAT:o.D||'',tipo:o.D||'',estado:o.E||'',data,numero:(o.G||'').slice(0,60),atcud:atcud.slice(0,70),base,iva,selo,total,retencao:val(o.P),bruto:t};}
+ /* documento de pagamento das Finanças: 27 algarismos …0781 e, seguidos ou num segundo código, 14 com o valor em cêntimos */
+ function lerBarrasAT(L){const r=L.map(x=>/^(\d{2}10210\d{16}0781)(\d{12})?(\d{2})?$/.exec(x)).find(m=>m&&(m[2]?m[3]:!m[3]));if(!r)return null;let v=r[2]?+r[2]/100:null;
+  if(v==null){const w=L.find(x=>/^0{3}\d{11}$/.test(x)&&+x>0);if(w)v=+w/100;}
+  return{pagamentoAT:true,entidade:'Autoridade Tributária',refFim:r[1].slice(12,23),total:v,codigo:r[1]+(r[2]||'')+(r[3]||'')};}
+
+ /* ---------- comparar documentos ---------- */
+ const alfa=n=>String(n||'').toUpperCase().replace(/[^A-Z0-9]/g,''),soN=n=>String(n||'').replace(/\D/g,'');
+ /* é o mesmo documento? pelo NIF do emitente e número, desde que o ATCUD não os separe (sem as letras do tipo só se o total também bater) */
+ function mesmo(q,d){if(!q||!d||!q.nifEmit||soN(d.nif)!==q.nifEmit)return false;const a=alfa(q.numero),b=alfa(d.numero);if(q.atcud&&d.atcud&&alfa(q.atcud)!==alfa(d.atcud))return false;if(!a||!b)return false;if(a===b)return true;
+  const fim=x=>+(/\d+$/.exec(x)||[-1])[0];if(q.atcud&&d.atcud&&fim(String(q.numero))===fim(String(d.numero)))return true;/* mesmo ATCUD, n.º escrito de outra maneira */
+  const c=x=>x.replace(/^(FT|FS|FR|ND|NC|FAC)/,'');const letras=x=>c(x)!==x;return letras(a)!==letras(b)&&c(a)===c(b)&&d.total!=null&&Math.abs(val(d.total)-q.total)<0.011;}
+ const mesmoQR=(a,b)=>!!a&&!!b&&a.nifEmit===b.nifEmit&&a.numero===b.numero&&(!a.atcud||!b.atcud||a.atcud===b.atcud);
+
+ /* ---------- imagem → códigos ---------- */
+ function cinza(cv,sx,sy,sw,sh){const d=cv.getContext('2d',{willReadFrequently:true}).getImageData(sx||0,sy||0,sw||cv.width,sh||cv.height);const n=d.width*d.height,g=new Uint8ClampedArray(n),p=d.data;for(let i=0,j=0;i<n;i++,j+=4)g[i]=(p[j]*77+p[j+1]*151+p[j+2]*28)>>8;return{g,w:d.width,h:d.height};}
+ /* suavizar junta os pontinhos das digitalizações a preto e branco e dos talões térmicos: sem isto muitos códigos não se leem */
+ function suave({g,w,h},n){for(;n>0;n--){const a=new Uint8ClampedArray(w*h),o=new Uint8ClampedArray(w*h);
+   for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)a[i]=(g[x?i-1:i]+g[i]+g[x<w-1?i+1:i])/3;
+   for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)o[i]=(a[y?i-w:i]+a[i]+a[y<h-1?i+w:i])/3;g=o;}return{g,w,h};}
+ function qrDe({g,w,h}){if(typeof jsQR!=='function')return null;const p=new Uint8ClampedArray(w*h*4);for(let i=0,j=0;i<g.length;i++,j+=4){p[j]=p[j+1]=p[j+2]=g[i];p[j+3]=255;}
+  try{const r=jsQR(p,w,h,{inversionAttempts:'dontInvert'});return r&&r.data?r:null;}catch(e){return null;}}
+ /* todos os códigos QR de faturas numa imagem (um ficheiro pode trazer várias faturas) */
+ function qrsDeCanvas(cv,rapido){const base=cinza(cv);const out=[];
+  for(const n of[1,0,2]){const I=suave(base,n);const g=I.g===base.g?base.g.slice():I.g;const J={g,w:I.w,h:I.h};
+   for(let v=0;v<8;v++){const r=qrDe(J);if(!r)break;const q=lerAT(r.data);if(q&&!out.some(x=>mesmoQR(x,q)))out.push(q);
+    const L=r.location,xs=[L.topLeftCorner,L.topRightCorner,L.bottomLeftCorner,L.bottomRightCorner];const x0=Math.max(0,Math.min(...xs.map(p=>p.x))-6|0),x1=Math.min(J.w,Math.max(...xs.map(p=>p.x))+6|0),y0=Math.max(0,Math.min(...xs.map(p=>p.y))-6|0),y1=Math.min(J.h,Math.max(...xs.map(p=>p.y))+6|0);
+    if(x1<=x0||y1<=y0)break;for(let y=y0;y<y1;y++)J.g.fill(255,y*J.w+x0,y*J.w+x1);}
+   if(out.length)return out;}
+  if(rapido)return out;const hw=cv.width>>1,hh=cv.height>>1;
+  for(const[a,b]of[[0,hh],[hw,hh],[0,0],[hw,0]]){const r=qrDe(suave(cinza(cv,a,b,hw,hh),1));const q=r&&lerAT(r.data);if(q)return[q];}return out;}
+ const qrDeCanvas=cv=>qrsDeCanvas(cv)[0]||null;
+
+ /* Code 128 (o das Finanças), com verificação do algarismo de controlo */
+ const C128='212222222122222221121223121322131222122213122312132212221213221312231212112232122132122231113222123122123221223211221132221231213212223112312131311222321122321221312212322112322211212123212321232121111323131123131321112313132113132311211313231113231311112133112331132131113123113321133121313121211331231131213113213311213131311123311321331121312113312311332111314111221411431111111224111422121124121421141122141221112214112412122114122411142112142211241211221114413111241112134111111242121142121241114212124112124211411212421112421211212141214121412121111143111341131141114113114311411113411311113141114131311141411131211412211214211232';
+ const PAD=[];for(let i=0;i<106;i++)PAD.push([...C128.slice(i*6,i*6+6)].map(Number));
+ function simbolo(r,i){let s=0;for(let k=0;k<6;k++)s+=r[i+k];if(!s)return-1;const m=s/11;let bi=-1,b=1.7;for(let p=0;p<106;p++){let e=0;for(let k=0;k<6&&e<b;k++){const d=Math.abs(r[i+k]/m-PAD[p][k]);e+=d>0.85?9:d;}if(e<b){b=e;bi=p;}}return bi;}
+ function code128Linha(c){const n=c.length;/* preto/branco pela média à volta */const J=Math.max(12,n>>5);let s=0;const ac=new Float64Array(n+1);for(let i=0;i<n;i++)ac[i+1]=s+=c[i];
+  let mn=255,mx=0;for(let i=0;i<n;i++){if(c[i]<mn)mn=c[i];if(c[i]>mx)mx=c[i];}if(mx-mn<50)return'';const fl=mn+(mx-mn)*0.8;
+  const r=[];let cor=0,t=0;for(let i=0;i<n;i++){const a=Math.max(0,i-J),b=Math.min(n,i+J+1),lim=Math.min((ac[b]-ac[a])/(b-a),fl);const p=c[i]<lim?1:0;if(p===cor)t++;else{r.push(t);cor=p;t=1;}}r.push(t);
+  /* r[0] = branco inicial; as barras pretas estão nos índices ímpares */
+  for(let i=1;i+12<r.length;i+=2){const ini=simbolo(r,i);if(ini<103||ini>105||r[i-1]<r[i]*2)continue;const L=[ini];let k=i+6;for(;k+5<r.length;k+=6){if(k+6<r.length){let m=0;for(let z=0;z<7;z++)m+=r[k+z];m/=13;const st=[2,3,3,1,1,1,2];if(L.length>3&&st.every((x,z)=>Math.abs(r[k+z]/m-x)<0.8)){const chk=L.pop();let so=L[0];for(let z=1;z<L.length;z++)so+=z*L[z];if(so%103!==chk)break;return texto128(L);}}
+    const v=simbolo(r,k);if(v<0||v>102)break;L.push(v);}}return'';}
+ function texto128(L){let m={103:'A',104:'B',105:'C'}[L[0]],o='';for(let i=1;i<L.length;i++){const v=L[i];if(m==='C'){if(v<100)o+=String(v).padStart(2,'0');else if(v===100)m='B';else if(v===101)m='A';}else if(v===99)m='C';else if(v===100&&m==='A')m='B';else if(v===101&&m==='B')m='A';else if(v<96)o+=String.fromCharCode(m==='A'&&v>=64?v-64:v+32);}return o;}
+ function barrasDeCanvas(cv,linhas){const{g,w,h}=cinza(cv);const out=[];const ler=(n,tam,passo,ini)=>{const c=new Float32Array(tam);for(let i=0;i<tam;i++)c[i]=(g[ini(n-1)+i*passo]+g[ini(n)+i*passo]+g[ini(n+1)+i*passo])/3;for(const x of[c,c.slice().reverse()]){const t=code128Linha(x);if(t){if(!out.includes(t))out.push(t);return;}}};
+  const N=linhas||160;for(let k=1;k<N;k++){const y=Math.floor(h*k/N);if(y>0&&y<h-1)ler(y,w,1,n=>n*w);}
+  if(!out.length)for(let k=1;k<N;k++){const x=Math.floor(w*k/N);if(x>0&&x<w-1)ler(x,h,w,n=>n);}return out;}
+
+ async function imagemDe(blob){try{return await createImageBitmap(blob,{imageOrientation:'from-image'});}catch(e){const u=URL.createObjectURL(blob);try{const i=new Image();await new Promise((ok,ko)=>{i.onload=ok;i.onerror=ko;i.src=u;});return i;}finally{setTimeout(()=>URL.revokeObjectURL(u),1500);}}}
+ function canvasDe(img,lado){const W=img.width||img.naturalWidth,H=img.height||img.naturalHeight,s=Math.min(1,lado/Math.max(W,H));const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(W*s));cv.height=Math.max(1,Math.round(H*s));const x=cv.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(img,0,0,cv.width,cv.height);return cv;}
+ const respira=()=>new Promise(r=>setTimeout(r,0));
+ /* fotografia: { qr, qrs, bar } */
+ async function daImagem(blob){let img;try{img=await imagemDe(blob);}catch(e){return{qr:null,qrs:[],bar:null};}
+  let qrs=[];for(const lado of[1600,2400,1000]){qrs=qrsDeCanvas(canvasDe(img,lado),lado!==2400);if(qrs.length)break;await respira();}
+  const bar=qrs.length?null:lerBarrasAT(barrasDeCanvas(canvasDe(img,2000)));return{qr:qrs[0]||null,qrs,bar};}
+ /* PDF já aberto com o pdf.js da aplicação: até 4 páginas */
+ async function doPDF(doc){const qrs=[],nas=[],B=[];const pag=async(i,esc_)=>{const pg=await doc.getPage(i);const v0=pg.getViewport({scale:1});const vp=pg.getViewport({scale:Math.min(esc_,3300/Math.max(v0.width,v0.height))});const cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);await pg.render({canvasContext:cv.getContext('2d',{willReadFrequently:true}),viewport:vp}).promise;return cv;};
+  const junta=(L,i)=>{for(const q of L)if(!qrs.some(x=>mesmoQR(x,q))){qrs.push(q);nas.push(i);}};const n=Math.min(doc.numPages,4);
+  for(let i=1;i<=n;i++){junta(qrsDeCanvas(await pag(i,2.2),true),i);await respira();}
+  if(!qrs.length)for(let i=1;i<=Math.min(n,2)&&!qrs.length;i++){const cv=await pag(i,3.2);junta(qrsDeCanvas(cv),i);if(!qrs.length)B.push(...barrasDeCanvas(cv));await respira();}
+  return{qr:qrs[0]||null,qrs,pagina:nas[0]||0,bar:qrs.length?null:lerBarrasAT(B)};}
+
+ /* ---------- avisos sobre o que se leu ---------- */
+ const eur=v=>fmtE(v),nomeTipo=q=>TIPOS[q.tipoAT]||'Documento '+q.tipoAT;
+ /* nivel: 'para' não se lança aqui · 'atencao' confirmar · 'info' */
+ function avisos(q){const A=[];if(!q)return A;const add=(nivel,txt)=>A.push({nivel,txt});const de=EMP[q.nifEmit],para=EMP[q.nifAdq];
+  if(q.estado==='A')add('para','O código diz que este documento está ANULADO.');
+  if(de&&!cfg.emitidas)add('para','Este documento foi emitido pela '+de+': não é uma despesa. As faturas emitidas entram pelo SAF-T e pelo menu Faturação.');
+  if(!cfg.arquivo){if(q.tipoAT==='NC')add('para','É uma nota de crédito: abate à conta do fornecedor, não é uma despesa a somar. Carregue-a na aplicação Arquivo Digital.');
+   else if(!DESPESA.includes(q.tipoAT)&&!de)add('para','Não é uma fatura: é '+(TIPOS[q.tipoAT]?'«'+TIPOS[q.tipoAT]+'»':'um documento do tipo '+q.tipoAT)+'. Carregue-o na aplicação Arquivo Digital.');}
+  if(!de){if(q.nifAdq==='999999990'||!q.nifAdq)add('atencao','A fatura não tem o NIF da empresa (saiu como consumidor final). A Contabilidade pode não a aceitar.');
+   else if(cfg.empresa&&para&&para!==cfg.empresa)add('atencao','Esta fatura está em nome da '+para+' e não da '+cfg.empresa+'. Deve ser lançada na aplicação '+para+'.');
+   else if(!para&&!(cfg.pessoal&&soN(cfg.pessoal())===soN(q.nifAdq)))add('atencao','O NIF do comprador ('+q.nifAdq+') não é da PROCESSO K nem da MODIFICA.');}
+  if(q.retencao>0)add('info','Tem retenção na fonte de '+eur(q.retencao)+': o valor a pagar é '+eur(arr(q.total-q.retencao))+'.');
+  return A;}
+ const htmlAvisos=A=>A.map(a=>`<div class="lt-av lt-${a.nivel}">${a.nivel==='info'?'ℹ️':'⚠️'} ${esc(a.txt)}</div>`).join('');
+ /* várias faturas no mesmo ficheiro (EDP, Via Verde): só se preenche a primeira; diz-se quais são e a soma */
+ function avisoVarias(L){if(!L||L.length<2)return'';return`<div class="lt-av lt-atencao">⚠️ Este ficheiro traz ${L.length} faturas e só preenchi uma. Confirme o total: ${L.map(q=>esc(q.numero)+' ('+eur(q.total)+')').join(' + ')} = <b>${eur(arr(L.reduce((s,q)=>s+q.total,0)))}</b>.</div>`;}
+ /* o código lido com a câmara prevalece; se a fotografia for de outro documento, avisa */
+ function conferir(lido,L){return lido&&L&&L.length&&!L.some(q=>mesmoQR(lido,q))?`<div class="lt-av lt-para">⚠️ O ficheiro que juntou é de outro documento (${esc(L[0].numero)}, ${eur(L[0].total)}). Confirme antes de gravar.</div>`:'';}
+ /* junta o que veio da câmara (lido) com o que se leu no ficheiro (L={qr,qrs,bar}): o que vale e os avisos a mostrar.
+    ignorar = id do registo que se está a preencher, para não se avisar a si próprio como repetido */
+ function decidir(L,lido,ignorar){L=L||{};const qrs=L.qrs||[],q=(lido&&lido.qr)||(lido&&lido.bar?null:L.qr)||null,bar=q?null:(lido&&lido.bar)||L.bar||null;const rep=q?cfg.repetido(q,ignorar):null;
+  return{qr:q,bar,html:(rep?`<div class="lt-av lt-para">⚠️ Este documento já existe: ${esc(rep.txt)}. Confirme que não o está a lançar duas vezes.</div>`:'')+htmlAvisos(avisos(q))+avisoVarias(qrs)+conferir(lido&&lido.qr,qrs)};}
+
+ /* ---------- janela do leitor ---------- */
+ let fluxo=null,vez=0;
+ function parar(){vez++;if(fluxo){fluxo.getTracks().forEach(t=>t.stop());fluxo=null;}}
+ const $=id=>document.getElementById(id);
+ function janela(html){parar();fecharModal();document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><div class="modal lt" role="dialog" aria-modal="true">${html}</div></div>`);
+  const b=$('ltFechar');if(b)b.onclick=()=>{parar();fecharModal();};}
+ function escolher(camara,feito){const i=document.createElement('input');i.type='file';i.accept=camara?'image/*':'image/*,application/pdf';if(camara)i.setAttribute('capture','environment');i.style.display='none';document.body.appendChild(i);i.onchange=()=>{const f=i.files[0];i.remove();if(f)feito(f);};i.click();}
+ const TEL=()=>/Android|iPhone|iPad/i.test(navigator.userAgent)||(matchMedia('(pointer:coarse)').matches&&navigator.maxTouchPoints>0);
+
+ async function abrir(){
+  if(cfg.pronto){const m=cfg.pronto();if(m){alert(m);return;}}
+  if(cfg.preparar)Promise.resolve().then(cfg.preparar).catch(e=>console.warn('leitor:',e));
+  janela(`<h2>Ler QR Code</h2><p class="sub">Aponte a câmara ao quadrado (QR Code) da fatura. Nos documentos de pagamento das Finanças, aponte ao código de barras.</p>
+   <div class="lt-cam"><video id="ltVideo" playsinline muted autoplay></video><i></i></div><p id="ltMsg" class="lt-msg" aria-live="polite">A abrir a câmara…</p>
+   <div class="mbtns lt-b"><button type="button" class="btn sec" id="ltLuz" hidden>Luz</button><button type="button" class="btn sec" id="ltFich">Escolher fotografia ou PDF</button><button type="button" class="btn sec" id="ltFechar">Fechar</button></div>`);
+  $('ltFich').onclick=()=>escolher(false,f=>{parar();fecharModal();lancar({ficheiro:f});});
+  const eu=vez,msg=t=>{const m=$('ltMsg');if(m&&m.textContent!==t)m.textContent=t;};
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg('Este navegador não deixa usar a câmara aqui. Escolha uma fotografia ou um PDF.');return;}
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});}
+  catch(e){if(eu===vez)msg(e.name==='NotAllowedError'?'A câmara está bloqueada. Autorize a câmara nas definições do navegador (ou do telemóvel) para esta aplicação, ou escolha uma fotografia ou um PDF.':e.name==='NotFoundError'?'Este aparelho não tem câmara. Escolha uma fotografia ou um PDF.':'Não consegui abrir a câmara. Feche outras aplicações que a estejam a usar, ou escolha uma fotografia ou um PDF.');return;}
+  const v=$('ltVideo');if(eu!==vez||!v){st.getTracks().forEach(t=>t.stop());return;}
+  fluxo=st;v.srcObject=st;try{await v.play();}catch(e){}
+  const pista=st.getVideoTracks()[0];let cap={};try{cap=pista.getCapabilities?pista.getCapabilities():{};}catch(e){}
+  if((cap.focusMode||[]).includes('continuous'))pista.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
+  if(cap.torch){const b=$('ltLuz');b.hidden=false;let on=false;b.onclick=()=>{on=!on;pista.applyConstraints({advanced:[{torch:on}]}).catch(()=>{});};}
+  let det=null;try{if('BarcodeDetector'in window){const F=await BarcodeDetector.getSupportedFormats();const q=['qr_code','code_128'].filter(x=>F.includes(x));if(q.includes('qr_code'))det=new BarcodeDetector({formats:q});}}catch(e){}
+  msg('Mantenha o código dentro da moldura, a uns 10 a 15 cm.');const cv=document.createElement('canvas');const vistos=new Map();let n=0;const t0=Date.now();
+  const barra=t=>{vistos.set(t,Date.now());for(const[k,q]of vistos)if(Date.now()-q>15000)vistos.delete(k);const b=lerBarrasAT([...vistos.keys()]);if(b&&(b.total!=null||Date.now()-(barra.t0||(barra.t0=Date.now()))>4000))return b;msg(b?'Li a referência das Finanças. Aponte agora ao código de barras da importância.':'Este código de barras é um número interno e não traz os dados da fatura. Aponte ao QR Code (o quadrado).');return null;};
+  const tique=async()=>{if(eu!==vez)return;if(!v.isConnected){parar();return;}
+   let q=null,b=null;try{if(v.videoWidth){n++;const W=v.videoWidth,H=v.videoHeight;
+     if(det){for(const c of await det.detect(v)){if(c.format==='qr_code'){q=q||lerAT(c.rawValue);if(!q)msg('Este QR Code não é o da fatura (não tem os dados das Finanças). Procure o que está junto ao ATCUD.');}else b=b||barra(c.rawValue);}}
+     /* sem leitor próprio, ou de vez em quando também com ele: o recorte ao centro, com e sem suavização */
+     if(!q&&!b&&(!det||n%4===0)){const l=Math.min(W,H),z=Math.min(1,900/l);cv.width=cv.height=Math.round(l*z);cv.getContext('2d',{willReadFrequently:true}).drawImage(v,(W-l)/2,(H-l)/2,l,l,0,0,cv.width,cv.height);const r=qrDe(suave(cinza(cv),n%2));
+      if(r){q=lerAT(r.data);if(!q)msg('Este QR Code não é o da fatura (não tem os dados das Finanças). Procure o que está junto ao ATCUD.');}
+      else if(!det&&n%3===0){const h=Math.min(H,Math.round(W/3));cv.width=Math.min(W,1600);cv.height=Math.round(h*cv.width/W);cv.getContext('2d',{willReadFrequently:true}).drawImage(v,0,(H-h)/2,W,h,0,0,cv.width,cv.height);for(const t of barrasDeCanvas(cv,14))b=b||barra(t);}}}}catch(e){console.warn('leitor:',e);}
+   if(eu!==vez)return;if(q||b){parar();try{navigator.vibrate&&navigator.vibrate(80);}catch(e){}resultado({qr:q,bar:b});return;}
+   if(Date.now()-t0>20000&&!tique.dica){tique.dica=1;msg('Ainda não consegui ler. Alise o papel, evite sombras, aproxime ou afaste devagar, ou escolha uma fotografia ou um PDF.');}
+   setTimeout(tique,det?120:60);};
+  tique();}
+
+ function resumo(r){const q=r.qr,b=r.bar;if(b)return`<dl><dt>Documento</dt><dd>Pagamento às Finanças</dd><dt>Importância</dt><dd><b>${b.total!=null?eur(b.total):'não vem no código'}</b></dd><dt>Referência</dt><dd>termina em ${esc(b.refFim)}</dd></dl>`;
+  const nome=cfg.nome(q.nifEmit);return`<dl><dt>Documento</dt><dd>${esc(nomeTipo(q))} <b>${esc(q.numero)}</b></dd><dt>Fornecedor</dt><dd>${nome?'<b>'+esc(nome)+'</b> · ':''}NIF ${esc(q.nifEmit)}${nome?'':' <span class="sub">(novo: escreva o nome no formulário; o código não o traz)</span>'}</dd><dt>Comprador</dt><dd>${esc(EMP[q.nifAdq]||(q.nifAdq==='999999990'?'consumidor final':'NIF '+q.nifAdq))}</dd><dt>Data</dt><dd>${fmtData(q.data)}</dd><dt>Total</dt><dd><b>${eur(q.total)}</b> <span class="sub">(IVA ${eur(q.iva)})</span></dd></dl>`;}
+ const chaveDe=r=>r.qr?r.qr.nifEmit+'|'+r.qr.numero:'AT|'+r.bar.codigo;
+ const espera=()=>DB&&Array.isArray(DB.qrEspera)?DB.qrEspera:[];
+ function resultado(r){const A=avisos(r.qr),para=A.some(a=>a.nivel==='para');const rep=r.qr?cfg.repetido(r.qr):null,trava=rep&&!rep.podeSeguir;const naEspera=espera().find(x=>x.chave===chaveDe(r));
+  janela(`<h2>Código lido</h2>${resumo(r)}${rep?`<div class="lt-av lt-para">⚠️ Este documento já existe: ${esc(rep.txt)}. ${trava?'Não o lancei outra vez.':'Só continue se ainda não o lançou.'}</div>`:''}${htmlAvisos(A)}
+   ${para||trava?'':`<p><b>Junte agora o documento</b>: o código traz os números, mas o original tem de ficar guardado.${naEspera?' Esta leitura estava à espera dele.':''}</p>`}
+   <div class="lt-ops">${rep&&rep.abrir?`<button type="button" class="btn" id="ltAbrir">${esc(rep.botao||'Abrir o que já existe')}</button>`:''}
+    ${para||trava?'':`${TEL()?'<button type="button" class="btn" id="ltFoto">Fotografar o documento</button>':''}<button type="button" class="btn ${TEL()?'sec':''}" id="ltFich">Escolher ${TEL()?'fotografia ou PDF':'o ficheiro (PDF ou fotografia)'}</button>${naEspera?'':'<button type="button" class="btn sec" id="ltDepois">Juntar o documento mais tarde</button>'}`}
+    <button type="button" class="btn sec" id="ltOutro">Ler outro código</button><button type="button" class="btn sec" id="ltFechar">Fechar</button></div>`);
+  const liga=(id,f)=>{const b=$(id);if(b)b.onclick=f;};const vai=f=>{fecharModal();lancar({...r,ficheiro:f});};
+  liga('ltAbrir',()=>{fecharModal();rep.abrir();});liga('ltFoto',()=>escolher(true,vai));liga('ltFich',()=>escolher(false,vai));liga('ltOutro',abrir);
+  liga('ltDepois',()=>{guardarEspera(r);fecharModal();render();aviso('Leitura guardada. Falta o documento: junte-o no Painel. Até lá não entra nas contas.');});}
+ function guardarEspera(r){const k=chaveDe(r);if(!Array.isArray(DB.qrEspera))DB.qrEspera=[];if(DB.qrEspera.some(x=>x.chave===k))return;DB.qrEspera.push({chave:k,qr:r.qr?r.qr.bruto:'',bar:r.bar||null,lidoEm:new Date().toISOString()});persistir();}
+ const deEspera=x=>({qr:x.qr?lerAT(x.qr):null,bar:x.bar||null});
+ async function lancar(r){try{await cfg.lancar(r);}catch(e){console.error(e);alert('Não consegui abrir o documento: '+e.message);}}
+ /* o documento entrou nas contas ou no arquivo: deixa de estar à espera */
+ function chegou(r){if(!r||!(r.qr||r.bar))return;const k=chaveDe(r),n=espera().length;if(n){DB.qrEspera=DB.qrEspera.filter(x=>x.chave!==k);if(DB.qrEspera.length!==n)persistir();}}
+
+ /* ---------- botão em todas as páginas e lista "falta o documento" ---------- */
+ const VISTAS=['painel','entrada'];
+ function desenhar(){let b=$('fabQR');const ok=!!document.querySelector('.layout>main')&&!!DB&&!(cfg.escondido&&cfg.escondido());
+  if(!b&&ok){b=document.createElement('button');b.id='fabQR';b.type='button';b.title='Ler o QR Code de uma fatura com a câmara';b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3z"/><path d="M14 14h3v3h-3zM20 14v3M17 20h4M14 20v1" /></svg> Ler QR';b.onclick=abrir;document.body.appendChild(b);}
+  if(b){b.style.display=ok?'':'none';b.style.bottom=(document.querySelector('.fab')?80:18)+'px';}
+  const main=document.querySelector('.layout>main'),velho=$('ltEspera');if(velho)velho.remove();if(!main||!DB||!VISTAS.includes(state.view))return;
+  const L=espera().filter(x=>{const q=deEspera(x).qr;const rep=q&&cfg.repetido(q);return!(rep&&!rep.podeSeguir);});if(!L.length)return;
+  const d=document.createElement('div');d.id='ltEspera';d.className='card';d.innerHTML=`<h2>Falta o documento (${L.length})</h2><p class="sub">Códigos já lidos, à espera da fotografia ou do PDF. Ainda não entram em nenhuma conta.</p>`+L.map((x,i)=>{const r=deEspera(x),q=r.qr;return`<div class="lt-l"><span>${q?esc(nomeTipo(q)+' '+q.numero)+' · '+esc(cfg.nome(q.nifEmit)||'NIF '+q.nifEmit)+' · '+fmtData(q.data)+' · <b>'+eur(q.total)+'</b>':'Pagamento às Finanças'+(x.bar&&x.bar.total!=null?' · <b>'+eur(x.bar.total)+'</b>':'')}</span><button type="button" class="btn" data-j="${i}">Juntar documento</button><button type="button" class="btn sec" data-t="${i}">Retirar</button></div>`;}).join('');
+  d.onclick=e=>{const j=e.target.dataset.j,t=e.target.dataset.t;if(j!=null)resultado(deEspera(L[+j]));if(t!=null&&confirm('Retirar esta leitura? Não estava em nenhuma conta.')){DB.qrEspera=DB.qrEspera.filter(x=>x!==L[+t]);persistir();render();}};
+  const nav=main.querySelector(':scope>.navbar');main.insertBefore(d,nav?nav.nextSibling:main.firstChild);}
+ const antes=render;render=function(){antes.apply(this,arguments);try{desenhar();}catch(e){console.warn('leitor:',e);}};
+ const css=document.createElement('style');css.textContent=`#fabQR{position:fixed;right:18px;bottom:80px;z-index:39;display:inline-flex;gap:8px;align-items:center;background:#17233a;color:#fff;border:0;border-radius:28px;padding:12px 18px;font:inherit;font-weight:600;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
+.modal.lt{width:520px;max-width:100%}.lt-cam{position:relative;background:#10151f;border-radius:10px;overflow:hidden;aspect-ratio:1/1;max-height:58vh;margin:0 auto}.lt-cam video{width:100%;height:100%;object-fit:cover;display:block}.lt-cam i{position:absolute;inset:14%;border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 2000px rgba(0,0,0,.28)}
+.lt-msg{font-weight:600;min-height:3em;margin:10px 0 0}.lt-b{flex-wrap:wrap}.lt-ops{display:flex;flex-direction:column;gap:8px;margin-top:14px}.lt-ops .btn{padding:12px 14px}
+.lt-av{border-radius:8px;padding:9px 12px;margin:8px 0;background:#fff7e6;border:1px solid #f3d9a4;color:#5c3b00}.lt-para{background:#fdecea;border-color:#f0b8b2;color:#7a1c13}.lt-info{background:#eef4fc;border-color:#c5d8f0;color:#1f3d66}
+.lt-l{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid #e3e6eb;padding:8px 0}.lt-l span{flex:1;min-width:200px}
+@media(max-width:760px){.layout>main{padding-bottom:150px}}@media print{#fabQR,#ltEspera{display:none!important}}`;document.head.appendChild(css);
+ return{usar:o=>{cfg={...cfg,...o};},abrir,resultado,lerAT,lerBarrasAT,qrDeCanvas,qrsDeCanvas,barrasDeCanvas,daImagem,doPDF,mesmo,mesmoQR,avisos,htmlAvisos,avisoVarias,decidir,chegou,TIPOS,EMP};
+})();
+
+/* Leitor de códigos (93_leitor.js, comum às quatro aplicações): o que é próprio da MODIFICA.
+   Lido o código, o documento segue o caminho de sempre: entra em _DIGITALIZAR AQUI e abre o formulário da despesa já preenchido (07_despesa.js). */
+LEITOR.usar({empresa:'MODIFICA',nome:nif=>(entidades().find(e=>soNif(e.nif)===nif)||{}).nome||'',
+ pronto:()=>entradaHandle?'':'Ligue primeiro a pasta _DIGITALIZAR AQUI (menu Caixa de entrada). É lá que o documento fica guardado.',
+ preparar:async()=>{await lerFila(false);await lerIndiceArquivo(false);},
+ repetido:(q,ignorar)=>{const c=DB.custos.find(x=>LEITOR.mesmo(q,{nif:x.nif,numero:x.documento,atcud:x.atcud}));
+  if(c)return{txt:'despesa de '+fmtData(c.data)+' na obra '+nomeObra(c.obraId),abrir:()=>{Object.assign(state.fc,{obra:c.obraId,cat:'',de:'',ate:'',q:c.documento||''});ir('custos');},botao:'Ver os custos'};
+  const g=DB.encargos.find(x=>LEITOR.mesmo(q,{nif:x.nif,numero:x.documento,atcud:x.atcud}));if(g)return{txt:'despesa geral de '+fmtData(g.data||g.mes+'-01')+', '+fmtE(num(g.valor)),abrir:()=>ir('encargos'),botao:'Ver os encargos gerais'};
+  const a=ARQ.documentos.find(x=>'ag:'+x.id!==ignorar&&LEITOR.mesmo(q,{nif:x.nif,numero:x.numero,atcud:x.atcud,total:x.total}));
+  if(a)return arquivadasPorLancar().includes(a)?{txt:'está no Arquivo Digital como '+a.id+', por lançar',abrir:()=>formDespesa('ag:'+a.id),botao:'Lançar a despesa desse documento'}:{txt:'está no Arquivo Digital como '+a.id};
+  const i=FILA.itens.find(x=>x.id!==ignorar&&x.estado==='pendente'&&LEITOR.mesmo(q,{nif:x.nifFornecedor,numero:x.numero,total:x.total}));return i?{txt:'está na Caixa de entrada, por lançar',abrir:()=>formDespesa(i.id),botao:'Lançar esse que já lá está'}:null;},
+ lancar:({qr,bar,ficheiro})=>carregarDespesa(ficheiro,qr||bar?{qr,bar}:null)});
 
 /* =========================================================
    Cores dos mapas (pedido do Ricardo a 26/12/2026). Módulo IGUAL nas quatro aplicações: mudar sempre nas quatro.
