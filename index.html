@@ -210,7 +210,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.35';
+const VERSAO_APP='8.36';
 /* cores: despesa com documento (fatura) a vermelho; mão de obra e valores sem documento ficam sem cor */
 const corCusto=c=>c.pontoId||c.origem==='registo de ponto'||c.semDocumento?'':'fat';
 /* =========================================================
@@ -563,7 +563,7 @@ function vConfig(){const c=DB.config;
  <p style="display:flex;gap:8px;flex-wrap:wrap">${'showDirectoryPicker'in window?`<button class="btn sec" onclick="escolherPasta()">${modo==='pasta'?'Mudar de pasta':'Passar a guardar numa pasta'}</button>`:''}<button class="btn sec" onclick="copiaSeguranca()">Descarregar cópia de segurança</button><button class="btn sec" onclick="document.getElementById('imp').click()">Restaurar cópia…</button><input type="file" id="imp" accept=".json" hidden onchange="restaurar(this.files[0])"></p>
  <p class="sub">A cópia de segurança contém todos os registos, mas não os ficheiros anexos.</p></div>
  <div class="card"><h2>Exportar para Excel</h2><p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" onclick="exportarObras()">Resumo das obras</button><button class="btn sec" onclick="exportarCustos(DB.custos,'custos_todos')">Todos os custos</button></p></div>
- ${cartaoConfigPastas()}${cartaoConfigOrc()}${cartaoConfigEntrada()}${cartaoConfigArquivo()}${cartaoConfigRH()}${cartaoConfigVig()}${cartaoConfigND()}${cartaoConfigRic()}${NUVEM&&NUV.msal?`<div class="card"><h2>Sessão</h2><p>Ligado como <b>${esc((NUV.conta&&NUV.conta.username)||'')}</b>.</p><p><button class="btn sec" onclick="sairNuvem()">Sair (terminar sessão neste aparelho)</button></p></div>`:''}<div class="card ajuda"><h2>Como funciona</h2><p><b>1.</b> Crie a obra com o valor adjudicado e associe a pasta do projeto.</p><p><b>2.</b> No separador Orçamento, indique o custo previsto por categoria.</p><p><b>3.</b> Lance os custos à medida que chegam as faturas e as horas.</p><p><b>4.</b> Lance os encargos fixos da empresa em Encargos gerais (use “repetir” para 12 meses).</p><p><b>5.</b> Registe os autos e as faturas emitidas no separador Faturação.</p></div></div></div>`;}
+ ${cartaoConfigPastas()}${cartaoConfigOrc()}${cartaoConfigEntrada()}${cartaoConfigArquivo()}${cartaoConfigRH()}${cartaoConfigVig()}${cartaoConfigND()}${cartaoConfigMod()}${cartaoConfigRic()}${NUVEM&&NUV.msal?`<div class="card"><h2>Sessão</h2><p>Ligado como <b>${esc((NUV.conta&&NUV.conta.username)||'')}</b>.</p><p><button class="btn sec" onclick="sairNuvem()">Sair (terminar sessão neste aparelho)</button></p></div>`:''}<div class="card ajuda"><h2>Como funciona</h2><p><b>1.</b> Crie a obra com o valor adjudicado e associe a pasta do projeto.</p><p><b>2.</b> No separador Orçamento, indique o custo previsto por categoria.</p><p><b>3.</b> Lance os custos à medida que chegam as faturas e as horas.</p><p><b>4.</b> Lance os encargos fixos da empresa em Encargos gerais (use “repetir” para 12 meses).</p><p><b>5.</b> Registe os autos e as faturas emitidas no separador Faturação.</p></div></div></div>`;}
 function guardarConfig(){const lin=id=>document.getElementById(id).value.split('\n').map(s=>s.trim()).filter(Boolean);const cat=lin('cfCat'),enc=lin('cfEnc');if(!cat.length||!enc.length){alert('Indique pelo menos uma categoria em cada lista.');return;}
  DB.config.empresa=document.getElementById('cfEmp').value.trim();const pad=document.getElementById('cfPad').value.trim();if(!/\{n+\}/.test(pad)){alert('O modelo do código tem de ter {n} (o número sequencial).');return;}DB.config.padraoCodigo=pad;DB.config.numeracaoAnual=document.getElementById('cfAnual').value;DB.config.categorias=cat;DB.config.catEncargos=enc;persistir();render();}
 function copiaSeguranca(){baixar('gestao-obras_copia_'+hoje()+'.json',new Blob([JSON.stringify(DB,null,1)],{type:'application/json'}));}
@@ -2714,7 +2714,7 @@ function aplicarDocs(s,origem){let novos=0,atual=0,nCli=0;
    ========================================================= */
 const MEIOS_PAG=[['TB','Transferência bancária'],['NU','Numerário'],['CH','Cheque'],['MB','Multibanco'],['CD','Cartão'],['OU','Outro']];
 const liquidacoes=()=>(DB.liquidacoes=DB.liquidacoes||[]);
-const contasMod=()=>{const c=DB.config.contasMod;if(Array.isArray(c)&&c.length)return c;return DB.config.contasMod=[{id:'bpi',tipo:'Banco',nome:'BPI — PT50 0010 0000 3235 0100 0013 5'},{id:'caixa',tipo:'Caixa',nome:'Caixa MODIFICA'}];};
+const contasMod=()=>{const c=DB.config.contasMod;if(Array.isArray(c)&&c.length)return c;return[{id:'bpi',tipo:'Banco',nome:'BPI'+(ibanMod()?' — '+ibanMod():'')},{id:'caixa',tipo:'Caixa',nome:'Caixa MODIFICA'}];};
 const contaPorId=id=>contasMod().find(c=>c.id===id);
 const docAtivo=d=>d.estado!=='A'&&d.estado!=='F';
 /* liquidações que ainda contam (não conciliadas com um recibo do XD já importado) */
@@ -2783,7 +2783,7 @@ async function imprimirNDI(id){const d=emitidos().find(x=>x.id===id);const c=cli
  ${o?`<p><b>Obra:</b> ${esc(nomeObra(o.id))}${o.morada?' — '+esc(o.morada):''}</p>`:''}
  <table><thead><tr><th>Descrição</th><th class="n">Qt.</th><th>Un.</th><th class="n">Preço</th><th class="n">IVA</th><th class="n">Valor</th></tr></thead><tbody>${d.linhas.map(l=>`<tr><td>${esc(l.desc)}</td><td class="n">${fmtN(num(l.qt),2)}</td><td>${esc(l.un||'')}</td><td class="n">${fmtE(num(l.pu))}</td><td class="n">${num(l.taxa)}%</td><td class="n">${fmtE(num(l.base))}</td></tr>`).join('')}
  <tr><td colspan="5">Total sem IVA</td><td class="n">${fmtE(d.base)}</td></tr><tr><td colspan="5">IVA</td><td class="n">${fmtE(d.iva)}</td></tr><tr class="tot"><td colspan="5">TOTAL</td><td class="n">${fmtE(d.total)}</td></tr></tbody></table>
- ${d.notas?`<p>${esc(d.notas).replace(/\n/g,'<br>')}</p>`:''}<p>Pagamento por transferência bancária para o ${ric?esc(linhaIbanRic()):'IBAN '+esc((contasMod().find(x=>x.tipo==='Banco')||{}).nome||'')}.</p>
+ ${d.notas?`<p>${esc(d.notas).replace(/\n/g,'<br>')}</p>`:''}<p>Pagamento por transferência bancária para o ${ric?esc(linhaIbanRic()):esc(linhaIbanMod())}.</p>
  <div class="av">Documento interno de cobrança. Não serve de fatura.${ric?'':' A fatura será emitida por programa certificado.'}</div></div><\/body><\/html>`);w.document.close();}
 /* ---------- liquidações ---------- */
 function formLiquidacao(cid,docNum,id){const l0=id?liquidacoes().find(x=>x.id===id):null;cid=l0?l0.clienteId:cid||'';
@@ -2876,6 +2876,12 @@ const ibanRicOk=t=>{const s=String(t||'').replace(/\s/g,'').toUpperCase();if(!/^
    Nota já faturada no XD é sempre da empresa. */
 const ndRic=d=>!!d&&!d.faturadaEm&&d.gestaoFinanceira==='RICARDO';
 const dadosRic=()=>({nome:(DB.config.ricNome||'Ricardo Pereira').trim(),nif:String(DB.config.ricNif||'').trim(),morada:String(DB.config.ricMorada||'').trim(),iban:ibanRicFmt(DB.config.ricIban)});
+/* IBAN da MODIFICA: só em Configurações (dados.json), nunca no código, que é público */
+const ibanMod=()=>ibanRicFmt(DB.config.modIban);
+const linhaIbanMod=()=>'IBAN (BPI): '+(ibanMod()||'por indicar');
+const avisoIbanMod=()=>ibanMod()?'':'<div class="aviso"><b>Falta o IBAN da MODIFICA.</b> Sem ele, as notas de débito e de cobrança saem com "por indicar". Escreva-o no cartão MODIFICA.</div>';
+function cartaoConfigMod(){return`<div class="card"><h2>MODIFICA</h2><p class="sub">IBAN que sai nas notas de débito e de cobrança. Fica só nos seus dados.</p>${avisoIbanMod()}<div class="campos"><label class="campo larg"><span>IBAN</span><input id="cf_modIban" value="${esc(ibanMod())}" placeholder="PT50 …"></label></div><p><button class="btn" onclick="guardarIbanMod()">Guardar</button></p></div>`;}
+function guardarIbanMod(){const v=document.getElementById('cf_modIban').value.trim();if(v&&!ibanRicOk(v)){alert('Este IBAN não está certo. Confirme os algarismos.');return;}DB.config.modIban=ibanRicFmt(v);persistir();render();aviso('IBAN da MODIFICA gravado.');}
 const linhaIbanRic=()=>'IBAN: '+(dadosRic().iban||'por indicar');
 const faltaRic=()=>{const d=dadosRic();return[d.iban?'':'o IBAN',d.nif?'':'o NIF',d.morada?'':'a morada'].filter(Boolean);};
 const avisoRic=()=>{const f=faltaRic(),mau=dadosRic().iban&&!ibanRicOk(dadosRic().iban);return(mau?'<div class="aviso"><b>O IBAN do Ricardo não está certo.</b> Confirme os algarismos em Configurações.</div>':'')+(f.length?'<div class="aviso">Falta '+esc(f.join(', ').replace(/, ([^,]*)$/,' e $1'))+' do Ricardo para os documentos dele. <a onclick="fecharModal();ir(\'config\')">Preencher em Configurações</a></div>':'');};
@@ -3046,7 +3052,7 @@ async function imprimirND(id){const d=emitidos().find(x=>x.id===id);const n=d.nd
  <tr><td class="b" style="padding-top:12px">2.</td><td class="b" colspan="5" style="padding-top:12px">Impostos</td></tr><tr><td>2.1</td><td colspan="2">${n.taxa?'Taxa Aplicável de IVA ('+n.taxa+'%)':esc(n.motivoIsencao||'IVA não aplicável')}</td><td class="n">${n.taxa}%</td><td></td><td class="n">${fmtE(d.iva)}</td></tr>
  <tr class="tt"><td></td><td colspan="4">${n.taxa?'Sub-Total (C/ IVA)':'Total (S/ IVA)'}</td><td class="n">${fmtE(d.total)}</td></tr>
  <tr><td></td><td colspan="5" style="padding-top:10px"><i>São: ${esc(extensoEuros(d.total))}${n.taxa?' (C/ IVA)':' (S/ IVA)'}</i></td></tr>${n.obs?`<tr><td></td><td colspan="5">${esc(n.obs)}</td></tr>`:''}</table>
- <p class="cab" style="margin-top:18px;text-align:center">${ric?esc(linhaIbanRic()):'IBAN (BPI) : PT50 0010 0000 3235 0100 0013 5'}</p>${ric?`<p style="text-align:right;margin-top:22mm">${esc(dadosRic().nome)}</p>`:''}</div><\/bo`+`dy><\/ht`+`ml>`);w.document.close();}
+ <p class="cab" style="margin-top:18px;text-align:center">${ric?esc(linhaIbanRic()):esc(linhaIbanMod())}</p>${ric?`<p style="text-align:right;margin-top:22mm">${esc(dadosRic().nome)}</p>`:''}</div><\/bo`+`dy><\/ht`+`ml>`);w.document.close();}
 /* ---------- associação ND → fatura do XD e fatura → auto ---------- */
 function associarFaturaND(id){const d=emitidos().find(x=>x.id===id);const cands=emitidos().filter(x=>['FT','FR','FS'].includes(x.tipo)&&docAtivo(x)&&x.clienteId===d.clienteId&&!emitidos().some(y=>y.tipo==='NDI'&&y.faturadaEm===x.numero))
   .sort((a,b)=>Math.abs(a.total-d.total)-Math.abs(b.total-d.total)||(b.data||'').localeCompare(a.data||''));
