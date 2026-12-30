@@ -210,7 +210,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.34';
+const VERSAO_APP='8.35';
 /* cores: despesa com documento (fatura) a vermelho; mão de obra e valores sem documento ficam sem cor */
 const corCusto=c=>c.pontoId||c.origem==='registo de ponto'||c.semDocumento?'':'fat';
 /* =========================================================
@@ -365,13 +365,13 @@ async function usarLocal(){modo='local';await idb.put('kv','modo','local');const
 function arrancar(){render();if(!window.__syncXDAgendado){window.__syncXDAgendado=1;verificarLinkPonto();if(typeof agendarSyncXD==='function')agendarSyncXD();}estadoGrav(ultimoEstado||'Dados carregados');if(entradaHandle)lerFila(false).then(ok=>{if(ok)render();});}
 
 /* ---------- navegação ---------- */
-function render(){const np=entradaHandle?pendentes().length:0;const nav=[['painel','Painel'],['entrada','Caixa de entrada'+(np?` <span class="cont">${np}</span>`:'')],['orcamentos','Orçamentos'],['obras','Obras'],['custos','Custos'],['encargos','Encargos gerais'],['entidades','Entidades'],['emitidos','Faturação emitida'],['procurar','Procurar'],['ponto','Registo de ponto'],['recibosvenc','Recibos de vencimento'],['config','Configurações']];
+function render(){const np=entradaHandle?pendentes().length:0;const nav=[['painel','Painel'],['entrada','Caixa de entrada'+(np?` <span class="cont">${np}</span>`:'')],['orcamentos','Orçamentos'],['obras','Obras'],['custos','Custos'],['encargos','Encargos gerais'],['entidades','Entidades'],['emitidos','Faturação emitida'],['procurar','Procurar'],['ponto','Registo de ponto'],['config','Configurações']];
  const atual=state.view==='obra'?'obras':state.view==='orcamento'?'orcamentos':state.view;
  const titulo=(nav.find(n=>n[0]===atual)||['','Gestão de Obras'])[1].replace(/<[^>]+>/g,'').replace(/\d+$/,'').trim();
  document.getElementById('app').innerHTML=`<div class="layout"><header class="topo"><a class="menu" onclick="document.body.classList.toggle('menu-aberto')">☰</a><b>${esc(titulo)}</b>${np?`<a class="cont" onclick="ir('entrada')">${np}</a>`:''}</header>
  <aside onclick="if(event.target.tagName==='A')document.body.classList.remove('menu-aberto')"><div class="logo">Gestão de Obras<small>${esc(DB.config.empresa||'')}</small></div><nav>${nav.map(([k,l])=>`<a class="${atual===k?'on':''}" onclick="ir('${k}')">${l}</a>`).join('')}${entradaHandle?`<a onclick="novaDespesa()">＋ Nova despesa (foto ou ficheiro)</a>`:''}<a onclick="formDespesaManual()">＋ Despesa sem fatura</a><a onclick="formRegistoDiario()">＋ Registo de ponto (hoje)</a><a onclick="formDiasTrabalho()">＋ Dias de trabalho</a>${NUVEM&&NUV.msal?'<a class="sair" onclick="sairNuvem()">⎋ Sair (terminar sessão)</a>':''}</nav>
  <div class="grav" id="grav"></div><div class="local">${NUVEM?'OneDrive da Processo K'+(NUV.conta?'<br>'+esc(NUV.conta.username||''):'')+(NUV.msal?' · <a onclick="sairNuvem()">sair</a>':''):modo==='pasta'?'Pasta: '+esc(dirHandle.name):'Dados só neste navegador'}<br>Versão ${typeof VERSAO_APP!=='undefined'?VERSAO_APP:''}</div></aside><main>${vista()}</main>${botaoNovaDespesa()}</div>`;estadoGrav(ultimoEstado);}
-function vista(){switch(state.view){case'entrada':return vEntrada();case'orcamentos':return vOrcamentos();case'orcamento':return vOrcamento();case'obras':return vObras();case'obra':return vObra();case'custos':return vCustos();case'encargos':return vEncargos();case'trabalhadores':state.fe={tipo:'Trabalhador',q:'',conf:false};return vEntidades();case'entidades':return vEntidades();case'emitidos':return vEmitidos();case'procurar':return vProcurar();case'ponto':return vPonto();case'ferias':return vFerias();case'recibosvenc':setTimeout(recMostra,0);return vRecibosVenc();case'config':return vConfig();default:return vPainel();}}
+function vista(){switch(state.view){case'entrada':return vEntrada();case'orcamentos':return vOrcamentos();case'orcamento':return vOrcamento();case'obras':return vObras();case'obra':return vObra();case'custos':return vCustos();case'encargos':return vEncargos();case'trabalhadores':state.fe={tipo:'Trabalhador',q:'',conf:false};return vEntidades();case'entidades':return vEntidades();case'emitidos':return vEmitidos();case'procurar':return vProcurar();case'ponto':return vPonto();case'ferias':return vFerias();case'config':return vConfig();default:return vPainel();}}
 function ir(v){state.view=v;render();window.scrollTo(0,0);}
 function abrirObra(id){state.view='obra';state.obraId=id;state.obraTab='resumo';render();window.scrollTo(0,0);}
 function tabObra(t){state.obraTab=t;render();}
@@ -843,6 +843,92 @@ const FASE=(()=>{
  function receber(f){if(!f||typeof f!=='object')return false;const n=JSON.stringify(f);if(n===JSON.stringify(cfg()))return false;DB.config.faseTeste=JSON.parse(n);return true;}
  const faixa=txt=>ativa()?`<div class="aviso"><b>Fase de teste: mapas a zero.</b> ${txt} Nada foi apagado.</div>`:'';
  return{cfg,ativa,chave,incluido,foraDoc,foraReg,receber,faixa};})();
+
+/* =========================================================
+   Remuneração, descontos e cálculo do recibo: COMUM à MODIFICA e à Gestão Financeira.
+   Ficheiro igual nas duas aplicações: mudar sempre nas duas. Cada uma define rhVigLocal() (regras acrescentadas à mão)
+   Pedido do Ricardo, 30/12/2026: ficha normalizada, cálculo do recibo de acordo com a lei, conferência do
+   recibo da contabilidade (falhas, retificação) e campos ativos conforme a situação do colaborador.
+   - As regras são por VIGÊNCIA (data de pagamento). Cada recibo guarda uma cópia das regras com que foi
+     calculado: mudar as tabelas de 2027 não altera os recibos antigos.
+   - Segurança Social: sobre o vencimento base indicado na ficha, sem depender da categoria profissional
+     (regra do Ricardo), mais o que excede os limites isentos e os outros rendimentos sujeitos.
+   - O recibo original nunca é alterado: aqui ficam só a conferência e o valor a pagar.
+   - Os dados da família ficam só em dados.json (e.rh). Nunca em ficheiros partilhados.
+   Fontes: Despacho n.º 233-A/2026, de 6/1 (tabelas de IRS, continente); Despacho n.º 12523-A/2026, de 14/10
+   (novembro de 2026); Portaria n.º 51-B/2026/1 (refeição); Código Contributivo, arts. 46.º e seguintes.
+   IRS com cêntimos: arredonda para o euro inferior (prática das tabelas; exemplos da AT).
+   ========================================================= */
+const RHV_BASE=[{de:'2026-01-01',ate:'2026-12-31',fonte:'Despacho n.º 233-A/2026, de 6 de janeiro (IRS, continente); Portaria n.º 51-B/2026/1 (refeição)',
+ smn:920,ias:537.13,refD:6.15,refC:10.46,km:0.40,ajT:65.89,ajG:72.65,depDef1:84.82,depDef2:42.41,conjDef:135.71,
+ /* novembro de 2026: metade da retenção, exceto acima do limite do penúltimo escalão */
+ reducoes:[{de:'2026-11-01',ate:'2026-11-30',fator:0.5,fonte:'Despacho n.º 12523-A/2026, de 14 de outubro'}],
+ tab:{I:{dep:21.43,l:[[920,0,0],[1042,12.5,[2.6,1273.85]],[1108,15.7,[1.35,1554.83]],[1154,15.7,94.71],[1212,21.2,158.18],[1819,24.1,193.33],[2119,31.1,320.66],[2499,34.9,401.19],[3305,38.36,487.66],[5547,39.69,531.62],[20221,44.95,823.4],[null,47.17,1272.31]]},II:{dep:34.29,l:[[920,0,0],[1042,12.5,[2.6,1273.85]],[1108,15.7,[1.35,1554.83]],[1154,15.7,94.71],[1212,21.2,158.18],[1819,24.1,193.33],[2119,31.1,320.66],[2499,34.9,401.19],[3305,38.36,487.66],[5547,39.69,531.62],[20221,44.95,823.4],[null,47.17,1272.31]]},III:{dep:42.86,l:[[991,0,0],[1042,12.5,[2.6,1372.15]],[1108,12.5,[1.35,1677.85]],[1119,12.5,96.17],[1432,12.72,98.64],[1962,15.7,141.32],[2240,19.38,213.53],[2773,22.77,289.47],[3389,25.7,370.72],[5965,28.81,476.12],[20265,38.43,1049.96],[null,47.17,2821.13]]},IV:{dep:0,l:[[1694,0,0],[2063,21.2,359.13],[2492,31.1,563.37],[4487,34.9,658.07],[4753,38.36,813.33],[6687,39.69,876.55],[20468,44.95,1228.29],[null,47.17,1682.68]]},V:{dep:42.86,l:[[1938,0,0],[2063,21.32,413.19],[2854,31.1,614.96],[4504,34.9,723.42],[6826,38.36,879.26],[7048,39.69,970.05],[20468,44.95,1340.78],[null,47.17,1795.17]]},VI:{dep:21.43,l:[[1668,0,0],[2068,20.49,341.78],[2497,24.1,416.44],[3107,31.1,591.23],[4504,34.9,709.3],[6826,38.36,865.14],[7048,39.69,955.93],[20468,44.95,1326.66],[null,47.17,1781.05]]},VII:{dep:42.86,l:[[2325,0,0],[3494,22.77,529.41],[3761,25.7,631.79],[6687,28.81,748.76],[20468,42.44,1660.2],[null,47.17,2628.34]]}}}];
+/* situação do colaborador: [código, rótulo, SS trabalhador %, SS entidade %, grupo] */
+const RH_REGIMES=[['dep','Trabalhador por conta de outrem (contrato de trabalho)',11,23.75,'dep'],['scs','Trabalhador vinculado, sem contrato escrito',11,23.75,'dep'],['ger','Gerente (com funções de gerência)',11,23.75,'dep'],
+ ['gsf','Membro da sociedade sem funções de gerência',9.3,20.3,'dep'],['pvel','Pensionista de velhice que continua a trabalhar',7.5,16.4,'dep'],['pinv','Pensionista de invalidez que continua a trabalhar',8.9,19.3,'dep'],['def','Trabalhador com deficiência (contrato sem termo)',11,11.9,'dep'],
+ ['ind','Trabalhador independente (recibo verde)',0,0,'ind'],['ext','Externo ou subcontratado (faturado por ele ou por outra empresa)',0,0,'ind']];
+/* '' = ainda por indicar: calcula como não casado e avisa */
+const RH_FAM=[['NC','Solteiro, divorciado ou viúvo'],['C2','Casado ou em união de facto, os dois com rendimentos'],['C1','Casado ou em união de facto, só um com rendimentos']];
+/* rendimentos: exc = só o que passa do limite por unidade; aut = IRS retido à parte */
+const RH_RUB=[['vb','Vencimento base','mês','dep'],['hon','Honorários ou serviços','mês','ind'],['alim','Subsídio de alimentação','dias','dep',{exc:1}],['transp','Subsídio de transporte','mês','dep',{isento:1}],['km','Deslocações em viatura própria','km','*',{exc:1}],
+ ['ajudas','Ajudas de custo','dias','*',{exc:1}],['prem','Prémio de produção','mês','dep'],['suplem','Trabalho suplementar','mês','dep',{aut:1}],['sferias','Subsídio de férias','parte','dep',{aut:1}],['snatal','Subsídio de Natal','parte','dep',{aut:1}],['outros','Outros rendimentos','mês','*']];
+const RUB=k=>RH_RUB.find(x=>x[0]===k)||RH_RUB.find(x=>x[0]==='outros');const RUBO=k=>RUB(k)[4]||{};
+const regime=c=>RH_REGIMES.find(x=>x[0]===c)||RH_REGIMES[0];
+const numF=s=>{const m=/^\s*([\d.,]+)\s*\/\s*([\d.,]+)\s*$/.exec(String(s??''));return m&&num(m[2])?num(m[1])/num(m[2]):num(s);};
+const vigencias=()=>{const m=new Map(RHV_BASE.map(v=>[v.de,v]));for(const v of rhVigLocal())m.set(v.de,v);return[...m.values()].sort((a,b)=>a.de.localeCompare(b.de));};
+/* regras em vigor na data; sem regras para essa data usa as mais próximas e marca-o */
+function vigenciaEm(data){const l=vigencias();const v=l.filter(x=>x.de<=data).pop()||l[0];return Object.assign(JSON.parse(JSON.stringify(v)),{fora:data<v.de||!!(v.ate&&data>v.ate)});}
+const rhNovo=e=>({regime:e&&e.vinculado==='Não'?'ext':'dep',descontos:!(e&&e.vinculado==='Não'),fam:'',dep:0,depDef:0,defic:false,conjDef:false,irsSup:'',ssT:'',ssE:'',irsInd:0,ivaInd:23,rub:{}});
+const rhDe=e=>Object.assign(rhNovo(e),(e&&e.rh)||{});
+
+/* ---------- IRS ---------- */
+function tabelaIRS(rh){const d=num(rh.dep)>0;if(rh.defic)return rh.fam==='C1'?'VII':!d?'IV':rh.fam==='C2'?'VI':'V';return rh.fam==='C1'?'III':rh.fam!=='C2'&&d?'II':'I';}
+/* retenção de uma remuneração mensal R: {irs, bruto, taxa, abater, porDep, tab} */
+function irsMensal(R,rh,vig,data){R=r2(R);const t=tabelaIRS(rh),T=vig.tab[t];const i=T.l.findIndex(x=>x[0]===null||R<=x[0]);const[,tx0,ab]=T.l[i];const dep=num(rh.dep);
+ const abater=Array.isArray(ab)?tx0/100*ab[0]*(ab[1]-R):ab;let tx=tx0;if(tx0&&dep>=3)tx=tx0-1;if(num(rh.irsSup)>tx)tx=num(rh.irsSup);
+ const porDep=tx0?T.dep*dep+(rh.fam==='C2'?vig.depDef2:vig.depDef1)*Math.min(dep,num(rh.depDef))+(rh.fam==='C1'&&rh.conjDef?vig.conjDef:0):0;
+ let v=Math.max(0,R*tx/100-abater-porDep);let red=null;for(const q of vig.reducoes||[])if(data>=q.de&&data<=q.ate&&R<=T.l[T.l.length-2][0]){v*=q.fator;red=q;}
+ return{irs:Math.floor(v+1e-6),bruto:v,taxa:tx,abater:r2(abater),porDep:r2(porDep),dep,tab:t,red,efet:R?v/R:0};}
+/* limite isento por unidade */
+function limiteRub(k,vig,rh,forma){return k==='alim'?(forma==='dinheiro'?vig.refD:vig.refC):k==='km'?vig.km:k==='ajudas'?(['ger','gsf'].includes(rh.regime)?vig.ajG:vig.ajT):0;}
+/* parte sujeita: 'lei' (automático), 'sim' (tudo) ou 'nao' (nada) */
+function sujeito(l,modo,vig,rh,forma){const tot=r2(num(l.qtd)*num(l.valor));if(modo==='nao')return 0;if(modo==='sim')return tot;const o=RUBO(l.k);
+ if(o.exc)return r2(Math.max(0,num(l.valor)-limiteRub(l.k,vig,rh,forma))*num(l.qtd));if(o.isento)return r2(Math.max(0,tot-num(l.isento)));return tot;}
+
+/* ---------- cálculo do recibo: só contas, não mexe em dados ---------- */
+function calcRecibo({rh,vig,data,forma,linhas,outrosDesc}){const g=regime(rh.regime)[4];const on=rh.descontos!==false;const L=linhas.map(l=>({...l,total:r2(num(l.qtd)*num(l.valor))}));const iliq=r2(L.reduce((s,l)=>s+l.total,0));const od=num(outrosDesc);
+ if(g==='ind'){const base=r2(L.reduce((s,l)=>s+(l.irs==='nao'?0:l.irs==='sim'||!RUBO(l.k).exc?l.total:sujeito(l,'lei',vig,rh,forma)),0));const iva=r2(iliq*num(rh.ivaInd)/100);const irs=on?r2(base*num(rh.irsInd)/100):0;
+  L.forEach(l=>{l.sSS=0;l.sIRS=on?(l.irs==='nao'?0:l.total):0;});return{g,L,iliq,iva,baseSS:0,ss:0,ssE:0,txT:0,txE:0,baseIRS:on?base:0,irs,irsAut:[],outros:od,liq:r2(iliq+iva-irs-od),custo:r2(iliq+iva)};}
+ const txT=rh.ssT===''||rh.ssT==null?regime(rh.regime)[2]:num(rh.ssT),txE=rh.ssE===''||rh.ssE==null?regime(rh.regime)[3]:num(rh.ssE);
+ L.forEach(l=>{l.sSS=on?sujeito(l,l.ss,vig,rh,forma):0;l.sIRS=on?sujeito(l,l.irs,vig,rh,forma):0;});
+ const baseSS=r2(L.reduce((s,l)=>s+l.sSS,0)),ss=r2(baseSS*txT/100),ssE=r2(baseSS*txE/100);
+ const baseIRS=r2(L.filter(l=>!RUBO(l.k).aut).reduce((s,l)=>s+l.sIRS,0));const m=on?irsMensal(baseIRS,rh,vig,data):null;let irs=m?m.irs:0;const irsAut=[];
+ for(const l of L.filter(x=>RUBO(x.k).aut&&x.sIRS>0)){let v;if(l.k==='suplem')v=Math.floor(l.sIRS*m.efet*0.5+1e-6);
+  else{const x=irsMensal(num(l.valor),rh,vig,data);v=Math.floor(x.bruto*Math.min(1,num(l.qtd))+1e-6);}irsAut.push([l.nome,v]);irs+=v;}
+ return{g,L,iliq,iva:0,baseSS,ss,ssE,txT,txE,baseIRS,irs,m,irsAut,outros:od,liq:r2(iliq-ss-irs-od),custo:r2(iliq+ssE)};}
+
+/* ---------- o que não bate com a lei nas escolhas da ficha ---------- */
+function avisosLei({rh,vig,data,forma,linhas,horasSemana}){const a=[];const g=regime(rh.regime)[4];const vb=linhas.find(l=>l.k==='vb');
+ if(vig.fora)a.push(`Ainda não há regras carregadas para pagamentos em ${fmtData(data)}. O cálculo usa as de ${vig.de.slice(0,4)} e é provisório. Carregue as novas na Gestão de Obras, em Configurações › Regras dos recibos de vencimento.`);
+ if(g==='dep'){if(rh.descontos===false)a.push('Os descontos legais estão desligados. Num trabalhador ou gerente da empresa, a lei obriga a descontar Segurança Social e IRS.');
+  if(rh.regime==='scs')a.push('Mesmo sem contrato escrito, o trabalho por conta da empresa obriga a comunicar a admissão à Segurança Social e a fazer os descontos.');
+  if(vb&&num(vb.valor)&&num(vb.valor)<vig.smn&&(num(horasSemana)||40)>=40&&rh.regime!=='gsf')a.push(`O vencimento base está abaixo do salário mínimo nacional (${fmtE(vig.smn)}).`);
+  const r=regime(rh.regime);if(rh.descontos!==false){if(rh.ssT!==''&&rh.ssT!=null&&num(rh.ssT)!==r[2])a.push(`Taxa da Segurança Social do trabalhador alterada para ${fmtN(num(rh.ssT))}%. A desta situação é ${fmtN(r[2])}%.`);
+   if(rh.ssE!==''&&rh.ssE!=null&&num(rh.ssE)!==r[3])a.push(`Taxa da Segurança Social da empresa alterada para ${fmtN(num(rh.ssE))}%. A desta situação é ${fmtN(r[3])}%.`);}
+  for(const l of linhas)for(const[k,n]of[['ss','Segurança Social'],['irs','IRS']]){if(!l[k]||l[k]==='lei'||rh.descontos===false)continue;const x=sujeito(l,l[k],vig,rh,forma),y=sujeito(l,'lei',vig,rh,forma);
+   if(Math.abs(x-y)>0.004)a.push(`${l.nome}: escolheu descontar ${n} sobre ${fmtE(x)}, mas pela regra geral da lei seria sobre ${fmtE(y)}.`);}
+  if(linhas.some(l=>l.k==='prem'&&num(l.valor)))a.push('Prémio de produção: por regra desconta. Só fica isento se cumprir as condições do regime dos prémios de produtividade; confirme com a contabilidade.');
+  if(linhas.some(l=>(l.k==='ajudas'||l.k==='km')&&num(l.valor)))a.push('Ajudas de custo e quilómetros só ficam isentos com o mapa de deslocações (dias, locais e motivo).');
+  if(rh.descontos!==false&&!rh.fam)a.push('Falta indicar a situação familiar na ficha. O IRS está calculado como não casado.');
+  if(num(rh.depDef)>num(rh.dep))a.push('Há mais dependentes com incapacidade do que dependentes.');}
+ else{if(rh.descontos!==false&&!num(rh.irsInd))a.push('Retenção de IRS a 0%: só com dispensa (art. 101.º-B do Código do IRS), que tem de estar escrita no recibo, ou se for uma empresa a faturar.');
+  if(rh.descontos===false&&rh.regime==='ind')a.push('Descontos desligados: no recibo verde, a retenção de IRS só é dispensada nos casos do art. 101.º-B do Código do IRS.');}
+ return a;}
+
+/* linhas do recibo a partir da ficha */
+function linhasDaFicha(rh,contrato,dias){const g=regime(rh.regime)[4],c=contrato||{};return RH_RUB.filter(x=>x[3]==='*'||x[3]===g).map(([k,n,un])=>{const x=(rh.rub||{})[k]||{};
+ return{k,nome:x.nome||n,un,qtd:un==='mês'?1:un==='parte'?(num(x.qtd)||1):k==='alim'?dias:num(x.qtd),...(un==='parte'&&x.qtdTxt?{qtdTxt:x.qtdTxt}:{}),valor:k==='vb'?num(c.salario):k==='alim'?num(c.refeicao):num(x.valor),isento:num(x.isento),ss:x.ss||'lei',irs:x.irs||'lei'};});}
 
 /* =========================================================
    MÓDULO: Pastas normalizadas das obras (OneDrive)
@@ -2185,86 +2271,11 @@ const textoPapeis=o=>{const p=papeisDe(o);return[p.cliente.nome,p.donoObra.nome,
 const nifsObra=o=>{const p=papeisDe(o);return[...new Set([p.faturacao.nif,p.cliente.nif,p.donoObra.nif].map(soNif).filter(Boolean))];};
 
 /* =========================================================
-   MÓDULO: Remuneração, descontos e recibos de vencimento (v8.33)
-   Pedido do Ricardo, 30/12/2026: ficha normalizada, cálculo do recibo de acordo com a lei, conferência do
-   recibo da contabilidade (falhas, retificação) e campos ativos conforme a situação do colaborador.
-   - As regras são por VIGÊNCIA (data de pagamento). Cada recibo guarda uma cópia das regras com que foi
-     calculado: mudar as tabelas de 2027 não altera os recibos antigos.
-   - Segurança Social: sobre o vencimento base indicado na ficha, sem depender da categoria profissional
-     (regra do Ricardo), mais o que excede os limites isentos e os outros rendimentos sujeitos.
-   - O recibo original nunca é alterado: aqui ficam só a conferência e o valor a pagar.
-   - Os dados da família ficam só em dados.json (e.rh). Nunca em ficheiros partilhados.
-   Fontes: Despacho n.º 233-A/2026, de 6/1 (tabelas de IRS, continente); Despacho n.º 12523-A/2026, de 14/10
-   (novembro de 2026); Portaria n.º 51-B/2026/1 (refeição); Código Contributivo, arts. 46.º e seguintes.
-   IRS com cêntimos: arredonda para o euro inferior (prática das tabelas; exemplos da AT).
+   MÓDULO: ficha do colaborador, parte da remuneração e dos descontos (v8.33; cálculo em 01d_remuneracao_comum.js)
+   Os recibos de vencimento conferem-se na Gestão Financeira (v8.35, decisão do Ricardo a 30/12/2026: a Gestão de
+   Obras é para as obras). Ela lê a ficha e as regras daqui, só leitura.
    ========================================================= */
-const RHV_BASE=[{de:'2026-01-01',ate:'2026-12-31',fonte:'Despacho n.º 233-A/2026, de 6 de janeiro (IRS, continente); Portaria n.º 51-B/2026/1 (refeição)',
- smn:920,ias:537.13,refD:6.15,refC:10.46,km:0.40,ajT:65.89,ajG:72.65,depDef1:84.82,depDef2:42.41,conjDef:135.71,
- /* novembro de 2026: metade da retenção, exceto acima do limite do penúltimo escalão */
- reducoes:[{de:'2026-11-01',ate:'2026-11-30',fator:0.5,fonte:'Despacho n.º 12523-A/2026, de 14 de outubro'}],
- tab:{I:{dep:21.43,l:[[920,0,0],[1042,12.5,[2.6,1273.85]],[1108,15.7,[1.35,1554.83]],[1154,15.7,94.71],[1212,21.2,158.18],[1819,24.1,193.33],[2119,31.1,320.66],[2499,34.9,401.19],[3305,38.36,487.66],[5547,39.69,531.62],[20221,44.95,823.4],[null,47.17,1272.31]]},II:{dep:34.29,l:[[920,0,0],[1042,12.5,[2.6,1273.85]],[1108,15.7,[1.35,1554.83]],[1154,15.7,94.71],[1212,21.2,158.18],[1819,24.1,193.33],[2119,31.1,320.66],[2499,34.9,401.19],[3305,38.36,487.66],[5547,39.69,531.62],[20221,44.95,823.4],[null,47.17,1272.31]]},III:{dep:42.86,l:[[991,0,0],[1042,12.5,[2.6,1372.15]],[1108,12.5,[1.35,1677.85]],[1119,12.5,96.17],[1432,12.72,98.64],[1962,15.7,141.32],[2240,19.38,213.53],[2773,22.77,289.47],[3389,25.7,370.72],[5965,28.81,476.12],[20265,38.43,1049.96],[null,47.17,2821.13]]},IV:{dep:0,l:[[1694,0,0],[2063,21.2,359.13],[2492,31.1,563.37],[4487,34.9,658.07],[4753,38.36,813.33],[6687,39.69,876.55],[20468,44.95,1228.29],[null,47.17,1682.68]]},V:{dep:42.86,l:[[1938,0,0],[2063,21.32,413.19],[2854,31.1,614.96],[4504,34.9,723.42],[6826,38.36,879.26],[7048,39.69,970.05],[20468,44.95,1340.78],[null,47.17,1795.17]]},VI:{dep:21.43,l:[[1668,0,0],[2068,20.49,341.78],[2497,24.1,416.44],[3107,31.1,591.23],[4504,34.9,709.3],[6826,38.36,865.14],[7048,39.69,955.93],[20468,44.95,1326.66],[null,47.17,1781.05]]},VII:{dep:42.86,l:[[2325,0,0],[3494,22.77,529.41],[3761,25.7,631.79],[6687,28.81,748.76],[20468,42.44,1660.2],[null,47.17,2628.34]]}}}];
-/* situação do colaborador: [código, rótulo, SS trabalhador %, SS entidade %, grupo] */
-const RH_REGIMES=[['dep','Trabalhador por conta de outrem (contrato de trabalho)',11,23.75,'dep'],['scs','Trabalhador vinculado, sem contrato escrito',11,23.75,'dep'],['ger','Gerente (com funções de gerência)',11,23.75,'dep'],
- ['gsf','Membro da sociedade sem funções de gerência',9.3,20.3,'dep'],['pvel','Pensionista de velhice que continua a trabalhar',7.5,16.4,'dep'],['pinv','Pensionista de invalidez que continua a trabalhar',8.9,19.3,'dep'],['def','Trabalhador com deficiência (contrato sem termo)',11,11.9,'dep'],
- ['ind','Trabalhador independente (recibo verde)',0,0,'ind'],['ext','Externo ou subcontratado (faturado por ele ou por outra empresa)',0,0,'ind']];
-/* '' = ainda por indicar: calcula como não casado e avisa */
-const RH_FAM=[['NC','Solteiro, divorciado ou viúvo'],['C2','Casado ou em união de facto, os dois com rendimentos'],['C1','Casado ou em união de facto, só um com rendimentos']];
-/* rendimentos: exc = só o que passa do limite por unidade; aut = IRS retido à parte */
-const RH_RUB=[['vb','Vencimento base','mês','dep'],['hon','Honorários ou serviços','mês','ind'],['alim','Subsídio de alimentação','dias','dep',{exc:1}],['transp','Subsídio de transporte','mês','dep',{isento:1}],['km','Deslocações em viatura própria','km','*',{exc:1}],
- ['ajudas','Ajudas de custo','dias','*',{exc:1}],['prem','Prémio de produção','mês','dep'],['suplem','Trabalho suplementar','mês','dep',{aut:1}],['sferias','Subsídio de férias','parte','dep',{aut:1}],['snatal','Subsídio de Natal','parte','dep',{aut:1}],['outros','Outros rendimentos','mês','*']];
-const RUB=k=>RH_RUB.find(x=>x[0]===k)||RH_RUB.find(x=>x[0]==='outros');const RUBO=k=>RUB(k)[4]||{};
-const regime=c=>RH_REGIMES.find(x=>x[0]===c)||RH_REGIMES[0];
-const numF=s=>{const m=/^\s*([\d.,]+)\s*\/\s*([\d.,]+)\s*$/.exec(String(s??''));return m&&num(m[2])?num(m[1])/num(m[2]):num(s);};
-const vigencias=()=>{const m=new Map(RHV_BASE.map(v=>[v.de,v]));for(const v of(DB&&DB.config.rhVig)||[])m.set(v.de,v);return[...m.values()].sort((a,b)=>a.de.localeCompare(b.de));};
-/* regras em vigor na data; sem regras para essa data usa as mais próximas e marca-o */
-function vigenciaEm(data){const l=vigencias();const v=l.filter(x=>x.de<=data).pop()||l[0];return Object.assign(JSON.parse(JSON.stringify(v)),{fora:data<v.de||!!(v.ate&&data>v.ate)});}
-const rhNovo=e=>({regime:e&&e.vinculado==='Não'?'ext':'dep',descontos:!(e&&e.vinculado==='Não'),fam:'',dep:0,depDef:0,defic:false,conjDef:false,irsSup:'',ssT:'',ssE:'',irsInd:0,ivaInd:23,rub:{}});
-const rhDe=e=>Object.assign(rhNovo(e),(e&&e.rh)||{});
-
-/* ---------- IRS ---------- */
-function tabelaIRS(rh){const d=num(rh.dep)>0;if(rh.defic)return rh.fam==='C1'?'VII':!d?'IV':rh.fam==='C2'?'VI':'V';return rh.fam==='C1'?'III':rh.fam!=='C2'&&d?'II':'I';}
-/* retenção de uma remuneração mensal R: {irs, bruto, taxa, abater, porDep, tab} */
-function irsMensal(R,rh,vig,data){R=r2(R);const t=tabelaIRS(rh),T=vig.tab[t];const i=T.l.findIndex(x=>x[0]===null||R<=x[0]);const[,tx0,ab]=T.l[i];const dep=num(rh.dep);
- const abater=Array.isArray(ab)?tx0/100*ab[0]*(ab[1]-R):ab;let tx=tx0;if(tx0&&dep>=3)tx=tx0-1;if(num(rh.irsSup)>tx)tx=num(rh.irsSup);
- const porDep=tx0?T.dep*dep+(rh.fam==='C2'?vig.depDef2:vig.depDef1)*Math.min(dep,num(rh.depDef))+(rh.fam==='C1'&&rh.conjDef?vig.conjDef:0):0;
- let v=Math.max(0,R*tx/100-abater-porDep);let red=null;for(const q of vig.reducoes||[])if(data>=q.de&&data<=q.ate&&R<=T.l[T.l.length-2][0]){v*=q.fator;red=q;}
- return{irs:Math.floor(v+1e-6),bruto:v,taxa:tx,abater:r2(abater),porDep:r2(porDep),dep,tab:t,red,efet:R?v/R:0};}
-/* limite isento por unidade */
-function limiteRub(k,vig,rh,forma){return k==='alim'?(forma==='dinheiro'?vig.refD:vig.refC):k==='km'?vig.km:k==='ajudas'?(['ger','gsf'].includes(rh.regime)?vig.ajG:vig.ajT):0;}
-/* parte sujeita: 'lei' (automático), 'sim' (tudo) ou 'nao' (nada) */
-function sujeito(l,modo,vig,rh,forma){const tot=r2(num(l.qtd)*num(l.valor));if(modo==='nao')return 0;if(modo==='sim')return tot;const o=RUBO(l.k);
- if(o.exc)return r2(Math.max(0,num(l.valor)-limiteRub(l.k,vig,rh,forma))*num(l.qtd));if(o.isento)return r2(Math.max(0,tot-num(l.isento)));return tot;}
-
-/* ---------- cálculo do recibo: só contas, não mexe em dados ---------- */
-function calcRecibo({rh,vig,data,forma,linhas,outrosDesc}){const g=regime(rh.regime)[4];const on=rh.descontos!==false;const L=linhas.map(l=>({...l,total:r2(num(l.qtd)*num(l.valor))}));const iliq=r2(L.reduce((s,l)=>s+l.total,0));const od=num(outrosDesc);
- if(g==='ind'){const base=r2(L.reduce((s,l)=>s+(l.irs==='nao'?0:l.irs==='sim'||!RUBO(l.k).exc?l.total:sujeito(l,'lei',vig,rh,forma)),0));const iva=r2(iliq*num(rh.ivaInd)/100);const irs=on?r2(base*num(rh.irsInd)/100):0;
-  L.forEach(l=>{l.sSS=0;l.sIRS=on?(l.irs==='nao'?0:l.total):0;});return{g,L,iliq,iva,baseSS:0,ss:0,ssE:0,txT:0,txE:0,baseIRS:on?base:0,irs,irsAut:[],outros:od,liq:r2(iliq+iva-irs-od),custo:r2(iliq+iva)};}
- const txT=rh.ssT===''||rh.ssT==null?regime(rh.regime)[2]:num(rh.ssT),txE=rh.ssE===''||rh.ssE==null?regime(rh.regime)[3]:num(rh.ssE);
- L.forEach(l=>{l.sSS=on?sujeito(l,l.ss,vig,rh,forma):0;l.sIRS=on?sujeito(l,l.irs,vig,rh,forma):0;});
- const baseSS=r2(L.reduce((s,l)=>s+l.sSS,0)),ss=r2(baseSS*txT/100),ssE=r2(baseSS*txE/100);
- const baseIRS=r2(L.filter(l=>!RUBO(l.k).aut).reduce((s,l)=>s+l.sIRS,0));const m=on?irsMensal(baseIRS,rh,vig,data):null;let irs=m?m.irs:0;const irsAut=[];
- for(const l of L.filter(x=>RUBO(x.k).aut&&x.sIRS>0)){let v;if(l.k==='suplem')v=Math.floor(l.sIRS*m.efet*0.5+1e-6);
-  else{const x=irsMensal(num(l.valor),rh,vig,data);v=Math.floor(x.bruto*Math.min(1,num(l.qtd))+1e-6);}irsAut.push([l.nome,v]);irs+=v;}
- return{g,L,iliq,iva:0,baseSS,ss,ssE,txT,txE,baseIRS,irs,m,irsAut,outros:od,liq:r2(iliq-ss-irs-od),custo:r2(iliq+ssE)};}
-
-/* ---------- o que não bate com a lei nas escolhas da ficha ---------- */
-function avisosLei({rh,vig,data,forma,linhas,horasSemana}){const a=[];const g=regime(rh.regime)[4];const vb=linhas.find(l=>l.k==='vb');
- if(vig.fora)a.push(`Ainda não há regras carregadas para pagamentos em ${fmtData(data)}. O cálculo usa as de ${vig.de.slice(0,4)} e é provisório. Carregue as novas em Configurações › Regras dos recibos de vencimento.`);
- if(g==='dep'){if(rh.descontos===false)a.push('Os descontos legais estão desligados. Num trabalhador ou gerente da empresa, a lei obriga a descontar Segurança Social e IRS.');
-  if(rh.regime==='scs')a.push('Mesmo sem contrato escrito, o trabalho por conta da empresa obriga a comunicar a admissão à Segurança Social e a fazer os descontos.');
-  if(vb&&num(vb.valor)&&num(vb.valor)<vig.smn&&(num(horasSemana)||40)>=40&&rh.regime!=='gsf')a.push(`O vencimento base está abaixo do salário mínimo nacional (${fmtE(vig.smn)}).`);
-  const r=regime(rh.regime);if(rh.descontos!==false){if(rh.ssT!==''&&rh.ssT!=null&&num(rh.ssT)!==r[2])a.push(`Taxa da Segurança Social do trabalhador alterada para ${fmtN(num(rh.ssT))}%. A desta situação é ${fmtN(r[2])}%.`);
-   if(rh.ssE!==''&&rh.ssE!=null&&num(rh.ssE)!==r[3])a.push(`Taxa da Segurança Social da empresa alterada para ${fmtN(num(rh.ssE))}%. A desta situação é ${fmtN(r[3])}%.`);}
-  for(const l of linhas)for(const[k,n]of[['ss','Segurança Social'],['irs','IRS']]){if(!l[k]||l[k]==='lei'||rh.descontos===false)continue;const x=sujeito(l,l[k],vig,rh,forma),y=sujeito(l,'lei',vig,rh,forma);
-   if(Math.abs(x-y)>0.004)a.push(`${l.nome}: escolheu descontar ${n} sobre ${fmtE(x)}, mas pela regra geral da lei seria sobre ${fmtE(y)}.`);}
-  if(linhas.some(l=>l.k==='prem'&&num(l.valor)))a.push('Prémio de produção: por regra desconta. Só fica isento se cumprir as condições do regime dos prémios de produtividade; confirme com a contabilidade.');
-  if(linhas.some(l=>(l.k==='ajudas'||l.k==='km')&&num(l.valor)))a.push('Ajudas de custo e quilómetros só ficam isentos com o mapa de deslocações (dias, locais e motivo).');
-  if(rh.descontos!==false&&!rh.fam)a.push('Falta indicar a situação familiar na ficha. O IRS está calculado como não casado.');
-  if(num(rh.depDef)>num(rh.dep))a.push('Há mais dependentes com incapacidade do que dependentes.');}
- else{if(rh.descontos!==false&&!num(rh.irsInd))a.push('Retenção de IRS a 0%: só com dispensa (art. 101.º-B do Código do IRS), que tem de estar escrita no recibo, ou se for uma empresa a faturar.');
-  if(rh.descontos===false&&rh.regime==='ind')a.push('Descontos desligados: no recibo verde, a retenção de IRS só é dispensada nos casos do art. 101.º-B do Código do IRS.');}
- return a;}
-
+const rhVigLocal=()=>(DB&&DB.config.rhVig)||[];
 /* ---------- ficha: situação, rendimentos e descontos ---------- */
 const optsRh=(l,v)=>l.map(([k,t])=>`<option value="${k}" ${String(v)===String(k)?'selected':''}>${esc(t)}</option>`).join('');
 const INCID=[['lei','Pela lei'],['sim','Tudo'],['nao','Nada']];
@@ -2285,9 +2296,6 @@ function htmlRh(e){const rh=rhDe(e),c=(e&&e.contrato)||{},g=rhCfg(),v=vigenciaEm
 function lerRh(f){const E=f.elements;const n=k=>E['rh_'+k].value.trim();const rub={};f.querySelectorAll('#secRh tr[data-k]').forEach(tr=>{const o={};tr.querySelectorAll('[data-r]').forEach(i=>o[i.dataset.r]=i.value.trim());const x={ss:o.ss,irs:o.irs};if(o.valor!==undefined)x.valor=num(o.valor);if(o.qtd!==undefined){x.qtd=numF(o.qtd);if(/\//.test(o.qtd))x.qtdTxt=o.qtd;else if(x.qtd)x.qtdTxt=o.qtd;}if(o.isento!==undefined)x.isento=num(o.isento);if(o.nome)x.nome=o.nome;rub[tr.dataset.k]=x;});
  const r=regime(E.rh_regime.value),tx=(v,p)=>v===''||num(v)===p?'':num(v);
  return{regime:r[0],descontos:n('descontos')==='1',fam:n('fam'),dep:Math.max(0,Math.floor(num(n('dep')))),depDef:Math.max(0,Math.floor(num(n('depDef')))),defic:n('defic')==='1',conjDef:n('conjDef')==='1',irsSup:num(n('irsSup'))||'',ssT:tx(n('ssT'),r[2]),ssE:tx(n('ssE'),r[3]),irsInd:num(n('irsInd')),ivaInd:num(n('ivaInd')),rub};}
-/* linhas do recibo a partir da ficha */
-function linhasDaFicha(rh,contrato,dias){const g=regime(rh.regime)[4],c=contrato||{};return RH_RUB.filter(x=>x[3]==='*'||x[3]===g).map(([k,n,un])=>{const x=(rh.rub||{})[k]||{};
- return{k,nome:x.nome||n,un,qtd:un==='mês'?1:un==='parte'?(num(x.qtd)||1):k==='alim'?dias:num(x.qtd),...(un==='parte'&&x.qtdTxt?{qtdTxt:x.qtdTxt}:{}),valor:k==='vb'?num(c.salario):k==='alim'?num(c.refeicao):num(x.valor),isento:num(x.isento),ss:x.ss||'lei',irs:x.irs||'lei'};});}
 const diasDoMes=m=>{const[a,b]=m.split('-').map(Number);return Math.min(22,diasUteis(m+'-01',m+'-'+String(new Date(a,b,0).getDate()).padStart(2,'0')).length);};
 function quadroCalc(r){const ln=(a,b,c)=>`<tr class="${c||''}"><td>${a}</td><td class="n">${fmtE(b)}</td></tr>`;if(r.g==='ind')return`<table class="t"><tbody>${ln('Valor dos serviços',r.iliq)}${r.iva?ln('IVA',r.iva):''}${r.irs?ln('Retenção de IRS',-r.irs):''}${ln('A pagar',r.liq,'tot')}</tbody></table>`;
  return`<table class="t"><tbody>${ln('Ilíquido',r.iliq)}${ln(`Segurança Social (${fmtN(r.txT)}% de ${fmtE(r.baseSS)})`,-r.ss)}${ln('IRS'+(r.m&&r.baseIRS?` (tabela ${r.m.tab}, sobre ${fmtE(r.baseIRS)})`:''),-r.irs)}${ln('Líquido a receber',r.liq,'tot')}${ln(`Custo do mês para a empresa, com ${fmtE(r.ssE)} de Segurança Social`,r.custo)}</tbody></table>`;}
@@ -2305,110 +2313,10 @@ function ligarRh(f){const sec=f.querySelector('#secRh');if(!sec)return;const E=f
  sec.addEventListener('input',calc);sec.addEventListener('change',calc);E.categoria.addEventListener('change',calc);E.horasSemana.addEventListener('input',calc);calc();}
 
 /* =========================================================
-   MÓDULO: Recibos de vencimento: cálculo do mês, conferência com o recibo da contabilidade e retificação (v8.33)
-   DB.recibosVenc[] = {id, entId, nome, mes, dataPag, forma, rh (cópia da ficha), vig (cópia das regras), horasSemana,
-     linhas:[{k,nome,un,qtd,valor,isento,ss,irs,rec}], rec:{ss,irs,outros,liq}, outrosDesc, outrosNome,
-     estado, motivo, pagar:'recibo'|'calculo', valorPagar, docId, hash, entradaNome, calc:{iliq,ss,irs,liq}}
-   linhas[].rec e rec.* = o que está escrito no recibo da contabilidade ('' = por preencher).
-   A Gestão Financeira lê docId, estado e valorPagar para avisar quando o valor lançado é outro.
-   Um só recibo por colaborador e mês; o pagamento nasce só do documento do Arquivo Digital, para nunca duplicar.
+   MÓDULO: regras dos recibos de vencimento por ano (Configurações)
+   A conferência dos recibos passou para a Gestão Financeira 1.46 (v8.35). DB.recibosVenc fica guardado, sem uso
+   aqui: a Gestão Financeira copia o que lá houver.
    ========================================================= */
-const recibosV=()=>(DB.recibosVenc=DB.recibosVenc||[]);const reciboV=id=>recibosV().find(r=>r.id===id);
-const mesLongo=m=>{const[a,b]=String(m||'').split('-');return a&&b?MESES_LONGOS[+b-1].toLowerCase()+' de '+a:'';};
-const EST_REC={rascunho:'Por conferir',certo:'Certo',retificar:'A retificar',aceite:'Aceite com diferenças'};const COR_REC={rascunho:'',certo:'b-Adjudicada',retificar:'b-Suspensa',aceite:'b-Emcurso'};
-const mesDoDocRec=d=>{const m=new RegExp('('+MESES.join('|')+')\\p{L}*\\.?\\s*(?:de\\s*)?(\\d{4})','iu').exec(d.descricao||'')||null;if(m){const i=MESES.findIndex(x=>normTxt(x)===normTxt(m[1]));if(i>=0)return m[2]+'-'+String(i+1).padStart(2,'0');}return mesDe(d.data);};
-const docsRecibo=()=>ARQ.documentos.filter(d=>d.tipo==='Recibo de vencimento'&&d.empresa==='MODIFICA');
-const entDoDocRec=d=>entPorNomeOuNif(d.colaborador||d.entidade,d.nif);
-const docDoRecibo=r=>r.docId?docArquivo(r.docId):null;
-/* o recibo enviado pela entrada ganha o n.º do Arquivo quando este o arquivar */
-function ligarRecibosDocs(){let n=0;for(const r of recibosV())if(!r.docId){const d=docsRecibo().find(d=>!recibosV().some(x=>x.docId===d.id)&&((r.hash&&d.hash===r.hash)||((entDoDocRec(d)||{}).id===r.entId&&mesDoDocRec(d)===r.mes)));if(d){r.docId=d.id;n++;}}for(const r of recibosV())if(r.docId&&recDoDoc(r,docArquivo(r.docId)))n++;if(n)persistir();return n;}
-/* v8.34: parcelas lidas pelo Arquivo Digital (doc.recibo) passam para a coluna “No recibo”, uma vez por documento e só onde está vazio */
-function recDoDoc(r,d){const x=d&&d.recibo;if(!x||r.estado!=='rascunho'||r.lidoDe===d.id)return false;const L=k=>r.linhas.find(l=>l.k===k);const vazio=!temRec(r.rec.ss)&&!temRec(r.rec.irs)&&!r.linhas.some(l=>temRec(l.rec));r.lidoDe=d.id;if(!vazio)return true;
- for(const k of['vb','alim'])if(L(k)&&x[k]!=null)L(k).rec=num(x[k]);if(L('alim')&&x.alimDias){L('alim').qtd=x.alimDias;delete L('alim').qtdTxt;r.diasLidos=x.alimDias;}for(const k of['ss','irs'])if(x[k]!=null)r.rec[k]=num(x[k]);if(!temRec(r.rec.liq)&&x.liquido!=null)r.rec.liq=num(x.liquido);guardarCalc(r);return true;}
-function calcDe(r){return calcRecibo({rh:r.rh,vig:r.vig,data:r.dataPag,forma:r.forma,linhas:r.linhas,outrosDesc:r.outrosDesc});}
-const temRec=v=>v!==''&&v!=null;const recCompleto=r=>temRec(r.rec.liq);
-function criarRecibo(entId,mes,doc){const e=entPorId(entId);if(!e)return null;const ja=recibosV().find(r=>r.entId===entId&&r.mes===mes);if(ja)return ja;const rh=JSON.parse(JSON.stringify(rhDe(e))),c=e.contrato||{};
- const dp=hoje();const r={id:uid(),entId,nome:e.nome,mes,dataPag:dp,forma:c.refeicaoForma||rhCfg().refeicaoForma,rh,vig:vigenciaEm(dp),horasSemana:c.horasSemana||40,linhas:linhasDaFicha(rh,c,diasDoMes(mes)).map(l=>({...l,rec:''})),rec:{ss:'',irs:'',outros:'',liq:doc?num(doc.total)||'':''},outrosDesc:0,outrosNome:'',estado:'rascunho',motivo:'',pagar:'recibo',valorPagar:null,docId:doc?doc.id:'',criadoEm:hoje()};
- recibosV().push(r);guardarCalc(r);return r;}
-function guardarCalc(r){const c=calcDe(r);r.calc={iliq:c.iliq,ss:c.ss,irs:c.irs,liq:c.liq};r.valorPagar=r.estado==='rascunho'?null:r.pagar==='calculo'?c.liq:num(r.rec.liq);r.alteradoEm=new Date().toISOString();return c;}
-
-/* ---------- conferência: o que não bate e porquê ---------- */
-/* que situação familiar daria o IRS do recibo */
-function situacoesComIRS(R,irs,r){const out=[];for(const defic of[r.rh.defic,!r.rh.defic])for(const[fam]of RH_FAM)for(let dep=0;dep<=5;dep++){const rh={...r.rh,fam,dep,depDef:0,defic,irsSup:''};if(irsMensal(R,rh,r.vig,r.dataPag).irs===Math.floor(irs+1e-6))out.push({fam,dep,defic});}return out;}
-const txtSit=s=>(!s.fam?'situação familiar por indicar':s.fam==='NC'?'não casado':s.fam==='C2'?'casado ou em união de facto, os dois com rendimentos':'casado ou em união de facto, só um com rendimentos')+', '+(num(s.dep)?num(s.dep)+(num(s.dep)===1?' dependente':' dependentes'):'sem dependentes')+(s.defic?', com incapacidade':'');
-function conferir(r,c){const F=[];const dif=(a,b)=>temRec(a)&&Math.abs(num(a)-b)>0.004;const lei=l=>[limiteRub(l.k,r.vig,r.rh,r.forma)];
- for(const l of c.L)if(dif(l.rec,l.total))F.push({k:l.k,t:l.nome,rec:num(l.rec),calc:l.total,p:l.k==='alim'&&num(l.valor)?`O recibo corresponde a ${fmtN(num(l.rec)/num(l.valor),2).replace(/,00$/,'')} dias de ${fmtE(num(l.valor))}; aqui estão ${fmtN(num(l.qtd),0)}.`:l.k==='vb'?'Confirme na ficha se o vencimento base é este.':'Confirme a quantidade e o valor.'});
- const linRec=c.L.filter(l=>temRec(l.rec)),todas=c.L.filter(l=>l.total||temRec(l.rec)).every(l=>temRec(l.rec));const iliqRec=todas&&linRec.length?r2(linRec.reduce((s,l)=>s+num(l.rec),0)):null;
- if(c.g==='dep'){if(dif(r.rec.ss,c.ss)){const x=num(r.rec.ss),vb=c.L.find(l=>l.k==='vb'),al=c.L.find(l=>l.k==='alim');let p='';const pr=(b,t)=>{if(!p&&Math.abs(r2(b*c.txT/100)-x)<0.011)p=t;};
-   if(!x)p='O recibo não desconta Segurança Social.';if(vb)pr(vb.total,`O recibo descontou só sobre o vencimento base. Falta a parte sujeita dos outros rendimentos (${fmtE(r2(c.baseSS-vb.sSS))}).`);pr(c.iliq,'O recibo descontou sobre o total ilíquido, incluindo partes isentas.');
-   if(!p&&al)pr(r2(c.baseSS-al.sSS),'O recibo não descontou sobre o subsídio de alimentação acima do limite isento.');if(!p)for(const q of RH_REGIMES)if(q[4]==='dep'&&q[2]!==c.txT&&Math.abs(r2(c.baseSS*q[2]/100)-x)<0.011){p=`O recibo usou a taxa de ${fmtN(q[2])}%, que é a de “${q[1]}”.`;break;}
-   F.push({k:'ss',t:'Segurança Social',rec:x,calc:c.ss,p:p||`O correto é ${fmtN(c.txT)}% de ${fmtE(c.baseSS)}.`});}
-  if(dif(r.rec.irs,c.irs)){const x=num(r.rec.irs);let p='';if(Math.abs(x-c.irs)<1&&c.m)p='A diferença é só de cêntimos: o IRS arredonda para o euro inferior.';else if(!c.irsAut.length){const s=situacoesComIRS(c.baseIRS,x,r);if(s.length)p=`O valor do recibo só dá certo com: ${s.slice(0,2).map(txtSit).join('; ou ')}. Na ficha está: ${txtSit(r.rh)}.`;}
-   if(!p&&x&&c.m&&!c.irsAut.length){const vb=c.L.find(l=>l.k==='vb');if(vb&&irsMensal(vb.total,r.rh,r.vig,r.dataPag).irs===x)p='O recibo calculou o IRS só sobre o vencimento base.';else if(irsMensal(c.iliq,r.rh,r.vig,r.dataPag).irs===x)p='O recibo calculou o IRS sobre o total ilíquido, incluindo partes isentas.';}
-   F.push({k:'irs',t:'IRS',rec:x,calc:c.irs,p:p||(c.m?`Pela tabela ${c.m.tab}: ${fmtE(c.baseIRS)} × ${fmtN(c.m.taxa)}% − ${fmtN(c.m.abater)}${c.m.porDep?' − '+fmtN(c.m.porDep)+' (dependentes)':''} = ${fmtN(c.m.bruto)}, que arredonda para ${fmtE(c.m.irs)}.`:'Os descontos estão desligados na ficha.')});}}
- else if(dif(r.rec.irs,c.irs))F.push({k:'irs',t:'Retenção de IRS',rec:num(r.rec.irs),calc:c.irs,p:`Na ficha a retenção é de ${fmtN(num(r.rh.irsInd))}%.`});
- if(dif(r.rec.outros,c.outros))F.push({k:'outros',t:'Outros descontos',rec:num(r.rec.outros),calc:c.outros,p:'Confirme de que desconto se trata.'});
- if(iliqRec!=null&&temRec(r.rec.liq)&&(c.g==='ind'||temRec(r.rec.ss))&&temRec(r.rec.irs)){const s=r2(iliqRec+(c.g==='ind'?c.iva:0)-(c.g==='ind'?0:num(r.rec.ss))-num(r.rec.irs)-num(r.rec.outros));if(Math.abs(s-num(r.rec.liq))>0.004)F.push({k:'soma',t:'Soma do próprio recibo',rec:num(r.rec.liq),calc:s,p:'As parcelas do recibo não dão o líquido que ele indica.'});}
- if(dif(r.rec.liq,c.liq))F.push({k:'liq',t:'Líquido a receber',rec:num(r.rec.liq),calc:c.liq,p:num(r.rec.liq)<c.liq?`O colaborador recebe menos ${fmtE(r2(c.liq-num(r.rec.liq)))} do que devia.`:`O colaborador recebe mais ${fmtE(r2(num(r.rec.liq)-c.liq))} do que devia.`});return F;}
-function textoRetificacao(r,F){const f=F.filter(x=>x.k!=='liq'),l=F.find(x=>x.k==='liq');return`Assunto: Retificação do recibo de vencimento de ${mesLongo(r.mes)} (${r.nome})\n\nBom dia,\n\nAo conferir o recibo de vencimento de ${mesLongo(r.mes)}, de ${r.nome}, encontrámos ${f.length===1?'uma diferença':'estas diferenças'}:\n\n${f.map(x=>`- ${x.t}: no recibo ${fmtE(x.rec)}; pelas nossas contas ${fmtE(x.calc)}. ${x.p}`).join('\n')}\n${l?`\nO líquido passaria de ${fmtE(l.rec)} para ${fmtE(l.calc)}.\n`:''}\nRegras usadas: ${r.vig.fonte}.\n\nPodem confirmar e, se for o caso, emitir o recibo corrigido?\n\nObrigado,`;}
-
-/* ---------- lista ---------- */
-function vRecibosVenc(){if(state.recId&&reciboV(state.recId))return vReciboVenc(reciboV(state.recId));if(Date.now()-ARQ.tentadoEm>120000&&!vRecibosVenc._lendo){vRecibosVenc._lendo=1;lerIndiceArquivo(false).finally(()=>{vRecibosVenc._lendo=0;if(state.view==='recibosvenc'&&!state.recId)render();});}ligarRecibosDocs();const pes=entidades().filter(ehPessoal).filter(e=>e.ativo!=='Não').sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
- const porConf=docsRecibo().filter(d=>!recibosV().some(r=>r.docId===d.id));const l=recibosV().slice().sort((a,b)=>b.mes.localeCompare(a.mes)||a.nome.localeCompare(b.nome,'pt'));
- return`<h1>Recibos de vencimento</h1><p class="sub">Calcula o recibo de cada mês pela ficha do colaborador e pelas regras em vigor na data do pagamento, e compara-o com o que a contabilidade emitiu. O recibo original nunca é alterado.</p>
- ${porConf.map(d=>{const e=entDoDocRec(d);return`<div class="aviso">Recibo de <b>${esc(d.colaborador||d.entidade||'?')}</b>, ${esc(mesLongo(mesDoDocRec(d)))}, líquido ${fmtE(num(d.total))}, por conferir. <a onclick="abrirAD('${esc(d.id)}')">ver o recibo</a>${e?` · <a onclick="conferirDocRec('${esc(d.id)}')"><b>conferir</b></a>`:' · crie primeiro a ficha do colaborador em Entidades'}</div>`;}).join('')}
- <div class="card"><div class="card-h"><h2>Novo recibo</h2></div><div class="filtros"><label>Colaborador<select id="rec_ent">${pes.map(e=>`<option value="${e.id}">${esc(e.nome)}</option>`).join('')}</select></label><label>Mês<input type="month" id="rec_mes" value="${hoje().slice(0,7)}"></label><button class="btn" onclick="novoReciboVenc()">Calcular</button></div></div>
- <div class="card"><h2>Recibos</h2>${l.length?`<div class="rolar"><table class="t"><thead><tr><th>Mês</th><th>Colaborador</th><th class="n">Líquido no recibo</th><th class="n">Líquido calculado</th><th class="n">Diferença</th><th>Estado</th><th class="n">A pagar</th><th></th></tr></thead><tbody>${l.map(r=>{const c=calcDe(r),d=recCompleto(r)?r2(num(r.rec.liq)-c.liq):null;return`<tr class="cl" onclick="abrirReciboVenc('${r.id}')"><td>${esc(mesLongo(r.mes))}</td><td><b>${esc(r.nome)}</b></td><td class="n">${recCompleto(r)?fmtE(num(r.rec.liq)):'<span class="sub">por receber</span>'}</td><td class="n">${fmtE(c.liq)}</td><td class="n ${d?'neg':''}">${d==null?'':fmtE(d)}</td><td><span class="badge ${COR_REC[r.estado]}">${EST_REC[r.estado]}</span></td><td class="n">${r.valorPagar==null?'':fmtE(r.valorPagar)}</td><td class="acao"><a>abrir</a></td></tr>`;}).join('')}</tbody></table></div>`:vazio('Ainda não há recibos calculados.')}</div>`;}
-function abrirReciboVenc(id){state.recId=id;state.view='recibosvenc';render();window.scrollTo(0,0);}
-function novoReciboVenc(){const e=document.getElementById('rec_ent').value,m=document.getElementById('rec_mes').value;if(!e||!m)return alert('Escolha o colaborador e o mês.');const r=criarRecibo(e,m);persistir();abrirReciboVenc(r.id);}
-function conferirDocRec(id){const d=docArquivo(id),e=entDoDocRec(d);const r=criarRecibo(e.id,mesDoDocRec(d),d);if(!r.docId||!recCompleto(r))r.docId=d.id;if(!recCompleto(r))r.rec.liq=num(d.total)||'';recDoDoc(r,d);persistir();abrirReciboVenc(r.id);}
-
-/* ---------- um recibo ---------- */
-const difTxt=(a,b)=>!temRec(a)?'':Math.abs(num(a)-b)<0.005?'<span class="pos">✓</span>':`<span class="neg">✗ ${fmtE(r2(num(a)-b))}</span>`;
-function vReciboVenc(r){const c=calcDe(r),fech=r.estado!=='rascunho',dis=fech?'disabled':'';const g=c.g;const d=docDoRecibo(r);const inp=(p,v,o)=>`<input ${dis} data-p="${p}" inputmode="decimal" value="${temRec(v)?esc(fmtInput(v)):''}" ${o||''}>`;
- return`<a class="voltar" onclick="state.recId='';render()">← Recibos de vencimento</a><div class="card-h"><h1>${esc(r.nome)} · ${esc(mesLongo(r.mes))}</h1><span class="badge ${COR_REC[r.estado]}">${EST_REC[r.estado]}</span></div>
- <div class="card"><div class="filtros"><label>Data do pagamento<input type="date" ${dis} data-p="dataPag" value="${r.dataPag}"></label>${g==='dep'?`<label>Alimentação paga em<select ${dis} data-p="forma"><option value="cartão" ${r.forma!=='dinheiro'?'selected':''}>cartão</option><option value="dinheiro" ${r.forma==='dinheiro'?'selected':''}>dinheiro</option></select></label>`:''}
- <span style="flex:1"></span>${d?`<a onclick="abrirAD('${esc(d.id)}')">Ver o recibo da contabilidade</a> · `:''}<a onclick="formEntidade('${r.entId}')">Ficha do colaborador</a>${fech?'':` · <a onclick="recDaFicha('${r.id}')">Atualizar pela ficha</a>`}</div>
- <p class="sub">${esc(regime(r.rh.regime)[1])}${g==='dep'?' · '+esc(txtSit(r.rh)):''} · ${r.rh.descontos===false?'<b class="neg">descontos desligados</b>':'descontos ligados'}</p>
- <div class="rolar"><table class="t recib" id="recTab"><thead><tr><th>Rendimento</th><th>Quantidade</th><th class="n">Valor</th><th class="n">Calculado</th>${g==='dep'?'<th class="n">Sujeito a Seg. Social</th>':''}<th class="n">Sujeito a IRS</th><th class="n">No recibo</th><th></th></tr></thead><tbody>
- ${c.L.map((l,i)=>`<tr class="${l.total||temRec(l.rec)?'':'zero'}"><td>${esc(l.nome)}${l.k==='alim'||RUBO(l.k).exc?`<div class="sub">isento até ${fmtE(limiteRub(l.k,r.vig,r.rh,r.forma))} por ${l.k==='km'?'km':'dia'}</div>`:''}</td><td>${inp('l.'+i+'.qtd',l.qtdTxt||l.qtd)} <span class="sub">${l.un}</span></td><td class="n">${inp('l.'+i+'.valor',l.valor||'')}</td><td class="n" data-c="t${i}">${fmtE(l.total)}</td>${g==='dep'?`<td class="n" data-c="s${i}">${fmtE(l.sSS)}</td>`:''}<td class="n" data-c="i${i}">${fmtE(l.sIRS)}</td><td class="n">${inp('l.'+i+'.rec',l.rec)}</td><td data-c="d${i}">${l.total||temRec(l.rec)?difTxt(l.rec,l.total):''}</td></tr>`).join('')}
- <tr class="tot"><td colspan="3">Total ilíquido</td><td class="n" data-c="iliq"></td>${g==='dep'?'<td class="n" data-c="bss"></td>':''}<td class="n" data-c="birs"></td><td></td><td></td></tr>
- ${g==='ind'?`<tr><td colspan="3">IVA</td><td class="n" data-c="iva"></td><td></td><td></td><td></td></tr>`:`<tr><td colspan="3">Segurança Social <span class="sub" data-c="txss"></span></td><td class="n" data-c="ss"></td><td></td><td></td><td class="n">${inp('r.ss',r.rec.ss)}</td><td data-c="dss"></td></tr>`}
- <tr><td colspan="3">IRS <span class="sub" data-c="txirs"></span></td><td class="n" data-c="irs"></td>${g==='dep'?'<td></td>':''}<td></td><td class="n">${inp('r.irs',r.rec.irs)}</td><td data-c="dirs"></td></tr>
- <tr><td colspan="2">Outros descontos <input class="txt" ${dis} data-p="outrosNome" placeholder="adiantamento, penhora…" value="${esc(r.outrosNome||'')}"></td><td class="n">${inp('outrosDesc',r.outrosDesc||'')}</td><td class="n" data-c="out"></td>${g==='dep'?'<td></td>':''}<td></td><td class="n">${inp('r.outros',r.rec.outros)}</td><td data-c="dout"></td></tr>
- <tr class="tot"><td colspan="3">Líquido a receber</td><td class="n" data-c="liq"></td>${g==='dep'?'<td></td>':''}<td></td><td class="n">${inp('r.liq',r.rec.liq)}</td><td data-c="dliq"></td></tr></tbody></table></div>
- <p class="sub">Regras: ${esc(r.vig.fonte)}, em vigor desde ${fmtData(r.vig.de)}.<span data-c="custo"></span></p></div><div id="recConf"></div>`;}
-/* só atualiza as contas, para não perder o campo onde se está a escrever */
-function recMostra(){const r=reciboV(state.recId),t=document.getElementById('recTab');if(!r||!t)return;const c=calcDe(r);const S=(k,h)=>document.querySelectorAll(`[data-c="${k}"]`).forEach(x=>x.innerHTML=h);
- c.L.forEach((l,i)=>{S('t'+i,fmtE(l.total));S('s'+i,fmtE(l.sSS));S('i'+i,fmtE(l.sIRS));S('d'+i,l.total||temRec(l.rec)?difTxt(l.rec,l.total):'');});
- S('iliq',fmtE(c.iliq));S('bss',fmtE(c.baseSS));S('birs',fmtE(c.baseIRS));S('iva',fmtE(c.iva));S('ss',fmtE(c.ss));S('irs',fmtE(c.irs));S('out',fmtE(c.outros));S('liq',fmtE(c.liq));S('dss',difTxt(r.rec.ss,c.ss));S('dirs',difTxt(r.rec.irs,c.irs));S('dout',difTxt(r.rec.outros,c.outros));S('dliq',difTxt(r.rec.liq,c.liq));
- S('txss',c.g==='dep'?`${fmtN(c.txT)}% de ${fmtE(c.baseSS)}`:'');S('txirs',c.m&&c.baseIRS?`tabela ${c.m.tab}: ${fmtN(c.m.taxa)}% − ${fmtN(c.m.abater)}${c.m.porDep?' − '+fmtN(c.m.porDep)+' por dependentes':''}${c.m.red?', a metade (novembro de 2026)':''}${c.irsAut.length?'; à parte: '+c.irsAut.map(([n,v])=>esc(n)+' '+fmtE(v)).join(', '):''}`:c.g==='ind'?fmtN(num(r.rh.irsInd))+'%':'');
- S('custo',c.g==='dep'?` Custo do mês para a empresa: ${fmtE(c.custo)}, com ${fmtE(c.ssE)} de Segurança Social da empresa.`:'');document.getElementById('recConf').innerHTML=cartaoConferencia(r,c);}
-function cartaoConferencia(r,c){const F=conferir(r,c),lei=avisosLei({rh:r.rh,vig:r.vig,data:r.dataPag,forma:r.forma,linhas:r.linhas.filter(l=>num(l.valor)&&num(l.qtd)),horasSemana:r.horasSemana});const id=r.id,fech=r.estado!=='rascunho',d=docDoRecibo(r);
- const semDados=c.g==='dep'&&recCompleto(r)&&(!temRec(r.rec.ss)||!temRec(r.rec.irs));
- return`${lei.length?`<div class="aviso">${lei.map(a=>`<div>⚠ ${esc(a)}</div>`).join('')}</div>`:''}<div class="card"><h2>Conferência</h2>${r.diasLidos&&r.estado==='rascunho'?`<p class="sub">Valores lidos do recibo no Arquivo Digital. Confirme que foram ${fmtN(r.diasLidos,0)} dias de alimentação.</p>`:''}
- ${!recCompleto(r)?'<p>Escreva na coluna “No recibo” os valores do recibo da contabilidade para os comparar.</p>':F.length?`<table class="t"><thead><tr><th>O que não bate</th><th class="n">No recibo</th><th class="n">Devia ser</th><th>Porquê</th></tr></thead><tbody>${F.map(x=>`<tr><td><b>${esc(x.t)}</b></td><td class="n neg">${fmtE(x.rec)}</td><td class="n pos">${fmtE(x.calc)}</td><td>${esc(x.p)}</td></tr>`).join('')}</tbody></table>`:semDados?'<p>O líquido bate certo. Preencha também a Segurança Social e o IRS do recibo para confirmar tudo.</p>':'<p class="pos"><b>✓ O recibo da contabilidade está certo.</b></p>'}
- ${fech?`<p>${r.estado==='retificar'?'Pedida a retificação. ':''}Valor a pagar: <b>${fmtE(r.valorPagar)}</b>${r.motivo?' · '+esc(r.motivo):''}</p>`:''}
- <div class="filtros">${!recCompleto(r)?'':fech?`${r.estado==='retificar'?`<button class="btn" onclick="recCorrigido('${id}')">Recebi o recibo corrigido</button>`:''}<button class="btn sec" onclick="recEstado('${id}','rascunho')">Reabrir</button>`:F.length?`<button class="btn" onclick="recEstado('${id}','retificar')">Pedir retificação e pagar ${fmtE(c.liq)}</button><button class="btn sec" onclick="recEstado('${id}','aceite')">Aceitar o recibo como está</button>`:semDados?'':`<button class="btn" onclick="recEstado('${id}','certo')">Marcar como certo</button>`}
- ${F.length?`<button class="btn sec" onclick="recTexto('${id}')">Texto para a contabilidade</button>`:''}${fech?'':`<span style="flex:1"></span><button class="btn perigo" onclick="recApagar('${id}')">Apagar</button>`}</div><textarea id="recTxt" rows="14" style="display:none;width:100%"></textarea></div>
- <div class="card"><h2>Pagamento</h2>${d?`<p>O recibo está no Arquivo Digital (${esc(d.id)}) e já segue para a lista a pagar da Gestão Financeira, com ${fmtE(num(d.total))}.${r.valorPagar!=null&&Math.abs(r.valorPagar-num(d.total))>0.004?` <b>O valor conferido é ${fmtE(r.valorPagar)}</b>: a Gestão Financeira avisa e deixa atualizar.`:''}</p>`:r.entradaNome?'<p>O recibo foi enviado para o Arquivo Digital. Aparece na lista a pagar quando for arquivado.</p>':`<p>Junte o recibo da contabilidade para o lançar para pagamento. Vai para o Arquivo Digital e daí para a Gestão Financeira.</p>${fech?`<label class="campo"><span>Recibo (PDF ou foto)</span><input type="file" accept="application/pdf,image/*" onchange="recLancar('${id}',this)"></label>`:'<p class="sub">Confira primeiro o recibo.</p>'}`}</div>`;}
-document.addEventListener('change',ev=>{const el=ev.target,p=el.dataset&&el.dataset.p;if(!p||state.view!=='recibosvenc')return;const r=reciboV(state.recId);if(!r||r.estado!=='rascunho')return;const v=el.value.trim(),q=p.split('.');
- if(q[0]==='l'){const l=r.linhas[+q[1]];if(q[2]==='qtd'){l.qtd=numF(v);if(/\//.test(v))l.qtdTxt=v;else delete l.qtdTxt;}else l[q[2]]=v===''&&q[2]==='rec'?'':num(v);}else if(q[0]==='r')r.rec[q[1]]=v===''?'':num(v);
- else if(p==='dataPag'){if(!v){el.value=r.dataPag;return;}r.dataPag=v;r.vig=vigenciaEm(v);}else if(p==='outrosDesc')r.outrosDesc=num(v);else r[p]=v;
- guardarCalc(r);persistir();if(p==='dataPag'||p==='forma')render();recMostra();});
-function recDaFicha(id){const r=reciboV(id),e=entPorId(r.entId);if(!e)return alert('A ficha deste colaborador já não existe.');const ant=r.linhas;r.rh=JSON.parse(JSON.stringify(rhDe(e)));r.nome=e.nome;const c=e.contrato||{};r.forma=c.refeicaoForma||r.forma;r.horasSemana=c.horasSemana||40;r.vig=vigenciaEm(r.dataPag);const al=ant.find(l=>l.k==='alim');
- r.linhas=linhasDaFicha(r.rh,c,al?num(al.qtd):diasDoMes(r.mes)).map(l=>({...l,rec:(ant.find(x=>x.k===l.k)||{rec:''}).rec}));guardarCalc(r);persistir();render();}
-function recEstado(id,est){const r=reciboV(id);let motivo='';if(est==='aceite'){motivo=prompt('Porque aceita o recibo com diferenças?',r.motivo||'');if(motivo==null)return;if(!motivo.trim())return alert('Escreva o motivo, para ficar registado.');}
- r.estado=est;r.motivo=motivo.trim();r.pagar=est==='retificar'?'calculo':'recibo';guardarCalc(r);persistir();render();if(est==='retificar')setTimeout(()=>recTexto(id),30);}
-/* o recibo novo confere-se de raiz; os valores do anterior ficam no histórico */
-function recCorrigido(id){const r=reciboV(id);r.historico=(r.historico||[]).concat([{em:hoje(),rec:{...r.rec},linhas:r.linhas.map(l=>[l.nome,l.rec]),docId:r.docId}]);r.rec={ss:'',irs:'',outros:'',liq:''};r.linhas.forEach(l=>l.rec='');r.estado='rascunho';guardarCalc(r);persistir();render();}
-function recTexto(id){const r=reciboV(id),t=document.getElementById('recTxt');t.value=textoRetificacao(r,conferir(r,calcDe(r)));t.style.display='';t.focus();t.select();if(navigator.clipboard)navigator.clipboard.writeText(t.value).then(()=>aviso('Texto copiado. Cole-o no e-mail para a contabilidade.'),()=>{});}
-function recApagar(id){const r=reciboV(id);if(!confirm(`Apagar o cálculo de ${mesLongo(r.mes)} de ${r.nome}? O recibo original fica no Arquivo Digital.`))return;DB.recibosVenc=recibosV().filter(x=>x!==r);state.recId='';persistir();render();}
-async function recLancar(id,inp){const r=reciboV(id),e=entPorId(r.entId),f=inp.files&&inp.files[0];if(!f||r.entradaNome||r.docId)return;if(!(entradaHandle&&await permissao(entradaHandle,true)))return alert('Ligue a pasta _DIGITALIZAR AQUI em Configurações.');
- await lerIndiceArquivo(true);if(ligarRecibosDocs()&&r.docId){render();return alert('Este recibo já está no Arquivo Digital ('+r.docId+'). Não o lancei outra vez.');}
- try{const m=await anexarViaEntrada({docs:[]},f,'Recibo de vencimento',null,'RECIBO_VENCIMENTO');r.entradaNome=m.entradaNome;r.hash=m.hash||'';
-  await escreverSidecar(m.entradaNome,{validado:true,tipo:'Recibo de vencimento',data:hoje(),base:null,iva:0,total:r.valorPagar,nif:soNif((e&&e.nif)||''),numero:'',entidade:r.nome,papel:'colaborador',descricao:MESES_LONGOS[+r.mes.slice(5)-1]+' '+r.mes.slice(0,4),obra:'',pagamento:{estado:'por-pagar'},reciboId:r.id});persistir();render();aviso('Recibo enviado para o Arquivo Digital, com '+fmtE(r.valorPagar)+' a pagar.');}catch(x){alert(x.message);}}
-
 /* ---------- regras por vigência (Configurações) ---------- */
 const CAMPOS_VIG=[['smn','Salário mínimo nacional (€)'],['ias','IAS (€)'],['refD','Alimentação isenta em dinheiro (€/dia)'],['refC','Alimentação isenta em cartão (€/dia)'],['km','Viatura própria isenta (€/km)'],['ajT','Ajudas de custo isentas, trabalhadores (€/dia)'],['ajG','Ajudas de custo isentas, gerentes (€/dia)'],['depDef1','Dependente com incapacidade, não casado ou único titular (€)'],['depDef2','Dependente com incapacidade, dois titulares (€)'],['conjDef','Cônjuge com incapacidade (€)']];
 const NOME_TAB={I:'I · não casado sem dependentes, ou casado dois titulares',II:'II · não casado com dependentes',III:'III · casado único titular',IV:'IV · com incapacidade, sem dependentes',V:'V · com incapacidade, não casado com dependentes',VI:'VI · com incapacidade, casado dois titulares com dependentes',VII:'VII · com incapacidade, casado único titular'};
