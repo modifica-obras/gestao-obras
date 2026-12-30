@@ -210,7 +210,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.33';
+const VERSAO_APP='8.34';
 /* cores: despesa com documento (fatura) a vermelho; mão de obra e valores sem documento ficam sem cor */
 const corCusto=c=>c.pontoId||c.origem==='registo de ponto'||c.semDocumento?'':'fat';
 /* =========================================================
@@ -2321,7 +2321,10 @@ const docsRecibo=()=>ARQ.documentos.filter(d=>d.tipo==='Recibo de vencimento'&&d
 const entDoDocRec=d=>entPorNomeOuNif(d.colaborador||d.entidade,d.nif);
 const docDoRecibo=r=>r.docId?docArquivo(r.docId):null;
 /* o recibo enviado pela entrada ganha o n.º do Arquivo quando este o arquivar */
-function ligarRecibosDocs(){let n=0;for(const r of recibosV())if(!r.docId){const d=docsRecibo().find(d=>!recibosV().some(x=>x.docId===d.id)&&((r.hash&&d.hash===r.hash)||((entDoDocRec(d)||{}).id===r.entId&&mesDoDocRec(d)===r.mes)));if(d){r.docId=d.id;n++;}}if(n)persistir();return n;}
+function ligarRecibosDocs(){let n=0;for(const r of recibosV())if(!r.docId){const d=docsRecibo().find(d=>!recibosV().some(x=>x.docId===d.id)&&((r.hash&&d.hash===r.hash)||((entDoDocRec(d)||{}).id===r.entId&&mesDoDocRec(d)===r.mes)));if(d){r.docId=d.id;n++;}}for(const r of recibosV())if(r.docId&&recDoDoc(r,docArquivo(r.docId)))n++;if(n)persistir();return n;}
+/* v8.34: parcelas lidas pelo Arquivo Digital (doc.recibo) passam para a coluna “No recibo”, uma vez por documento e só onde está vazio */
+function recDoDoc(r,d){const x=d&&d.recibo;if(!x||r.estado!=='rascunho'||r.lidoDe===d.id)return false;const L=k=>r.linhas.find(l=>l.k===k);const vazio=!temRec(r.rec.ss)&&!temRec(r.rec.irs)&&!r.linhas.some(l=>temRec(l.rec));r.lidoDe=d.id;if(!vazio)return true;
+ for(const k of['vb','alim'])if(L(k)&&x[k]!=null)L(k).rec=num(x[k]);if(L('alim')&&x.alimDias){L('alim').qtd=x.alimDias;delete L('alim').qtdTxt;r.diasLidos=x.alimDias;}for(const k of['ss','irs'])if(x[k]!=null)r.rec[k]=num(x[k]);if(!temRec(r.rec.liq)&&x.liquido!=null)r.rec.liq=num(x.liquido);guardarCalc(r);return true;}
 function calcDe(r){return calcRecibo({rh:r.rh,vig:r.vig,data:r.dataPag,forma:r.forma,linhas:r.linhas,outrosDesc:r.outrosDesc});}
 const temRec=v=>v!==''&&v!=null;const recCompleto=r=>temRec(r.rec.liq);
 function criarRecibo(entId,mes,doc){const e=entPorId(entId);if(!e)return null;const ja=recibosV().find(r=>r.entId===entId&&r.mes===mes);if(ja)return ja;const rh=JSON.parse(JSON.stringify(rhDe(e))),c=e.contrato||{};
@@ -2358,7 +2361,7 @@ function vRecibosVenc(){if(state.recId&&reciboV(state.recId))return vReciboVenc(
  <div class="card"><h2>Recibos</h2>${l.length?`<div class="rolar"><table class="t"><thead><tr><th>Mês</th><th>Colaborador</th><th class="n">Líquido no recibo</th><th class="n">Líquido calculado</th><th class="n">Diferença</th><th>Estado</th><th class="n">A pagar</th><th></th></tr></thead><tbody>${l.map(r=>{const c=calcDe(r),d=recCompleto(r)?r2(num(r.rec.liq)-c.liq):null;return`<tr class="cl" onclick="abrirReciboVenc('${r.id}')"><td>${esc(mesLongo(r.mes))}</td><td><b>${esc(r.nome)}</b></td><td class="n">${recCompleto(r)?fmtE(num(r.rec.liq)):'<span class="sub">por receber</span>'}</td><td class="n">${fmtE(c.liq)}</td><td class="n ${d?'neg':''}">${d==null?'':fmtE(d)}</td><td><span class="badge ${COR_REC[r.estado]}">${EST_REC[r.estado]}</span></td><td class="n">${r.valorPagar==null?'':fmtE(r.valorPagar)}</td><td class="acao"><a>abrir</a></td></tr>`;}).join('')}</tbody></table></div>`:vazio('Ainda não há recibos calculados.')}</div>`;}
 function abrirReciboVenc(id){state.recId=id;state.view='recibosvenc';render();window.scrollTo(0,0);}
 function novoReciboVenc(){const e=document.getElementById('rec_ent').value,m=document.getElementById('rec_mes').value;if(!e||!m)return alert('Escolha o colaborador e o mês.');const r=criarRecibo(e,m);persistir();abrirReciboVenc(r.id);}
-function conferirDocRec(id){const d=docArquivo(id),e=entDoDocRec(d);const r=criarRecibo(e.id,mesDoDocRec(d),d);if(!r.docId)r.docId=d.id;if(!recCompleto(r))r.rec.liq=num(d.total)||'';persistir();abrirReciboVenc(r.id);}
+function conferirDocRec(id){const d=docArquivo(id),e=entDoDocRec(d);const r=criarRecibo(e.id,mesDoDocRec(d),d);if(!r.docId||!recCompleto(r))r.docId=d.id;if(!recCompleto(r))r.rec.liq=num(d.total)||'';recDoDoc(r,d);persistir();abrirReciboVenc(r.id);}
 
 /* ---------- um recibo ---------- */
 const difTxt=(a,b)=>!temRec(a)?'':Math.abs(num(a)-b)<0.005?'<span class="pos">✓</span>':`<span class="neg">✗ ${fmtE(r2(num(a)-b))}</span>`;
@@ -2383,7 +2386,7 @@ function recMostra(){const r=reciboV(state.recId),t=document.getElementById('rec
  S('custo',c.g==='dep'?` Custo do mês para a empresa: ${fmtE(c.custo)}, com ${fmtE(c.ssE)} de Segurança Social da empresa.`:'');document.getElementById('recConf').innerHTML=cartaoConferencia(r,c);}
 function cartaoConferencia(r,c){const F=conferir(r,c),lei=avisosLei({rh:r.rh,vig:r.vig,data:r.dataPag,forma:r.forma,linhas:r.linhas.filter(l=>num(l.valor)&&num(l.qtd)),horasSemana:r.horasSemana});const id=r.id,fech=r.estado!=='rascunho',d=docDoRecibo(r);
  const semDados=c.g==='dep'&&recCompleto(r)&&(!temRec(r.rec.ss)||!temRec(r.rec.irs));
- return`${lei.length?`<div class="aviso">${lei.map(a=>`<div>⚠ ${esc(a)}</div>`).join('')}</div>`:''}<div class="card"><h2>Conferência</h2>
+ return`${lei.length?`<div class="aviso">${lei.map(a=>`<div>⚠ ${esc(a)}</div>`).join('')}</div>`:''}<div class="card"><h2>Conferência</h2>${r.diasLidos&&r.estado==='rascunho'?`<p class="sub">Valores lidos do recibo no Arquivo Digital. Confirme que foram ${fmtN(r.diasLidos,0)} dias de alimentação.</p>`:''}
  ${!recCompleto(r)?'<p>Escreva na coluna “No recibo” os valores do recibo da contabilidade para os comparar.</p>':F.length?`<table class="t"><thead><tr><th>O que não bate</th><th class="n">No recibo</th><th class="n">Devia ser</th><th>Porquê</th></tr></thead><tbody>${F.map(x=>`<tr><td><b>${esc(x.t)}</b></td><td class="n neg">${fmtE(x.rec)}</td><td class="n pos">${fmtE(x.calc)}</td><td>${esc(x.p)}</td></tr>`).join('')}</tbody></table>`:semDados?'<p>O líquido bate certo. Preencha também a Segurança Social e o IRS do recibo para confirmar tudo.</p>':'<p class="pos"><b>✓ O recibo da contabilidade está certo.</b></p>'}
  ${fech?`<p>${r.estado==='retificar'?'Pedida a retificação. ':''}Valor a pagar: <b>${fmtE(r.valorPagar)}</b>${r.motivo?' · '+esc(r.motivo):''}</p>`:''}
  <div class="filtros">${!recCompleto(r)?'':fech?`${r.estado==='retificar'?`<button class="btn" onclick="recCorrigido('${id}')">Recebi o recibo corrigido</button>`:''}<button class="btn sec" onclick="recEstado('${id}','rascunho')">Reabrir</button>`:F.length?`<button class="btn" onclick="recEstado('${id}','retificar')">Pedir retificação e pagar ${fmtE(c.liq)}</button><button class="btn sec" onclick="recEstado('${id}','aceite')">Aceitar o recibo como está</button>`:semDados?'':`<button class="btn" onclick="recEstado('${id}','certo')">Marcar como certo</button>`}
