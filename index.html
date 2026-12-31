@@ -78,6 +78,9 @@ tr.anul td{opacity:.55;text-decoration:line-through}tr.inativo td{opacity:.5}inp
 .lp{display:grid;grid-template-columns:1.6fr 1fr 1.2fr .5fr 1.6fr auto;gap:6px;align-items:center;padding:6px 4px;border-bottom:1px solid #eef0f2}.lp:not(.on){opacity:.65}.lp .sub{font-size:11px}
 @media(max-width:760px){.lp{grid-template-columns:1fr 1fr}.lp-n{grid-column:1/-1}.lp-o{grid-column:1/-1}}
 table.ponto td,table.ponto th{padding:3px 4px;font-size:12px;min-width:22px}table.ponto td{cursor:pointer}table.ponto .fds{background:#f3f1ea}table.ponto .fer{background:#fde8e6}.aviso-ponto{border-left:4px solid #e2652b;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.eq-cx{border:1px solid var(--ln);border-radius:10px;padding:10px 12px;margin-top:14px}.eq-cx.on{border-color:#7aa7e8;background:#f7faff}.eq-talvez{color:#9a5b00;font-size:12px;font-weight:600}.eq-ab td{opacity:.55}
+.eq-l{display:grid;grid-template-columns:2.2fr 1.4fr 1.1fr .5fr .9fr 1.5fr auto;gap:6px;align-items:center;margin-bottom:6px}.eq-l>*{min-width:0;width:100%}.eq-l .q-x{cursor:pointer;color:var(--neg);width:auto;padding:4px}
+.rolo{overflow-x:auto}@media(max-width:760px){.eq-l{grid-template-columns:1fr 1fr;border-bottom:1px solid var(--ln);padding-bottom:8px}.eq-l .q-desc,.eq-l .q-dest{grid-column:1/-1}}
 table.ponto .prev{color:#8a6d1f;font-style:italic}
 .chkfer label{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:14px}.chkfer input{margin-top:3px}
 .pessoa{border:1px solid #e3e6ea;border-radius:8px;padding:8px 10px;margin-bottom:6px}.pessoa.on{border-color:#2f6db5;background:#f3f8fe}.p-op{display:flex;gap:6px;margin-top:6px}.pessoa:not(.on) .p-op{display:none}
@@ -212,7 +215,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.40';
+const VERSAO_APP='8.41';
 /* cores: despesa com documento (fatura) a vermelho; mão de obra e valores sem documento ficam sem cor */
 const corCusto=c=>c.pontoId||c.origem==='registo de ponto'||c.semDocumento?'':'fat';
 /* =========================================================
@@ -264,7 +267,7 @@ const idb={db:null,
 /* ---------- base de dados ---------- */
 function novaBD(){return{versao:1,config:{empresa:'',padraoCodigo:'OM_{nnn}',numeracaoAnual:'Não',estruturaPastas:null,pastaObrasCaminho:'',baseRateio:'custos',categorias:CAT_PADRAO.slice(),catEncargos:CAT_ENC_PADRAO.slice()},obras:[],custos:[],autos:[],encargos:[],trabalhadores:[],orcamentos:[]};}
 function normalizar(d){const n=novaBD();d=d&&typeof d==='object'?d:{};const r=Object.assign(n,d);r.config=Object.assign(novaBD().config,d.config||{});
- ['obras','custos','autos','encargos','trabalhadores','orcamentos','entidades','emitidos','liquidacoes','ponto','ferias','recibosVenc'].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[];});if(!r.clientesSaft||typeof r.clientesSaft!=='object')r.clientesSaft={};r.orcamentos.forEach(o=>{o.docs=o.docs||[];});
+ ['obras','custos','autos','encargos','trabalhadores','orcamentos','entidades','emitidos','liquidacoes','ponto','ferias','recibosVenc','equipamentos'].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[];});if(!r.clientesSaft||typeof r.clientesSaft!=='object')r.clientesSaft={};r.orcamentos.forEach(o=>{o.docs=o.docs||[];});
  [...r.obras,...r.orcamentos].forEach(o=>{try{resolverPapeis(o,r.entidades);}catch(e){console.warn('papéis',e);}});
  if(Array.isArray(r.config.estruturaPastas)&&!r.config.estruturaPastas.some(x=>x.includes('\\')))r.config.estruturaPastas=null;
  if(Array.isArray(r.config.estruturaOrc)&&!r.config.estruturaOrc.some(x=>/Atual/.test(x)))r.config.estruturaOrc=null;
@@ -370,7 +373,7 @@ async function usarLocal(){modo='local';await idb.put('kv','modo','local');const
 function arrancar(){render();if(!window.__syncXDAgendado){window.__syncXDAgendado=1;verificarLinkPonto();if(typeof agendarSyncXD==='function')agendarSyncXD();}estadoGrav(ultimoEstado||'Dados carregados');if(entradaHandle)lerFila(false).then(ok=>{if(ok)render();});}
 
 /* ---------- navegação ---------- */
-function render(){const np=entradaHandle?pendentes().length:0;const nav=[['painel','Painel'],['entrada','Caixa de entrada'+(np?` <span class="cont">${np}</span>`:'')],['orcamentos','Orçamentos'],['obras','Obras'],['contas','Contas correntes'],['custos','Custos'],['entidades','Clientes e entidades'],['procurar','Procurar'],['ponto','Registo de ponto'],['config','Configurações']];
+function render(){const np=entradaHandle?pendentes().length:0;const nav=[['painel','Painel'],['entrada','Caixa de entrada'+(np?` <span class="cont">${np}</span>`:'')],['orcamentos','Orçamentos'],['obras','Obras'],['contas','Contas correntes'],['custos','Custos'],['entidades','Clientes e entidades'],['procurar','Procurar'],['ponto','Registo de ponto'],['equipamentos','Máquinas e equipamentos'+((DB.equipamentos||[]).some(e=>e.confirmado===false)?` <span class="cont">${DB.equipamentos.filter(e=>e.confirmado===false).length}</span>`:'')],['config','Configurações']];
  const atual=state.view==='conta'?'contas':state.view==='docsxd'?'config':state.view==='obra'?'obras':state.view==='orcamento'?'orcamentos':state.view;
  const titulo=(nav.find(n=>n[0]===atual)||['','Gestão de Obras'])[1].replace(/<[^>]+>/g,'').replace(/\d+$/,'').trim();
  document.getElementById('app').innerHTML=`<div class="layout"><header class="topo"><a class="menu" onclick="document.body.classList.toggle('menu-aberto')">☰</a><b>${esc(titulo)}</b>${np?`<a class="cont" onclick="ir('entrada')">${np}</a>`:''}</header>
@@ -3849,6 +3852,164 @@ const CCL={un:'obra',uns:'obras',semUn:'Sem obra indicada',
 /* obra de um documento; uma nota de crédito sem obra segue a da fatura que corrige */
 function obraDe(d){return obraDoDoc(d)||(d.refs||[]).map(docPorNum).filter(f=>f&&f!==d).map(obraDoDoc).find(Boolean)||'';}
 function dataRecGF(d){const ns=new Set([d.numero,...emitidos().filter(x=>x.faturadaEm===d.numero).map(x=>x.numero)].map(chaveNumGF));return(DB.config.recebidosGF||[]).filter(x=>ns.has(chaveNumGF(x.numero))).map(x=>x.data||'').sort().pop()||'';}
+
+/* =========================================================
+   MÓDULO: Máquinas e equipamentos (v8.41, pedido do Ricardo a 31/12/2026)
+   Inventário em DB.equipamentos[]. NÃO cria custos: o custo é o da fatura, lançado uma só vez.
+   Cada registo: {id, codigo 'EQ-001', descricao, marca, serie, qtd, valor (da linha, sem IVA), dataCompra, fornecedor, nif, documento,
+     estado, localId (obra; '' = armazém), dest:{modo:'fatura'|'obra'|'oper'|'', obraId}, partes:[{k:'obra',obraId,pct}|{k:'oper',pct}],
+     arquivoId, entradaFicheiro, entradaHash, custoIds[], confirmado, origem, notas, vidaAnos, diasAno, manutAno}
+   Entram sozinhos:
+   - ao validar aqui uma fatura do tipo Equipamento (ou Informática): confirmados, com as linhas escritas no formulário;
+   - do índice do Arquivo Digital (validado lá ou na Gestão Financeira): por confirmar.
+   O que só parece equipamento fica em "Talvez seja equipamento" e só entra se o Ricardo disser que sim.
+   config.equipIgnorados[]: documentos a que ele disse que não. config.equipMin: a partir de que valor se pergunta.
+   Viaturas: só na Gestão Financeira. O preço por dia é só informação: não entra em nenhuma obra.
+   ========================================================= */
+const EQUIP=(()=>{
+ const TIPOS=['equipamento','equipadm'],ESTADOS=['Em uso','Em reparação','Abatido'];
+ const n=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+ const MAQ=/\b(martelos?|berbequi[mn]s?|rebarbador\w*|aparafusador\w*|betoneiras?|compressor\w*|gerador\w*|guinchos?|gruas?|andaimes?|cofragens? metalic\w*|taipa(l|is)|motosserras?|moto ?-?serras?|serras? (circular|de (mesa|bancada|poda|fita|esquadria|recortes?)|tico)|lixador\w*|maquinas?|vibrador\w*|placas? compactador\w*|compactador\w*|aspirador\w*|multiferramentas?|pregador\w*|soldador\w*|aparelho de soldar|nivel laser|laser|medidor laser|gambiarras?|projetor\w*|escadotes?|escadas? (de )?(aluminio|telescop\w*|extensive\w*)|carros? de mao|bombas? submersive\w*|jump ?starter|carregador de bater\w*|corta ?-?relva|rocador\w*|soprador\w*|computador\w*|portatil|impressoras?|monitor(es)?|tablets?|drones?|dumper|escavador\w*|empilhador\w*)\b/;
+ const NAO=/\b(alugue[rl]\w*|aluguel|renda|reparac\w*|reparad\w*|sem reparacao|garantia|servico de maquina|horas de maquina|maquina de lavar roupa|assistencia|revisao|combustive\w*|gasoleo|gasolina)\b/;
+ const ACES=/^\W*(\d+\W+)?(jogo|discos?|brocas?|folhas?|laminas?|ponteiras?|cabos?|sacos?|filtros?|acessorios?|escovas?|cinzel|talhadeiras?|lixas?)\b/;
+ const parece=t=>{t=n(t);return MAQ.test(t)&&!NAO.test(t);};
+ const lista=()=>DB.equipamentos||(DB.equipamentos=[]);
+ const minimo=()=>DB.config.equipMin==null||DB.config.equipMin===''?100:num(DB.config.equipMin);
+ const proximo=()=>'EQ-'+String(lista().reduce((m,e)=>Math.max(m,+(/^EQ-(\d+)$/.exec(e.codigo||'')||[0,0])[1]),0)+1).padStart(3,'0');
+ /* ---------- o mesmo documento? id do Arquivo, impressão digital, ficheiro na entrada, ou NIF + número ---------- */
+ const nd=s=>n(s).replace(/[^a-z0-9]/g,'');
+ function mesmo(a,b){if(a.arquivoId&&b.arquivoId)return a.arquivoId===b.arquivoId;if(a.hash&&b.hash&&a.hash===b.hash)return true;if(a.ficheiro&&b.ficheiro&&a.ficheiro===b.ficheiro&&!(a.hash&&b.hash))return true;
+  return!!(a.nif&&b.nif&&soNif(a.nif)===soNif(b.nif)&&nd(a.numero)&&nd(a.numero)===nd(b.numero));}
+ const refE=e=>({arquivoId:e.arquivoId||'',hash:e.entradaHash||'',ficheiro:e.entradaFicheiro||'',nif:e.nif||'',numero:e.documento||''});
+ const refA=a=>({arquivoId:a.id,hash:a.hash||'',ficheiro:a.ficheiroOriginal||'',nif:a.nif||'',numero:a.numero||''});
+ const refC=c=>({arquivoId:c.arquivoId||'',hash:c.entradaHash||'',ficheiro:c.entradaFicheiro||'',nif:c.nif||'',numero:c.documento||''});
+ const temDoc=r=>!!(r.arquivoId||r.hash||r.ficheiro||(r.nif&&r.numero));
+ const doDoc=r=>temDoc(r)?lista().filter(e=>mesmo(refE(e),r)):[];
+ const ign=()=>DB.config.equipIgnorados||(DB.config.equipIgnorados=[]);
+ const ignorado=r=>ign().some(x=>mesmo(x,r));
+ const ignorar=r=>{if(temDoc(r)&&!ignorado(r))ign().push(r);};
+ const deixarDeIgnorar=r=>{DB.config.equipIgnorados=ign().filter(x=>!mesmo(x,r));};
+ const custosDoc=e=>DB.custos.filter(c=>(e.custoIds||[]).includes(c.id)||(e.arquivoId&&c.arquivoId===e.arquivoId)||(!c.arquivoId&&e.entradaFicheiro&&c.entradaFicheiro===e.entradaFicheiro));
+ /* ---------- a quem pertence o custo: segue sempre a fatura lançada ---------- */
+ const pc=v=>Math.round(v*100)/100;
+ const partesDesp=d=>d?[...(d.afetacao||[]).map(x=>({k:'obra',obraId:(obraPorCodigo(x.ref)||{}).id||'',ref:x.ref,pct:x.pct==null?100:num(x.pct)})),...(d.foraObra||[]).map(x=>({k:'oper',g:x.k,...(x.emp?{emp:x.emp}:{}),pct:x.pct==null?100:num(x.pct)}))]:[];
+ function partesDaFatura(e){const g=(e.partes||[]).filter(p=>p.k==='oper'),fora=g.reduce((t,p)=>t+num(p.pct),0),cs=custosDoc(e),tot=cs.reduce((t,c)=>t+Math.abs(num(c.valor)),0);
+  if(!cs.length||!tot)return e.partes||[];const M=new Map();for(const c of cs)M.set(c.obraId,(M.get(c.obraId)||0)+Math.abs(num(c.valor)));return[...[...M].map(([o,v])=>({k:'obra',obraId:o,pct:pc(v/tot*(100-fora))})),...g];}
+ function partes(e){const d=e.dest||{};if(d.modo==='obra')return[{k:'obra',obraId:d.obraId,pct:100}];if(d.modo==='oper'){const g=(e.partes||[]).filter(p=>p.k==='oper'&&p.emp),t=g.reduce((s,p)=>s+num(p.pct),0);return t>0?g.map(p=>({...p,pct:pc(num(p.pct)/t*100)})):[{k:'oper',pct:100}];}return d.modo==='fatura'?partesDaFatura(e):[];}
+ /* uma fatura dividida pelas duas empresas (v8.40) dá um só equipamento, com a parte de cada uma */
+ const nomeOper=p=>'Custos operacionais'+(p.emp?' da '+DESP.nomeEmp(p.emp):'');
+ const daEmpresa=(opc,pct)=>opc.destGeral==='emps'&&(opc.divEmps||[]).length?opc.divEmps.filter(a=>a.pct>0).map(a=>{const x=DESP.sepDest(a.k);return{k:'oper',g:x.k,...(x.emp?{emp:x.emp}:{}),pct:pc(a.pct*pct/100)};}):[{k:'oper',g:opc.destGeral||'',pct}];
+ const nomeParte=p=>p.k==='obra'?((obraPorId(p.obraId)||{}).codigo||p.ref||'obra apagada'):nomeOper(p);
+ const nomeLongo=p=>p.k==='obra'?(obraPorId(p.obraId)?nomeObra(p.obraId):p.ref||'obra apagada'):'Custos operacionais';
+ function textoDest(e){const M=new Map();for(const p of partes(e))M.set(nomeParte(p),(M.get(nomeParte(p))||0)+num(p.pct));if(!M.size)return'';return[...M].map(([k,v])=>(M.size>1||v<99.9?DESP.fmtPct(v)+' ':'')+k).join(' + ');}
+ const parteObra=(e,id)=>partes(e).filter(p=>p.k==='obra'&&p.obraId===id).reduce((t,p)=>t+num(p.pct),0)/100;
+ const parteOper=e=>partes(e).filter(p=>p.k==='oper').reduce((t,p)=>t+num(p.pct),0)/100;
+ /* a despesa ou o documento desapareceram: avisa, não apaga */
+ function alerta(e){if(e.origem!=='lista'&&(e.custoIds||[]).length&&!custosDoc(e).length)return'A despesa desta fatura foi eliminada';if(e.arquivoId&&ARQ.lidoEm&&!docArquivo(e.arquivoId))return'O documento já não está no Arquivo Digital';return'';}
+ /* preço por dia, só informação */
+ function precoDia(e){const v=num(e.vidaAnos),d=num(e.diasAno);if(!(v>0)||!(d>0))return null;return r2((num(e.valor)/v+num(e.manutAno))/d);}
+ /* ---------- linhas da fatura que são máquinas (texto lido do documento) ---------- */
+ function linhasDoTexto(t){const out=[];for(const l0 of String(t||'').split('\n')){const l=l0.replace(/\s+/g,' ').trim(),x=n(l);if(!MAQ.test(x)||NAO.test(x))continue;const sem=x.replace(/^[a-z0-9./-]*\d[a-z0-9./-]*\s+/,'');if(ACES.test(sem))continue;
+   const vs=valoresLinha(l);if(vs.length<2)continue;const v=vs[vs.length-1];if(!(v>0))continue;const i=l.search(/\s\d+(?:[.,]\d+)?\s*(?:und|un|uni|pç|pc|pcs|cx)\b/i),q=i>0?num((/\d+(?:[.,]\d+)?/.exec(l.slice(i))||['1'])[0]):1;let d=(i>0?l.slice(0,i):l.replace(/(\s\d[\d.,]*)+\s*$/,'')).trim();
+   const m=/^(\S*\d\S*)\s+(.+)$/.exec(d);let ref='';if(m){ref=m[1];d=m[2];}out.push({descricao:d.slice(0,120),marca:ref?'Ref. '+ref:'',serie:'',qtd:q>0&&q<1000?q:1,valor:v});}
+  return out.length>25?[]:out;}
+ /* ---------- entrada automática pelo índice do Arquivo Digital ---------- */
+ const serve=a=>a.empresa==='MODIFICA'&&a.financeiro!==false&&a.sentido!=='receber'&&AD_TIPOS_DESPESA.includes(a.tipo)&&a.tipo!=='Nota de crédito'&&a.tipo!=='Seguro';
+ const baseDe=a=>num(a.base)>0?num(a.base):r2(num(a.total)-num(a.iva));
+ function doArquivo(){let k=0;
+  for(const e of lista())if(!e.arquivoId&&(e.entradaFicheiro||e.entradaHash)){const a=procurarNoArquivo([e.entradaHash],e.entradaFicheiro);if(a){e.arquivoId=a.id;k++;}}
+  let novos=0;for(const a of ARQ.documentos){const d=a.despesa||{};if(!serve(a)||!a.validado||!TIPOS.includes(d.tipo))continue;const r=refA(a);const L=doDoc(r);
+   if(L.length){for(const e of L){const p=partesDesp(d);if(e.dest.modo==='fatura'&&p.length&&JSON.stringify(p)!==JSON.stringify(e.partes)&&!custosDoc(e).length){e.partes=p;k++;}}continue;}
+   if(ignorado(r))continue;novo({descricao:a.descricao||(DESP.tipo(d.tipo)||{}).nome,valor:baseDe(a),dataCompra:a.data||'',fornecedor:a.entidade||'',nif:a.nif||'',documento:a.numero||'',arquivoId:a.id,entradaHash:a.hash||'',partes:partesDesp(d),dest:{modo:'fatura'},confirmado:false,origem:'arquivo'});novos++;}
+  return{mudou:k+novos,novos};}
+ function novo(o){const e={id:uid(),codigo:proximo(),descricao:'',marca:'',serie:'',qtd:1,valor:0,dataCompra:'',fornecedor:'',nif:'',documento:'',estado:'Em uso',localId:'',dest:{modo:''},partes:[],arquivoId:'',entradaFicheiro:'',entradaHash:'',custoIds:[],confirmado:true,origem:'manual',notas:'',criadoEm:hoje(),...o};lista().push(e);return e;}
+ /* ---------- talvez seja equipamento: só pergunta ---------- */
+ function talvez(){const out=[],vi=[];const tem=r=>doDoc(r).length||ignorado(r)||vi.some(x=>mesmo(x,r));const min=minimo();
+  for(const a of ARQ.documentos){const d=a.despesa||{};if(!serve(a)||TIPOS.includes(d.tipo)||(d.viatura&&(d.viatura.id||d.viatura.matricula))||d.tipo==='rendas'||NAO.test(n(a.descricao))||baseDe(a)<min)continue;if(d.tipo!=='ferramentas'&&!parece(a.descricao))continue;const r=refA(a);if(tem(r))continue;vi.push(r);
+   out.push({r,data:a.data||'',fornecedor:a.entidade||'',numero:a.numero||'',descricao:a.descricao||(DESP.tipo(d.tipo)||{}).nome||'',valor:baseDe(a),partes:partesDesp(d),doc:'ag:'+a.id,nome:nomeDeCaminho(a.caminho)});}
+  const G=new Map();for(const c of DB.custos){if(c.pontoId||!(num(c.valor)>0))continue;const d=c.despesa||{};if(TIPOS.includes(d.tipo)&&temDoc(refC(c))&&!c.arquivoId){/* tipo certo mas sem inventário: pergunta na mesma */}else if(d.tipo!=='ferramentas'&&!parece(c.descricao)||NAO.test(n(c.descricao))||d.tipo==='rendas'||d.viatura&&(d.viatura.id||d.viatura.matricula))continue;const r=refC(c);if(!temDoc(r)||tem(r))continue;
+   const k=[r.arquivoId||r.hash||r.ficheiro||r.nif+'|'+nd(r.numero)].join();const g=G.get(k)||{r,data:c.data||'',fornecedor:c.fornecedor||'',numero:c.documento||'',descricao:String(c.descricao||'').replace(/ \(parte: .*$/,''),valor:0,custoIds:[],anexoId:c.anexoId||''};g.valor=r2(g.valor+num(c.valor));g.custoIds.push(c.id);G.set(k,g);}
+  for(const g of G.values())if(g.valor>=min)out.push(g);return out.sort((a,b)=>b.data.localeCompare(a.data));}
+ /* ---------- lista inicial preparada fora da aplicação (Dados/equipamentos_a_carregar.json), sempre por confirmar ---------- */
+ function carregarLista(j){if(!j||j.formato!=='equipamentos-a-carregar'||!Array.isArray(j.itens))return 0;const feitos=DB.config.equipCarregados||(DB.config.equipCarregados={});let k=0;
+  for(const x of j.itens){if(!x.chave||feitos[x.chave])continue;const o=x.obra?obraPorCodigo(x.obra):null;feitos[x.chave]=hoje();
+   novo({descricao:String(x.descricao||''),marca:String(x.marca||''),serie:String(x.serie||''),qtd:num(x.qtd)||1,valor:num(x.valor),dataCompra:x.data||'',fornecedor:String(x.fornecedor||''),nif:soNif(x.nif||''),documento:String(x.documento||''),dest:o?{modo:'obra',obraId:o.id}:x.oper?{modo:'oper'}:{modo:''},localId:o&&x.naObra?o.id:'',confirmado:false,origem:'lista',notas:String(x.notas||'')});k++;}
+  return k;}
+ return{TIPOS,ESTADOS,lista,parece,linhasDoTexto,doArquivo,talvez,novo,partes,partesDesp,daEmpresa,textoDest,nomeLongo,parteObra,parteOper,alerta,precoDia,doDoc,refE,refC,temDoc,ignorar,deixarDeIgnorar,ignorado,mesmo,custosDoc,carregarLista,minimo,proximo};})();
+
+/* ---------- ao lançar a fatura ---------- */
+const eqLinhaHTML=l=>`<div class="eq-l" data-id="${esc(l.id||'')}"><input class="q-desc" placeholder="O que é? (ex.: Martelo demolidor)" value="${esc(l.descricao||'')}"><input class="q-marca" placeholder="Marca, modelo ou ref." value="${esc(l.marca||'')}"><input class="q-serie" placeholder="N.º de série" value="${esc(l.serie||'')}"><input class="q-qtd" inputmode="decimal" title="Quantidade" value="${esc(fmtInput(l.qtd||1))}"><input class="q-valor" inputmode="decimal" placeholder="Valor sem IVA" title="Valor da linha, sem IVA" value="${l.valor?esc(fmtInput(l.valor)):''}"><select class="q-dest" title="A quem se imputa o custo"></select><a class="q-x" title="tirar">✕</a></div>`;
+function eqSeccao(f,i){if(i.tipo==='Nota de crédito')return;const E=f.elements,tipoAD=i.origemAD?(i.despesa||{}).tipo||'':'';const texto=((state.leituras||{})[i.id]||{}).texto||'';
+ const ref=()=>({arquivoId:i.origemAD||'',hash:i.hashFich||i.hash||'',ficheiro:i.origemAD?'':i.ficheiro,nif:soNif(E.nif.value),numero:E.numero.value.trim()});const ja=EQUIP.doDoc(ref());const doTexto=EQUIP.linhasDoTexto(texto);
+ f.querySelector('.mbtns').insertAdjacentHTML('beforebegin',`<div class="eq-cx" id="eqCx"><label class="a-ci"><input type="checkbox" name="eqSim"> <b>Entra no inventário de máquinas e equipamentos</b></label> <span class="sub" id="eqNota"></span>
+  <div id="eqBl"><p class="sub">Uma linha por máquina. Só regista o que a empresa tem: o custo é o da fatura e não se soma outra vez.</p><div id="eqLs"></div><p><a id="eqMais">+ outra máquina</a></p></div></div>`);
+ const ls=document.getElementById('eqLs'),nota=document.getElementById('eqNota');let mexeu=ja.length>0,mexeuL=false;
+ const tipo=()=>E.d_tipo?E.d_tipo.value:tipoAD;const base=()=>num(E.base.value)||r2(num(E.total.value)/(1+num(E.taxaIva.value)/100));
+ /* destinos possíveis: só os da própria fatura */
+ const destinos=()=>{const o=[];if(E.semObra.checked)return[['oper','Custos operacionais']];for(const s of f.querySelectorAll('.a-obra'))if(s.value&&!o.some(x=>x[0]===s.value))o.push([s.value,nomeObra(s.value)]);if(E.resto.checked)o.push(['oper','Custos operacionais']);return o.length>1?[['fatura','Repartido como a fatura'],...o]:o;};
+ const pinta=()=>{const D=destinos(),vaz=!D.length;for(const s of ls.querySelectorAll('.q-dest')){const v=s.dataset.v||'';s.innerHTML=vaz?'<option value="">escolha a obra em cima</option>':D.map(([k,l])=>`<option value="${esc(k)}">${esc(l)}</option>`).join('');if(D.some(d=>d[0]===v))s.value=v;}};
+ const ajusta=()=>{const t=tipo(),certo=EQUIP.TIPOS.includes(t);if(!mexeu)E.eqSim.checked=certo;const talvez=!certo&&(t==='ferramentas'||doTexto.length>0||EQUIP.parece(E.descricao.value));
+  nota.textContent=ja.length?'Já está no inventário: '+ja.map(e=>e.codigo).join(', ')+'.':!E.eqSim.checked&&talvez?'Talvez tenha máquinas: se tiver, assinale.':'';nota.className=!ja.length&&talvez&&!E.eqSim.checked?'eq-talvez':'sub';
+  document.getElementById('eqBl').style.display=E.eqSim.checked?'':'none';document.getElementById('eqCx').classList.toggle('on',E.eqSim.checked);
+  if(!mexeuL&&ls.children.length===1&&!ja.length&&doTexto.length<1){const l=ls.firstElementChild;l.querySelector('.q-desc').value=E.descricao.value;const b=base();l.querySelector('.q-valor').value=b?fmtInput(b):'';}pinta();};
+ ls.innerHTML=(ja.length?ja:doTexto.length?doTexto:[{qtd:1}]).map(eqLinhaHTML).join('');ja.forEach((e,k)=>{const d=e.dest||{};ls.children[k].querySelector('.q-dest').dataset.v=d.modo==='obra'?d.obraId:d.modo||'';});if(ja.length)E.eqSim.checked=true;
+ E.eqSim.addEventListener('input',()=>{mexeu=true;});ls.addEventListener('input',e=>{e.stopPropagation();mexeuL=true;});ls.addEventListener('change',e=>{e.stopPropagation();if(e.target.classList.contains('q-dest'))e.target.dataset.v=e.target.value;});ls.addEventListener('click',e=>{if(e.target.classList.contains('q-x')){mexeuL=true;if(ls.children.length>1)e.target.parentNode.remove();else E.eqSim.checked=false,mexeu=true,ajusta();}});
+ document.getElementById('eqMais').onclick=()=>{mexeuL=true;ls.insertAdjacentHTML('beforeend',eqLinhaHTML({qtd:1}));pinta();ls.lastElementChild.querySelector('.q-desc').focus();};
+ f.addEventListener('input',ajusta);f.addEventListener('change',ajusta);f.addEventListener('click',()=>setTimeout(()=>{if(document.body.contains(f))pinta();},0));ajusta();
+ const g=f.onsubmit;f.onsubmit=async ev=>{ev.preventDefault();i._equip=null;if(E.eqSim.checked){const L=[...ls.children].map(d=>({id:d.dataset.id,descricao:d.querySelector('.q-desc').value.trim(),marca:d.querySelector('.q-marca').value.trim(),serie:d.querySelector('.q-serie').value.trim(),qtd:num(d.querySelector('.q-qtd').value)||1,valor:r2(num(d.querySelector('.q-valor').value)),destino:d.querySelector('.q-dest').value}));
+   if(L.some(l=>!l.descricao)){alert('Escreva o que é cada máquina, ou tire a linha.');return;}if(L.some(l=>l.valor<0)||r2(L.reduce((t,l)=>t+l.valor,0))>base()+0.05){alert('As máquinas somam mais do que o valor da fatura sem IVA.');return;}i._equip={L};}
+  else i._equip={nao:EQUIP.TIPOS.includes(tipo())||ja.length>0||nota.className==='eq-talvez'};
+  return g.call(f,ev);};}
+{const f=formDespesa;formDespesa=function(id){const r=f(id);const m=document.getElementById('mform'),i=itemDespesa(id);if(m&&i&&m.elements.semObra)eqSeccao(m,i);return r;};}
+{const f=lancarDespesa;lancarDespesa=async function(i,dados,c,opc){const q=i._equip,antes=new Set(DB.custos.map(x=>x.id));const r=await f(i,dados,c,opc);delete i._equip;if(r===false||!q)return r;
+  const cs=DB.custos.filter(x=>!antes.has(x.id)),ad=(i.origemAD&&docArquivo(i.origemAD))||(cs[0]&&cs[0].arquivoId&&docArquivo(cs[0].arquivoId))||procurarNoArquivo([i.hashFich||i.hash],i.ficheiro);
+  const hash=(cs[0]||{}).entradaHash||(ad&&ad.hash)||(Object.entries(DB.hashes||{}).find(([,v])=>v.ficheiro==='ent:'+i.ficheiro)||[''])[0]||i.hashFich||i.hash||'';
+  const doc={arquivoId:ad?ad.id:'',entradaFicheiro:ad?'':i.ficheiro,entradaHash:hash,nif:soNif(i.nifFornecedor||''),documento:dados.numero||'',fornecedor:dados.fornecedor||'',dataCompra:dados.data||''},ref=EQUIP.refE(doc);
+  if(q.nao){EQUIP.ignorar(ref);return r;}if(!q.L)return r;EQUIP.deixarDeIgnorar(ref);
+  /* a fatura tal como foi repartida: parte de cada obra e o que ficou nos custos operacionais */
+  const b=c.base>0?c.base:num(dados.base);const partes=opc.semObra?EQUIP.daEmpresa(opc,100):c.linhas.map(l=>({k:'obra',obraId:l.obraId,pct:Math.round((l.modo==='total'?100:l.modo==='pct'?num(l.valor):b>0?l.semIva/b*100:100)*100)/100}));const s=partes.reduce((t,p)=>t+p.pct,0);if(!opc.semObra&&opc.resto&&s<99.95)partes.push(...EQUIP.daEmpresa(opc,Math.round((100-s)*100)/100));
+  const ja=EQUIP.doDoc(ref),comId=q.L.some(l=>l.id);/* a mesma fatura lançada outra vez: aproveita os registos que já existem */
+  for(const e of ja)Object.assign(e,doc,{partes,custoIds:cs.map(x=>x.id)});
+  if(!ja.length||comId)for(const l of q.L){const{id,destino,...v}=l;const uma=new Set(partes.map(p=>p.k==='obra'?p.obraId:'oper')).size<2;const dest=uma||destino==='fatura'||!destino?{modo:'fatura'}:destino==='oper'?{modo:'oper'}:{modo:'obra',obraId:destino};const e=ja.find(x=>x.id===id);if(e)Object.assign(e,v,{dest,confirmado:true});else EQUIP.novo({...v,...doc,partes,dest,custoIds:cs.map(x=>x.id),origem:'fatura',confirmado:true});}
+  setTimeout(()=>aviso('Inventário atualizado: '+EQUIP.doDoc(ref).map(e=>esc(e.codigo+' '+e.descricao)).join(', ')+'.',4000),300);return r;};}
+{const f=lerIndiceArquivo;lerIndiceArquivo=async function(p){const r=await f(p);if(r&&DB){const x=EQUIP.doArquivo();if(x.mudou)persistir();if(x.novos){if(!document.getElementById('ov'))render();aviso(x.novos+' equipamento(s) novo(s) no inventário, por confirmar.');}}return r;};}
+{const f=arrancar;arrancar=function(){f();if(modo==='pasta'&&dirHandle)lerBlobDe(dirHandle,'equipamentos_a_carregar.json').then(b=>b.text()).then(t=>{const k=EQUIP.carregarLista(JSON.parse(t));if(k){persistir();render();aviso(k+' equipamento(s) da lista inicial, por confirmar.');}}).catch(()=>{});};}
+
+/* ---------- página ---------- */
+function eqFiltrados(){const q=state.feq||(state.feq={q:'',dest:'',estado:''});const t=q.q.toLowerCase();return EQUIP.lista().filter(e=>e.confirmado!==false&&(q.estado?e.estado===q.estado:true)&&(!t||[e.codigo,e.descricao,e.marca,e.serie,e.fornecedor,e.documento].join(' ').toLowerCase().includes(t))&&(!q.dest||(q.dest==='oper'?EQUIP.parteOper(e)>0:q.dest==='falta'?!EQUIP.partes(e).length:EQUIP.parteObra(e,q.dest)>0||e.localId===q.dest))).sort((a,b)=>(a.codigo||'').localeCompare(b.codigo||'',undefined,{numeric:true}));}
+function eqDocLink(e){const cs=EQUIP.custosDoc(e).find(c=>c.anexoId&&docPorId(c.anexoId));if(cs)return`<a class="pdf" onclick="abrirDoc('${cs.anexoId}')">PDF</a>`;const rf=e.arquivoId?'ag:'+e.arquivoId:e.entradaFicheiro?'ent:'+e.entradaFicheiro:'';if(!rf)return'<span class="semdoc">falta o documento</span>';return`<a class="pdf" onclick="eqAbrirDoc('${e.id}')">PDF</a>`;}
+function eqAbrirDoc(id){const e=EQUIP.lista().find(x=>x.id===id);if(!e)return;const a=e.arquivoId&&docArquivo(e.arquivoId);return abrirDocumento({nome:a?nomeDeCaminho(a.caminho):e.entradaFicheiro||e.documento||'documento',ficheiro:e.arquivoId?'ag:'+e.arquivoId:'ent:'+e.entradaFicheiro});}
+const eqLocal=e=>e.estado==='Abatido'?'':e.localId?(obraPorId(e.localId)||{}).codigo||'obra apagada':'Armazém';
+function eqTabela(L,imp){if(!L.length)return vazio('Ainda não há máquinas nem equipamentos.');const tot=L.reduce((t,e)=>t+num(e.valor),0);
+ return`<div class="rolo"><table class="t"><thead><tr><th>N.º</th><th>Descrição</th><th>Marca / n.º de série</th><th>Compra</th><th>Custo imputado a</th><th>Onde está</th><th class="n">Valor s/ IVA</th>${imp?'':'<th></th>'}</tr></thead><tbody>${L.map(e=>{const al=EQUIP.alerta(e),d=EQUIP.textoDest(e),p=EQUIP.precoDia(e);return`<tr${e.estado==='Abatido'?' class="eq-ab"':''}><td style="white-space:nowrap">${esc(e.codigo)}</td><td><b>${esc(e.descricao)}</b>${num(e.qtd)>1?' × '+esc(fmtInput(e.qtd)):''}${e.estado!=='Em uso'?` <span class="badge">${esc(e.estado)}</span>`:''}${p!=null&&!imp?`<div class="sub">${fmtE(p)} por dia de uso (só informação)</div>`:''}${al?`<div class="eq-talvez">${esc(al)}</div>`:''}</td><td>${esc(e.marca||'')}${e.serie?`<div class="sub">N.º ${esc(e.serie)}</div>`:''}</td><td>${fmtData(e.dataCompra)}<div class="sub">${esc([e.fornecedor,e.documento].filter(Boolean).join(' · '))}</div></td><td>${d?esc(d):'<span class="eq-talvez">por indicar</span>'}</td><td>${esc(eqLocal(e))}</td><td class="n">${num(e.valor)?fmtE(num(e.valor)):''}</td>${imp?'':`<td class="acao">${eqDocLink(e)} <a onclick="formEquip('${e.id}')">Editar</a></td>`}</tr>`;}).join('')}<tr class="tot"><td colspan="6">Total</td><td class="n">${fmtE(tot)}</td>${imp?'':'<td></td>'}</tr></tbody></table></div>`;}
+function vEquip(){const T=EQUIP.lista(),C=T.filter(e=>e.confirmado!==false&&e.estado!=='Abatido'),P=T.filter(e=>e.confirmado===false),V=EQUIP.talvez(),L=eqFiltrados(),f=state.feq;const val=C.reduce((t,e)=>t+num(e.valor),0),op=C.reduce((t,e)=>t+num(e.valor)*EQUIP.parteOper(e),0),ob=C.reduce((t,e)=>t+num(e.valor)*EQUIP.partes(e).filter(p=>p.k==='obra').reduce((s,p)=>s+num(p.pct),0)/100,0),falta=r2(val-op-ob);
+ const obs=DB.obras.filter(o=>C.some(e=>EQUIP.parteObra(e,o.id)>0||e.localId===o.id)).sort(ordemObras);
+ return`<h1>Máquinas e equipamentos</h1><p class="sub">Inventário do que a empresa tem. O custo é o da fatura de compra, lançado uma só vez: esta página não soma nada às obras. As viaturas estão na Gestão Financeira.</p>
+ <div class="kpis">${kpi('Equipamentos ativos',String(C.length),P.length?P.length+' por confirmar':'')}${kpi('Valor de compra, sem IVA',fmtE(val))}${kpi('Imputado a obras',fmtE(ob))}${kpi('Custos operacionais',fmtE(op),falta>0.009?fmtE(falta)+' por indicar':'')}</div>
+ ${P.length?`<div class="card" id="eqPorConf"><h2>Por confirmar (${P.length})</h2><p class="sub">Ainda não contam no inventário.</p><div class="rolo"><table class="t"><tbody>${P.map(e=>`<tr><td><b>${esc(e.descricao)}</b>${e.marca?' <span class="sub">'+esc(e.marca)+'</span>':''}<div class="sub">${esc([fmtData(e.dataCompra),e.fornecedor,e.documento].filter(Boolean).join(' · '))}${e.notas?'<br>'+esc(e.notas):''}</div></td><td>${esc(EQUIP.textoDest(e))||'<span class="eq-talvez">por indicar</span>'}</td><td class="n">${num(e.valor)?fmtE(num(e.valor)):''}</td><td class="acao"><button class="btn" onclick="eqConfirmar('${e.id}')">Confirmar</button> <button class="btn sec" onclick="formEquip('${e.id}')">Editar</button> <button class="btn sec" onclick="eqNaoE('${e.id}')">Não entra</button></td></tr>`).join('')}</tbody></table></div></div>`:''}
+ ${V.length?`<div class="card" id="eqTalvez"><h2>Talvez seja equipamento (${V.length})</h2><p class="sub">Faturas a partir de <b>${fmtE(EQUIP.minimo())}</b> que podem ter máquinas. Só entram se disser que sim. <a onclick="eqMinimo()">mudar o valor</a></p><div class="rolo"><table class="t"><tbody>${V.map((x,k)=>`<tr><td><b>${esc(x.descricao)}</b><div class="sub">${esc([fmtData(x.data),x.fornecedor,x.numero].filter(Boolean).join(' · '))}</div></td><td class="n">${fmtE(x.valor)}</td><td class="acao"><button class="btn" onclick="eqSim(${k})">É equipamento</button> <button class="btn sec" onclick="eqNao(${k})">Não é</button></td></tr>`).join('')}</tbody></table></div></div>`:''}
+ <div class="card"><div class="filtros"><label>Procurar<input value="${esc(f.q)}" placeholder="descrição, marca, n.º de série" onchange="state.feq.q=this.value;render()"></label><label>Imputado a<select onchange="state.feq.dest=this.value;render()">${[['','Todos'],['oper','Custos operacionais'],...(falta>0.009||f.dest==='falta'?[['falta','Por indicar']]:[]),...obs.map(o=>[o.id,nomeObra(o.id)])].map(([k,l])=>`<option value="${esc(k)}" ${f.dest===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label><label>Estado<select onchange="state.feq.estado=this.value;render()">${['',...EQUIP.ESTADOS].map(k=>`<option value="${k}" ${f.estado===k?'selected':''}>${k||'Todos'}</option>`).join('')}</select></label><span style="flex:1"></span><button class="btn sec" onclick="eqExportar()">Exportar Excel</button><button class="btn sec" onclick="eqImprimir()">PDF / Imprimir</button><button class="btn" onclick="formEquip()">+ Equipamento sem fatura</button></div>${eqTabela(L)}</div>`;}
+const eqPor=id=>EQUIP.lista().find(e=>e.id===id);
+function eqConfirmar(id){const e=eqPor(id);if(!e)return;if(!EQUIP.partes(e).length){formEquip(id);return;}e.confirmado=true;persistir();render();}
+function eqNaoE(id){const e=eqPor(id);if(!e||!confirm('"'+e.descricao+'" não entra no inventário? A despesa e o documento ficam como estão.'))return;EQUIP.ignorar(EQUIP.refE(e));DB.equipamentos=EQUIP.lista().filter(x=>x.id!==id);persistir();render();}
+function eqSim(k){const x=EQUIP.talvez()[k];if(!x)return;const e=EQUIP.novo({descricao:x.descricao,valor:x.valor,dataCompra:x.data,fornecedor:x.fornecedor,documento:x.numero,nif:x.r.nif,arquivoId:x.r.arquivoId,entradaHash:x.r.hash,entradaFicheiro:x.r.arquivoId?'':x.r.ficheiro,custoIds:x.custoIds||[],partes:x.partes||[],dest:{modo:'fatura'},confirmado:false,origem:'talvez'});persistir();render();formEquip(e.id);}
+function eqNao(k){const x=EQUIP.talvez()[k];if(!x)return;EQUIP.ignorar(x.r);persistir();render();}
+function eqMinimo(){modal({titulo:'Perguntar a partir de que valor?',valores:{m:EQUIP.minimo()},campos:[{k:'m',label:'Valor da fatura sem IVA (€)',tipo:'num',req:1}],aoGuardar:v=>{DB.config.equipMin=num(v.m);persistir();render();}});}
+function formEquip(id){const e=id?eqPor(id):null;const doc=e&&EQUIP.temDoc(EQUIP.refE(e))&&e.origem!=='lista';const d=(e||{}).dest||{modo:''};
+ /* com fatura lançada, só se escolhe entre os destinos dessa fatura */
+ const pf=doc?EQUIP.partes({...e,dest:{modo:'fatura'}}):[],un=new Map(pf.map(p=>[p.k==='obra'?p.obraId:'oper',EQUIP.nomeLongo(p)]));
+ const op=pf.length?[...(un.size>1?[['fatura','Repartido como a fatura ('+EQUIP.textoDest({...e,dest:{modo:'fatura'}})+')']]:[]),...(un.size>1?[...un]:[[[...un.keys()][0],EQUIP.textoDest({...e,dest:{modo:'fatura'}})||[...un.values()][0]]])]:[['','— escolha —'],['oper','Custos operacionais'],...DB.obras.filter(o=>o.estado!=='Cancelada').sort(ordemObras).map(o=>[o.id,nomeObra(o.id)])];
+ const at=d.modo==='obra'?d.obraId:d.modo==='oper'?'oper':d.modo==='fatura'?(un.size===1?[...un.keys()][0]:'fatura'):'';
+ modal({titulo:e?(e.confirmado===false?'Confirmar equipamento':e.codigo+' — '+e.descricao):'Novo equipamento',valores:{qtd:1,estado:'Em uso',...(e||{dataCompra:hoje()}),destino:at,localId:(e||{}).localId||''},campos:[{k:'descricao',label:'Descrição',req:1,larg:1},{k:'marca',label:'Marca, modelo ou referência'},{k:'serie',label:'N.º de série ou identificação'},{k:'qtd',label:'Quantidade',tipo:'num'},{k:'valor',label:'Valor de compra, sem IVA (€)',tipo:'num'},
+   {k:'destino',label:'Custo imputado a',tipo:'select',opcoes:op,larg:1,ajuda:pf.length?'Vem da fatura. Para mudar o destino do custo, corrija a despesa.':'Sem fatura lançada: é só informação, não cria nenhum custo.'},{k:'dataCompra',label:'Data de compra',tipo:'date'},{k:'fornecedor',label:'Fornecedor'},{k:'documento',label:'N.º da fatura'},{k:'estado',label:'Estado',tipo:'select',opcoes:EQUIP.ESTADOS},{k:'localId',label:'Onde está',tipo:'select',opcoes:[['','Armazém'],...DB.obras.filter(o=>estaAtivo(o)||o.id===(e||{}).localId).sort(ordemObras).map(o=>[o.id,nomeObra(o.id)])]},
+   {k:'vidaAnos',label:'Anos de vida útil (opcional)',tipo:'num',ajuda:'Com os dias de uso, mostra o preço por dia. É só informação: não entra nas obras.'},{k:'diasAno',label:'Dias de uso por ano (opcional)',tipo:'num'},{k:'manutAno',label:'Manutenção por ano (€, opcional)',tipo:'num'},{k:'notas',label:'Notas',tipo:'textarea',larg:1}],
+  apagar:e&&e.confirmado!==false?async()=>{EQUIP.ignorar(EQUIP.refE(e));DB.equipamentos=EQUIP.lista().filter(x=>x.id!==e.id);}:null,
+  aoGuardar:v=>{const{destino,...r}=v;const dest=pf.length&&un.size===1||destino==='fatura'?{modo:'fatura'}:destino==='oper'?{modo:'oper'}:destino?{modo:'obra',obraId:destino}:{modo:''};r.qtd=num(r.qtd)||1;r.valor=num(r.valor);if(e){Object.assign(e,r,{dest,confirmado:true});}else EQUIP.novo({...r,dest,confirmado:true});persistir();render();}});}
+function eqExportar(){const L=eqFiltrados();baixarCSV('maquinas_equipamentos_'+hoje()+'.csv',[['N.º','Descrição','Marca/modelo','N.º de série','Quantidade','Data de compra','Fornecedor','N.º da fatura','Valor sem IVA','Custo imputado a','Estado','Onde está','Notas'],...L.map(e=>[e.codigo,e.descricao,e.marca,e.serie,fmtInput(num(e.qtd)||1),fmtData(e.dataCompra),e.fornecedor,e.documento,csvN(num(e.valor)),EQUIP.textoDest(e),e.estado,eqLocal(e),e.notas])]);}
+function eqImprimir(){CCL.imprimir('<h2>Máquinas e equipamentos</h2><p>'+fmtData(hoje())+'</p>'+eqTabela(eqFiltrados(),true),'Máquinas e equipamentos');}
+/* na obra: o que lhe foi imputado e o que lá está */
+{const f=tResumo;tResumo=function(o){const L=EQUIP.lista().filter(e=>e.confirmado!==false&&e.estado!=='Abatido'&&(EQUIP.parteObra(e,o.id)>0||e.localId===o.id));return f(o)+(L.length?`<div class="card" id="eqObra"><h2>Máquinas e equipamentos</h2><p class="sub">Só para consultar: o que foi comprado para esta obra já está nos custos dela.</p><table class="t"><tbody>${L.map(e=>{const p=EQUIP.parteObra(e,o.id);return`<tr><td>${esc(e.codigo)}</td><td>${esc(e.descricao)}</td><td>${p>0?'Custo desta obra'+(p<0.999?' ('+DESP.fmtPct(p*100)+')':''):'Custo: '+esc(EQUIP.textoDest(e)||'por indicar')}</td><td>${e.localId===o.id?'Está nesta obra':'Está em: '+esc(eqLocal(e))}</td></tr>`;}).join('')}</tbody></table></div>`:'');};}
+{const f=vista;vista=function(){return state.view==='equipamentos'?vEquip():f();};}
 
 /* =========================================================
    Leitor de QR Code e código de barras — MÓDULO COMUM às 4 aplicações.
