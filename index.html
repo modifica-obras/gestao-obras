@@ -3931,7 +3931,7 @@ const EQUIP=(()=>{
  /* ---------- lista inicial preparada fora da aplicação (Dados/equipamentos_a_carregar.json), sempre por confirmar ---------- */
  function carregarLista(j){if(!j||j.formato!=='equipamentos-a-carregar'||!Array.isArray(j.itens))return 0;const feitos=DB.config.equipCarregados||(DB.config.equipCarregados={});let k=0;
   for(const x of j.itens){if(!x.chave||feitos[x.chave])continue;const o=x.obra?obraPorCodigo(x.obra):null;feitos[x.chave]=hoje();
-   novo({descricao:String(x.descricao||''),marca:String(x.marca||''),serie:String(x.serie||''),qtd:num(x.qtd)||1,valor:num(x.valor),dataCompra:x.data||'',fornecedor:String(x.fornecedor||''),nif:soNif(x.nif||''),documento:String(x.documento||''),dest:o?{modo:'obra',obraId:o.id}:x.oper?{modo:'oper'}:{modo:''},localId:o&&x.naObra?o.id:'',confirmado:false,origem:'lista',notas:String(x.notas||''),...(x.porDia==='Não'?{porDia:'Não'}:{})});k++;}
+   novo({descricao:String(x.descricao||''),marca:String(x.marca||''),serie:String(x.serie||''),qtd:num(x.qtd)||1,valor:num(x.valor),dataCompra:x.data||'',fornecedor:String(x.fornecedor||''),nif:soNif(x.nif||''),documento:String(x.documento||''),dest:o?{modo:'obra',obraId:o.id}:x.oper?{modo:'oper'}:{modo:''},localId:o&&x.naObra?o.id:'',confirmado:false,origem:'lista',notas:String(x.notas||''),...(x.porDia==='Não'?{porDia:'Não'}:{}),...(num(x.vidaAnos)>0&&num(x.diasAno)>0?{vidaAnos:num(x.vidaAnos),diasAno:num(x.diasAno)}:{})});k++;}
   return k;}
  return{TIPOS,ESTADOS,lista,parece,linhasDoTexto,doArquivo,talvez,novo,partes,partesDesp,daEmpresa,textoDest,nomeLongo,parteObra,parteOper,alerta,doDoc,refE,refC,temDoc,ignorar,deixarDeIgnorar,ignorado,mesmo,custosDoc,carregarLista,minimo,proximo};})();
 
