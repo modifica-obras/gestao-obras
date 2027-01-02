@@ -21,7 +21,7 @@ h1{font-size:22px;margin:0 0 14px}h2{font-size:16px;margin:0 0 10px}h3{font-size
 .layout{display:flex;min-height:100vh}
 aside{width:210px;background:#17233a;color:#cfd6e3;padding:18px 0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;flex-shrink:0}
 .logo{font-weight:700;color:#fff;font-size:17px;padding:0 18px 18px}.logo small{display:block;font-weight:400;font-size:12px;color:#9aa6bb}
-nav a{display:block;padding:9px 18px;color:#cfd6e3}nav a:hover{background:#22324f;text-decoration:none}nav a.on{background:#2b4168;color:#fff;border-left:3px solid #7fb0ff;padding-left:15px}
+nav a{display:block;padding:9px 18px;color:#cfd6e3}nav a:hover{background:#22324f;text-decoration:none}nav a.on{background:#2b4168;color:#fff;border-left:3px solid #7fb0ff;padding-left:15px}nav a.sub-nav{padding-left:36px;font-size:.94em}nav a.sub-nav.on{padding-left:33px}
 .grav{margin-top:auto;padding:0 18px;font-size:12px;color:#9aa6bb}.local{padding:4px 18px 0;font-size:12px;color:#9aa6bb;word-break:break-all}
 main{flex:1;padding:24px 28px;max-width:1300px;min-width:0}
 .card{background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:16px 18px;margin-bottom:16px}
@@ -121,6 +121,11 @@ table.ponto .prev{color:#8a6d1f;font-style:italic}
 @media print{body.printing #app,body.printing .ov,body.printing #toast{display:none!important}body.printing #print{display:block}body{background:#fff}#print .kpis{grid-template-columns:repeat(3,1fr)}#print .card,#print .kpi{border-color:#ccc;break-inside:avoid}}
 .desp-bl{border:1px solid #e3dfd3;border-radius:10px;padding:10px 12px;background:#fbfaf6}
 .off{opacity:.45}.rubs input,.rubs select,.recib input{width:100%;min-width:74px;max-width:150px;box-sizing:border-box}.rubs td:first-child select,.rubs td:first-child input[name],.rubs td:first-child [data-r=nome]{max-width:260px}.recib input{text-align:right;max-width:96px}.recib input.txt{text-align:left;max-width:190px}.recib tr.zero td{opacity:.55}.recib tr.zero:focus-within td{opacity:1}.rolar{overflow-x:auto}.rubs select{min-width:104px}.rubs label.sub{display:block}.rubs label.sub input{display:inline-block;max-width:90px}#recConf .t td:last-child{white-space:normal}@media(min-width:900px){.modal:has(#secRh){width:880px;max-width:94vw}}
+.viat .sv{display:inline-block;border-radius:6px;padding:3px 9px;font-size:12px;font-weight:600;white-space:nowrap}.viat .sv-verde{background:#1a7f4b;color:#fff}.viat .sv-laranja{background:#f59e0b;color:#2b1700}.viat .sv-vermelho{background:#c62828;color:#fff}.viat .sv-cinza{background:#e8ebf0;color:#4b5563}
+.viat .t td.cv>div{margin-top:4px}.viat .av-l{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:5px}.viat .av-t{min-width:68px}.viat .tb{color:var(--sub);font-size:11px;display:block}.viat .nw{white-space:nowrap}.viat .t tr.grp td{background:#f3f1ea}
+.viat .tit{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:600;white-space:nowrap}.viat .tit-PK{background:#fbeceb;color:#b3262a}.viat .tit-MODIFICA{background:#fff1e0;color:#b45309}.viat .tit-PESSOAL{background:#e8eef7;color:#1f4e8c}
+@media print{.viat .sv,.viat .tit,.viat .grp td{print-color-adjust:exact;-webkit-print-color-adjust:exact}#print .viat .sv{white-space:normal;font-size:10px;padding:2px 5px}#print .viat .t{font-size:11px}}
+@media(max-width:760px){.viat .sv{white-space:normal}}
 </style>
 </head>
 <body>
@@ -215,7 +220,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.44';
+const VERSAO_APP='8.45';
 /* cores: despesa com documento (fatura) a vermelho; mão de obra e valores sem documento ficam sem cor */
 const corCusto=c=>c.pontoId||c.origem==='registo de ponto'||c.semDocumento?'':'fat';
 /* =========================================================
@@ -372,13 +377,13 @@ async function usarLocal(){modo='local';await idb.put('kv','modo','local');const
 function arrancar(){render();if(!window.__syncXDAgendado){window.__syncXDAgendado=1;verificarLinkPonto();if(typeof agendarSyncXD==='function')agendarSyncXD();}estadoGrav(ultimoEstado||'Dados carregados');if(entradaHandle)lerFila(false).then(ok=>{if(ok)render();});}
 
 /* ---------- navegação ---------- */
-function render(){const np=entradaHandle?pendentes().length:0;const nav=[['painel','Painel'],['entrada','Caixa de entrada'+(np?` <span class="cont">${np}</span>`:'')],['orcamentos','Orçamentos'],['obras','Obras'],['contas','Contas correntes'],['custos','Custos'],['entidades','Clientes e entidades'],['procurar','Procurar'],['ponto','Registo de ponto'],['equipamentos','Máquinas e equipamentos'+((DB.equipamentos||[]).some(e=>e.confirmado===false)?` <span class="cont">${DB.equipamentos.filter(e=>e.confirmado===false).length}</span>`:'')],['config','Configurações']];
- const atual=state.view==='conta'?'contas':state.view==='docsxd'?'config':state.view==='obra'?'obras':state.view==='orcamento'?'orcamentos':state.view;
+function render(){const np=entradaHandle?pendentes().length:0;const nav=[['painel','Painel'],['entrada','Caixa de entrada'+(np?` <span class="cont">${np}</span>`:'')],['orcamentos','Orçamentos'],['obras','Obras'],['contas','Contas correntes'],['custos','Custos'],['entidades','Clientes e entidades'],['procurar','Procurar'],['ponto','Registo de ponto'],['equipamentos','Máquinas e equipamentos'+((DB.equipamentos||[]).some(e=>e.confirmado===false)?` <span class="cont">${DB.equipamentos.filter(e=>e.confirmado===false).length}</span>`:'')],['viaturas','Viaturas'],['custosviat','Custos com Viaturas'],['config','Configurações']];
+ const atual=state.view==='conta'?'contas':state.view==='viatura'?'viaturas':state.view==='docsxd'?'config':state.view==='obra'?'obras':state.view==='orcamento'?'orcamentos':state.view;
  const titulo=(nav.find(n=>n[0]===atual)||['','Gestão de Obras'])[1].replace(/<[^>]+>/g,'').replace(/\d+$/,'').trim();
  document.getElementById('app').innerHTML=`<div class="layout"><header class="topo"><a class="menu" onclick="document.body.classList.toggle('menu-aberto')">☰</a><b>${esc(titulo)}</b>${np?`<a class="cont" onclick="ir('entrada')">${np}</a>`:''}</header>
- <aside onclick="if(event.target.tagName==='A')document.body.classList.remove('menu-aberto')"><div class="logo">Gestão de Obras<small>${esc(DB.config.empresa||'')}</small></div><nav>${nav.map(([k,l])=>`<a class="${atual===k?'on':''}" onclick="ir('${k}')">${l}</a>`).join('')}${entradaHandle?`<a onclick="novaDespesa()">＋ Nova despesa (foto ou ficheiro)</a>`:''}<a onclick="formDespesaManual()">＋ Despesa sem fatura</a><a onclick="formRegistoDiario()">＋ Registo de ponto (hoje)</a><a onclick="formDiasTrabalho()">＋ Dias de trabalho</a>${NUVEM&&NUV.msal?'<a class="sair" onclick="sairNuvem()">⎋ Sair (terminar sessão)</a>':''}</nav>
+ <aside onclick="if(event.target.tagName==='A')document.body.classList.remove('menu-aberto')"><div class="logo">Gestão de Obras<small>${esc(DB.config.empresa||'')}</small></div><nav>${nav.map(([k,l])=>`<a class="${atual===k?'on':''}${k==='custosviat'?' sub-nav':''}" onclick="ir('${k}')">${l}</a>`).join('')}${entradaHandle?`<a onclick="novaDespesa()">＋ Nova despesa (foto ou ficheiro)</a>`:''}<a onclick="formDespesaManual()">＋ Despesa sem fatura</a><a onclick="formRegistoDiario()">＋ Registo de ponto (hoje)</a><a onclick="formDiasTrabalho()">＋ Dias de trabalho</a>${NUVEM&&NUV.msal?'<a class="sair" onclick="sairNuvem()">⎋ Sair (terminar sessão)</a>':''}</nav>
  <div class="grav" id="grav"></div><div class="local">${NUVEM?'OneDrive da Processo K'+(NUV.conta?'<br>'+esc(NUV.conta.username||''):'')+(NUV.msal?' · <a onclick="sairNuvem()">sair</a>':''):modo==='pasta'?'Pasta: '+esc(dirHandle.name):'Dados só neste navegador'}<br>Versão ${typeof VERSAO_APP!=='undefined'?VERSAO_APP:''}</div></aside><main>${vista()}</main>${botaoNovaDespesa()}</div>`;estadoGrav(ultimoEstado);}
-function vista(){switch(state.view){case'contas':return vContasClientes();case'conta':return vContaCliente();case'entrada':return vEntrada();case'orcamentos':return vOrcamentos();case'orcamento':return vOrcamento();case'obras':return vObras();case'obra':return vObra();case'custos':return vCustos();case'trabalhadores':state.fe={tipo:'Trabalhador',q:'',conf:false};return vEntidades();case'entidades':return vEntidades();case'docsxd':return vDocsXD();case'procurar':return vProcurar();case'ponto':return vPonto();case'ferias':return vFerias();case'config':return vConfig();default:return vPainel();}}
+function vista(){switch(state.view){case'contas':return vContasClientes();case'conta':return vContaCliente();case'entrada':return vEntrada();case'orcamentos':return vOrcamentos();case'orcamento':return vOrcamento();case'obras':return vObras();case'obra':return vObra();case'custos':return vCustos();case'trabalhadores':state.fe={tipo:'Trabalhador',q:'',conf:false};return vEntidades();case'entidades':return vEntidades();case'docsxd':return vDocsXD();case'procurar':return vProcurar();case'ponto':return vPonto();case'ferias':return vFerias();case'viaturas':return vViaturasM();case'viatura':return vViaturaM();case'custosviat':return vCustosViatM();case'config':return vConfig();default:return vPainel();}}
 function ir(v){state.view=v;render();window.scrollTo(0,0);}
 function abrirObra(id){state.view='obra';state.obraId=id;state.obraTab='resumo';render();window.scrollTo(0,0);}
 function tabObra(t){state.obraTab=t;render();}
@@ -501,7 +506,7 @@ function vCustos(){const f=state.fc,l=custosFiltrados(),porCat={};l.forEach(c=>p
  <label>Procurar<input value="${esc(f.q)}" placeholder="descrição, fornecedor, nº doc." onchange="state.fc.q=this.value;render()"></label>
  <span style="flex:1"></span><button class="btn sec" onclick="exportarCustos(custosFiltrados(),'custos')">Exportar Excel</button><button class="btn sec" onclick="formDespesaManual(state.fc.obra)">+ Despesa sem fatura</button><button class="btn" onclick="formCusto(null,state.fc.obra)">+ Custo</button></div>
  ${Object.keys(porCat).length>1?`<div class="sub" style="margin-bottom:10px">${Object.entries(porCat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>esc(k)+': <b>'+fmtE(v)+'</b>').join(' &nbsp;·&nbsp; ')}</div>`:''}${tabelaCustos(l,false)}</div>`;}
-function formCusto(cid,oidPreset){if(!DB.obras.length){alert('Crie primeiro uma obra.');return;}const c=cid?DB.custos.find(x=>x.id===cid):null;
+function formCusto(cid,oidPreset){if(!DB.obras.length){alert('Crie primeiro uma obra.');return;}const c=cid?DB.custos.find(x=>x.id===cid):null;const blViat=htmlDespCusto(c);
  const obras=DB.obras.filter(o=>!['Cancelada'].includes(o.estado)||(c&&c.obraId===o.id)).sort(ordemObras);
  const trab=DB.trabalhadores.filter(t=>t.ativo!=='Não'||(c&&c.trabalhadorId===t.id));
  const ult=DB.custos.length?DB.custos[DB.custos.length-1]:null;
@@ -514,12 +519,13 @@ function formCusto(cid,oidPreset){if(!DB.obras.length){alert('Crie primeiro uma 
   {k:'qtd',label:'Quantidade',tipo:'num',ph:'opcional'},{k:'unidade',label:'Unidade',tipo:'select',opcoes:UNIDADES.map(u=>[u,u||'—'])},
   {k:'precoUnit',label:'Preço unitário (sem IVA)',tipo:'num',ph:'opcional'},{k:'valor',label:'Valor total (sem IVA)',tipo:'num',req:1,ajuda:'Calculado automaticamente se preencher quantidade e preço.'},
   {k:'iva',label:'Taxa de IVA (%)',tipo:'select',opcoes:[[23,'23%'],[13,'13%'],[6,'6%'],[0,'0% / autoliquidação']]},
+  ...(blViat?[{k:'blDesp',tipo:'html',html:blViat}]:[]),
   {k:'anexo',label:c&&c.anexoId?'Substituir fatura (PDF / foto)':'Anexar fatura (PDF / foto)',tipo:'file'}],
-  aoMostrar:f=>{const q=f.elements.qtd,p=f.elements.precoUnit,v=f.elements.valor,t=f.elements.trabalhadorId;
+  aoMostrar:f=>{ligarDespCusto(f,()=>r2(num(f.elements.valor.value)*(1+num(f.elements.iva.value)/100)));const q=f.elements.qtd,p=f.elements.precoUnit,v=f.elements.valor,t=f.elements.trabalhadorId;
    const calc=()=>{if(q.value.trim()&&p.value.trim())v.value=fmtInput(r2(num(q.value)*num(p.value)));};q.oninput=calc;p.oninput=calc;
    if(t)t.onchange=()=>{const w=DB.trabalhadores.find(x=>x.id===t.value);if(!w)return;const mo=DB.config.categorias.find(x=>/m[ãa]o de obra/i.test(x));if(mo)f.elements.categoria.value=mo;f.elements.unidade.value='h';if(w.custoHora)p.value=fmtInput(num(w.custoHora));if(!f.elements.descricao.value)f.elements.descricao.value='Mão de obra — '+w.nome;calc();};},
   aoGuardar:async v=>{const ficheiros=v.anexo;delete v.anexo;if(!num(v.valor)){throw new Error('Indique o valor do custo.');}
-   const x=c||{id:uid()};Object.assign(x,v);const en=entPorNomeOuNif(x.fornecedor);if(en)x.entidadeId=en.id;else if(x.fornecedor)oferecerEntidade(x.fornecedor,'',x.categoria);
+   const x=c||{id:uid()};Object.assign(x,v);guardarDespCusto(document.getElementById('mform'),x);const en=entPorNomeOuNif(x.fornecedor);if(en)x.entidadeId=en.id;else if(x.fornecedor)oferecerEntidade(x.fornecedor,'',x.categoria);
    if(ficheiros&&ficheiros.length){const o=obraPorId(x.obraId);const m=await anexarViaEntrada(o,ficheiros[0],'Fatura',{categoria:x.categoria},'FATURA');o.docs.push({...m,tipo:'Fatura',custoId:x.id});x.anexoId=m.id;if(/^ent:/.test(m.ficheiro))await escreverSidecar(m.entradaNome,sidecarDeCusto(x,'Fatura'));}
    if(!c)DB.custos.push(x);},
   apagar:c?Object.assign(()=>{fecharModal();eliminarCustosSel([cid]);},{semConfirmar:true}):null});}
@@ -570,6 +576,7 @@ function imprimirObra(id){const o=obraPorId(id),x=resumo(o),cs=custosDe(id).sort
 /* ---------- janela de formulário ---------- */
 function campoHTML(c,v){v=v??c.def??'';const id='f_'+c.k;let i;
  if(c.tipo==='select')i=`<select name="${c.k}" id="${id}">${(c.opcoes||[]).map(o=>{const[val,lab]=Array.isArray(o)?o:[o,o];return`<option value="${esc(val)}" ${String(val)===String(v)?'selected':''}>${esc(lab)}</option>`;}).join('')}</select>`;
+ else if(c.tipo==='html')return c.html;
  else if(c.tipo==='textarea')i=`<textarea name="${c.k}" id="${id}" rows="3">${esc(v)}</textarea>`;
  else if(c.tipo==='file')i=`<input type="file" name="${c.k}" id="${id}" accept=".pdf,image/*,.doc,.docx,.xls,.xlsx">`;
  else if(c.tipo==='num')i=`<input name="${c.k}" id="${id}" inputmode="decimal" value="${v===''?'':esc(fmtInput(v))}" placeholder="${esc(c.ph||'0,00')}">`;
@@ -609,6 +616,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')fecharModal();});
      Mestra: Gestão Financeira (DB.config.tiposDespesa → financeiro_partilhado.json › tiposDespesa[]). Cada uma das outras guarda o que
      lá se criou ou mudou na sua própria DB.config.tiposDespesa; a Gestão Financeira lê-as e junta (vale a mudança mais recente de cada campo).
      conta '' = conta do SNC por definir: não trava o lançamento.
+   - "É despesa de uma viatura" (pedido do Ricardo a 01/01/2027): caixa à parte em todos os formulários de despesa. Assinala-se sozinha
+     pela matrícula, pelo texto, pelo tipo ou pelo que esse fornecedor já teve (habViat); é sempre uma proposta. Só enche despesa.viatura:
+     não muda a conta, a classificação nem a obra. A lista "Custos com Viaturas" é uma vista destas mesmas despesas, nunca um 2.º lançamento.
    ========================================================= */
 const DESP=(()=>{
  /* [chave, nome, conta SNC, nome da conta, classificação na Gestão Financeira, categoria de viatura] */
@@ -616,6 +626,7 @@ const DESP=(()=>{
   ['combustivel','Combustível','6242','Combustíveis','Combustíveis','combustivel'],
   ['carregamento','Carregamento elétrico da viatura','6241','Eletricidade','Combustíveis','carregamento'],
   ['revisao','Viatura: revisão','6226','Conservação e reparação','Viaturas (manutenção e seguros)','revisao'],
+  ['manutencao','Viatura: manutenção','6226','Conservação e reparação','Viaturas (manutenção e seguros)','manutencao'],
   ['reparacao','Viatura: reparação','6226','Conservação e reparação','Viaturas (manutenção e seguros)','reparacao'],
   ['pecas','Viatura: peças','6226','Conservação e reparação','Viaturas (manutenção e seguros)','pecas'],
   ['maoobra','Viatura: mão de obra mecânica','6226','Conservação e reparação','Viaturas (manutenção e seguros)','maoobra'],
@@ -708,7 +719,7 @@ const DESP=(()=>{
  function noCartao(a,ed){const c=a.closest('[data-tpcart]'),x=CARTOES[c.dataset.tpcart],tr=a.closest('tr');caixaNome((ed?tr:c).querySelector('[data-tponde]'),x.reg,ed?tr.dataset.k:'',()=>{x.aberto=true;render();});}
  function tirarDoCartao(a){const x=CARTOES[a.closest('[data-tpcart]').dataset.tpcart],k=a.closest('tr').dataset.k,y=x.reg.lista().find(z=>z.k===k);if(y&&confirm('Tirar "'+y.nome+'" da lista? Deixa de aparecer para escolher. O que já está lançado com ela não muda.')){x.tirar(k);x.aberto=true;render();}}
  const cartaoTipos=()=>cartaoLista('tipos',regTipos,'Tipos de despesa','A lista é a mesma nas quatro aplicações. As contas do SNC são propostas: a Contabilidade tem a última palavra.');
- const CATS=[['combustivel','Combustível'],['carregamento','Carregamento elétrico'],['revisao','Revisão'],['reparacao','Reparação'],['pecas','Peças'],['maoobra','Mão de obra mecânica'],['pneus','Pneus'],['seguro','Seguro'],['iuc','IUC'],['inspecao','Inspeção obrigatória'],['portagens','Portagens e estacionamento'],['registo','Registo e documentos'],['lavagem','Lavagem'],['compra','Compra da viatura'],['outros','Outros']];
+ const CATS=[['combustivel','Combustível'],['carregamento','Carregamento elétrico'],['revisao','Revisão'],['manutencao','Manutenção'],['reparacao','Reparação'],['pecas','Peças'],['maoobra','Mão de obra mecânica'],['pneus','Pneus'],['seguro','Seguro'],['iuc','IUC'],['inspecao','Inspeção obrigatória'],['portagens','Portagens e estacionamento'],['registo','Registo e documentos'],['lavagem','Lavagem'],['compra','Compra da viatura'],['outros','Outros']];
  const COMB=['combustivel','carregamento'];
  const ehSub=k=>['subcontratos','subgeral','subespecial'].includes(k);
  /* ---------- destino: a quem pertence a despesa (pedido a 30/12/2026) ----------
@@ -783,12 +794,16 @@ const DESP=(()=>{
   ['inspecao',/\b(inspecao (periodica|tecnica|obrigatoria|de veiculo|automovel|tipo b)|inspecoes (de )?(automove\w*|tecnicas|de veiculos)|centro de inspec\w*|ipo\b|inspec\w* .{0,40}(renault|opel|citroen|ford|peugeot|toyota))/],
   ['pneus',/\b(pneus?|jante\w*|alinhamento de direcao|equilibragem)\b/],
   ['revisao',/\b(revisao|mudanca de oleo|filtro de oleo|oleo (do )?motor|kit distribuicao)\b/],
+  ['compraviat',/\b((compra|aquisicao|venda) d[ae] (uma )?(viatura|automovel|veiculo|carro|carrinha|mota|motociclo)|(viatura|automovel|veiculo) (usad[ao]|nov[ao])|stand (auto\w*|de automoveis))\b/],
+  ['manutencao',/\bmanutencao (d[aeo]s? )?(viaturas?|automove\w*|veiculos?|carros?|carrinhas?|motas?|frota)\b/],
   ['lavagem',/\b(lavagem|lava ?auto|elefante azul)\b/],
   ['carregamento',/\b(carregamento (eletric\w*|de veiculo\w*)|mobi\.?e|posto de carregamento|cemes?|opc)\b/],
   ['regauto',/\b(registo automovel|automovel online|certificado de matricula|documento unico automovel)\b/],
   ['pecas',/\b(pecas auto|auto ?pecas|bateria\w*|pastilhas|calcos de travao|discos de travao|escovas limpa|embraiagem|amortecedor\w*)\b/],
   ['maoobra',/\b(mao de obra mecanica|mao obra mecanica)\b/],
   ['reparacao',/\b(oficina|mecanic[ao]|reparacao (de )?(viatura|automovel|auto)|bate ?chapa\w*|garagem|norauto|midas|feu vert|auto \w+)\b/]];
+ /* palavras que numa obra querem dizer outra coisa ("auto de medição", "revisão do projeto", "garagem"): só com a viatura à vista ou no nome do fornecedor */
+ const AMBIG=['reparacao','pecas','revisao','inspecao'],VEIC=/\b(viaturas?|veiculos?|automove\w*|automobil\w*|carros?|carrinhas?|motas?|motociclos?|matricula|oficina|mecanic[ao]|ipo|tipo b|centro de inspec\w*|oleo|filtros?|embraiagem|amortecedor\w*|pastilhas|renault|opel|citroen|ford|peugeot|toyota|mercedes)\b/;
  const GERAIS=[
   ['comunicacao',/\b(vodafone|meo|nos comunicacoes|altice|nowo|digi|ctt|correios)\b/],['agua',/\b(aguas (de|do|e)|smas|indaqua|servicos municipalizados)\b/],
   ['eletricidade',/\b(edp|endesa|iberdrola|goldenergy|e-redes|eletricidade)\b/],['gas',/\b(gas natural|botija|rubis|floene)\b/],
@@ -810,7 +825,7 @@ const DESP=(()=>{
  function propor(x){const T=[x.entidade,x.descricao,x.texto].filter(Boolean).join('\n'),t=n(T);const ent=n([x.entidade,x.descricao].join(' '));const h=x.habito||{};
   const vt=viaturaNoTexto([x.descricao,x.texto].filter(Boolean).join('\n'));let k='';
   if(PRODUTO.test(t)||(POSTO.test(ent)&&!/\b(loja|lavagem|botija)\b/.test(t)))k='combustivel';
-  if(!k)for(const[c,re]of REGRAS)if(re.test(t)&&(c!=='reparacao'&&c!=='pecas'||vt||re.test(ent))){k=c;break;}
+  if(!k)for(const[c,re]of REGRAS)if(re.test(t)&&(!AMBIG.includes(c)||vt||re.test(n(x.entidade))||VEIC.test(t))){k=c;break;}
   if((!k||k==='iuc')&&/\b(apolice|premio|seguro)\b/.test(t)&&vt)k='segauto';
   if(!k&&h.tipo)k=h.tipo;
   if(!k)for(const[c,re]of GERAIS)if(re.test(ent)){k=c;break;}
@@ -818,23 +833,25 @@ const DESP=(()=>{
   const tp=tipo(k);const doV=!!(tp&&tp.viat);let v=null,certo=false;
   if(doV||vt&&vt.certo){if(vt){v=vt.v||(vt.matricula?{id:'',matricula:vt.matricula}:null);certo=vt.certo;}if(!v&&h.viaturaId)v=viatura(h.viaturaId);if(!v&&x.viaturaRegra)v=viatura('',x.viaturaRegra);}
   const comb=COMB.includes((tp||{}).viat);
-  return{tipo:k,conta:tp?tp.conta:'',viaturaId:v?v.id||'':'',matricula:v?v.matricula:'',categoria:doV?tp.viat:v?'outros':'',litros:comb?litrosDe(x.texto,x.total):null,km:doV||v?kmDe(x.texto):null,certo,doTexto:!!k&&k!==h.tipo,...proporDestino({...x,tipo:k})};}
+  return{tipo:k,conta:tp?tp.conta:'',viaturaId:v?v.id||'':'',matricula:v?v.matricula:'',categoria:doV?tp.viat:v?'outros':'',litros:comb?litrosDe(x.texto,x.total):null,km:doV||v?kmDe(x.texto):null,certo,doTexto:!!k&&k!==h.tipo,ehViat:!!(doV||v),porque:!(doV||v)?'':vt&&v?(certo?'pela matrícula':'pela viatura indicada no texto'):!!k&&k===h.tipo?'pelo que este fornecedor já teve':'pelo documento',...proporDestino({...x,tipo:k})};}
  /* ---------- bloco do formulário (nomes d_*) ---------- */
  const op=(v,l,s)=>`<option value="${esc(v)}" ${String(v)===String(s??'')?'selected':''}>${esc(l)}</option>`;
  /* de despesa{} (partilhado) para os campos */
  const plano=d=>{d=d||{};const v=d.viatura||{};return{tipo:d.tipo||'',viaturaId:v.id||'',matricula:v.matricula||'',categoria:v.categoria||'',litros:v.litros??null,km:v.km??null,afetacao:d.afetacao||[],foraObra:d.foraObra||[]};};
  const rotTipo=t=>t.nome+'  —  '+txtConta(t);
  const opsTipo=(k,rot)=>{const L=sinc(),t=k&&!L.some(x=>x.k===k)&&tipo(k);return(t?[...L,t]:L).map(x=>op(x.k,(rot||rotTipo)(x),k)).join('');};
- function html(p,o){p=p||{};o=o||{};const V=viatura(p.viaturaId,p.matricula);const outra=!V&&!!p.matricula;const L=ativas();if(V&&!L.includes(V))L.push(V);const P=partes(p);let dest='',nota='';
+ const NOTA_VIAT='Aparece também em Custos com Viaturas. Não muda a conta, a classificação nem a obra.',txtPorque=s=>'Reconhecida '+s+': confirme. '+NOTA_VIAT;
+ function html(p,o){p=p||{};o=o||{};const V=viatura(p.viaturaId,p.matricula);const outra=!V&&!!p.matricula,ehV=!!V||outra||!!(tipo(p.tipo)||{}).viat;const L=ativas();if(V&&!L.includes(V))L.push(V);const P=partes(p);let dest='',nota='';
   if(P.length){const u=destUnico(p);dest=soEmps(P)?'emps':u&&!u.includes('@')?(ehDest(u)?u:'ref'):'div';}else if(o.obra){const x=p.dest!==undefined?p:p.tipo?proporDestino({tipo:p.tipo}):{dest:'',duvida:''};dest=x.dest;nota=x.duvida||'';}
   const c=(k,l,i,larg)=>`<label class="campo ${larg?'larg':''}" data-d="${k}"><span>${esc(l)}</span>${i}</label>`;
   return`<div class="desp-bl larg" style="grid-column:1/-1"><div class="campos">
    ${c('d_tipo','Tipo de despesa (conta do SNC)',`<select name="d_tipo">${op('','— escolha —',p.tipo)}${opsTipo(p.tipo)}</select>`,1)}
-   ${c('d_viat','É despesa de uma viatura?',`<select name="d_viat">${op('','Não é de viatura','')}${L.map(v=>op(v.id,nomeViat(v),V?V.id:'')).join('')}${op('?','Outra matrícula…',outra?'?':'')}</select>`)}
+   <div class="d-viat-cx" style="grid-column:1/-1;border:1px solid #d5d9e0;border-radius:8px;padding:10px 12px"><label style="display:flex;gap:8px;align-items:center;cursor:pointer;margin:0"><input type="checkbox" name="d_ev" value="1" ${ehV?'checked':''} style="width:18px;height:18px;margin:0;flex:none"><b>É despesa de uma viatura</b></label><small data-d="evnota" role="status" style="display:block;margin-top:4px">${esc(ehV&&p.porque?txtPorque(p.porque):'')}</small><div class="campos" data-d="evcampos" style="margin-top:8px${ehV?'':';display:none'}">
+   ${c('d_viat','Viatura',`<select name="d_viat">${op('','— escolha a viatura —','')}${L.map(v=>op(v.id,nomeViat(v),V?V.id:'')).join('')}${op('?','Outra matrícula…',outra?'?':'')}</select>`)}
    ${c('d_mat','Matrícula',`<input name="d_mat" value="${esc(outra?p.matricula:'')}" placeholder="AA-00-AA" autocapitalize="characters">`)}
    ${c('d_vcat','O que foi feito na viatura?',`<select name="d_vcat">${CATS.map(x=>op(x[0],x[1],p.categoria||'outros')).join('')}</select>`)}
    ${c('d_litros','Litros (ou kWh)',`<input name="d_litros" inputmode="decimal" value="${p.litros!=null?esc(String(p.litros).replace('.',',')):''}" placeholder="0,00">`)}
-   ${c('d_km','Quilómetros da viatura',`<input name="d_km" inputmode="numeric" value="${p.km!=null?esc(p.km):''}" placeholder="opcional">`)}
+   ${c('d_km','Quilómetros da viatura',`<input name="d_km" inputmode="numeric" value="${p.km!=null?esc(p.km):''}" placeholder="opcional">`)}</div></div>
    ${o.obra?c('d_dest','Para onde vai esta despesa?',`<select name="d_dest" ${P.length?'data-manual="1"':dest?'class="duvida"':''}>${op('','— escolha —',dest)}${op('ref','Obra ou processo indicado na ficha',dest)}${DESTINOS.map(x=>op(x[0],x[1],dest)).join('')}${op('emps',TXT_EMPS,dest)}${op('div','Dividir por vários',dest)}</select><small data-d="nota">${esc(nota)}</small>`,1)
     +`<div class="campo larg" data-d="d_div"><div data-d="linhas">${dest==='emps'?linhasEmps(P.length?P:p.div):(dest==='div'?P:[]).map(x=>linhaDiv(x.k,x.pct)).join('')}</div><small data-d="emres"></small>
      <div data-d="maisCx"><a data-d="mais" style="cursor:pointer">+ outro destino</a></div><div data-d="resto" style="margin-top:6px"><span data-d="falta"></span> <select name="d_resto" style="width:auto">${op('','fica por classificar','')}${DESTINOS.map(x=>op(x[0],'vai para '+x[1],P.length?'':'gerais')).join('')}</select></div></div>`:''}
@@ -846,7 +863,7 @@ const DESP=(()=>{
  function lerDiv(f,total){const M=new Map();let soma=0,somaV=0;for(const l of f.querySelectorAll('.d-linha')){const k=l.querySelector('.d-l-k').value,x=num(l.querySelector('.d-l-v').value);if(!k||!(x>0))continue;const emV=l.querySelector('.d-l-m').value==='v';const pct=emV?(total>0?x/total*100:0):x,valor=emV?x:total*x/100;soma+=pct;somaV+=valor;const a=M.get(k)||{k,pct:0,valor:0};a.pct+=pct;a.valor+=valor;M.set(k,a);}
   return{L:acertar([...M.values()].map(a=>({k:a.k,pct:Math.round(a.pct*1e4)/1e4,valor:r2(a.valor)})),r2(total)),resto:Math.max(0,Math.round((100-soma)*1e4)/1e4),restoV:r2(total-somaV),excede:soma>100.005};}
  /* f: formulário; o.ref(): obra ou processo; o.total(): total com IVA */
- function ler(f,o){o=o||{};const e=k=>f.elements[k];if(!e('d_tipo'))return null;const nv=s=>{s=String(s||'').trim();return s?num(s):null;};const t=tipo(e('d_tipo').value);let viat=null;const sel=e('d_viat').value;
+ function ler(f,o){o=o||{};const e=k=>f.elements[k];if(!e('d_tipo'))return null;const nv=s=>{s=String(s||'').trim();return s?num(s):null;};let t=tipo(e('d_tipo').value);if(!t&&e('d_ev')&&e('d_ev').checked)t=tipo(tipoDaCat(e('d_vcat').value));let viat=null;const sel=e('d_ev')&&!e('d_ev').checked?'':e('d_viat').value;
   if(sel){const v=sel==='?'?null:viatura(sel);const m=v?v.matricula:fmtMat(e('d_mat').value);if(v||m){const c=e('d_vcat').value||'outros';viat={id:v?v.id:'',matricula:m||'',categoria:c,litros:COMB.includes(c)?nv(e('d_litros').value):null,km:nv(String(e('d_km').value).replace(/[ .]/g,''))};}}
   const ref=o.ref?String(o.ref()||'').trim():'';const total=o.total?num(o.total()):0;let af=[],fo=[];const q=e('d_dest')?e('d_dest').value||(ref?'ref':''):ref?'ref':'';
   if(q==='ref'&&ref)af=[{ref,pct:100,valor:r2(total)}];else if(ehDest(q))fo=[{k:q,pct:100,valor:r2(total)}];
@@ -864,7 +881,9 @@ const DESP=(()=>{
  /* "MODIFICA 60% (72,00 €) e PROCESSO K 40% (48,00 €)" */
  const txtEmps=(L,total)=>L.map(a=>nomeEmp(sepDest(a.k).emp)+' '+fmtPct(a.pct)+(total>0?' ('+a.valor.toFixed(2).replace('.',',')+' €)':'')).join(' e ');
  function ligar(f,o){o=o||{};let acerta=null;const e=k=>f.elements[k];if(!e('d_tipo'))return;gerir(e('d_tipo'),regTipos,rotTipo);const vis=(k,on)=>{const c=f.querySelector(`[data-d=${k}]`);if(c)c.style.display=on?'':'none';};
-  const m=()=>{const s=e('d_viat').value,c=e('d_vcat').value;vis('d_mat',s==='?');vis('d_vcat',!!s);vis('d_litros',!!s&&COMB.includes(c));vis('d_km',!!s);
+  const m=()=>{const ev=e('d_ev').checked,s=e('d_viat').value,c=e('d_vcat').value;f.querySelector('[data-d=evcampos]').style.display=ev?'':'none';vis('d_mat',s==='?');vis('d_litros',COMB.includes(c));
+   /* sem viatura escolhida só se grava se o tipo já disser que é de viatura (ex.: Via Verde de várias): fica "por indicar" na lista */
+   e('d_viat').setCustomValidity(ev&&!s&&!tipoDaCat(c)?'Escolha a viatura, ou diga o que foi feito nela.':'');e('d_mat').setCustomValidity(ev&&s==='?'&&!e('d_mat').value.trim()?'Escreva a matrícula.':'');
    const D=e('d_dest');if(!D)return;const div=D.value==='div'||D.value==='emps';if(acerta)acerta();const ref=String(o.ref&&o.ref()||'').trim();
    if(!D.dataset.manual){if(ref&&!div)D.value='ref';else if(!ref&&D.value==='ref')D.value='';}else if(!ref&&D.value==='ref')D.value='';
    vis('d_div',div);vis('maisCx',D.value!=='emps');const nt=f.querySelector('[data-d=nota]');if(ref&&(ehDest(D.value)||D.value==='emps'))nt.textContent=ref+' fica só como referência: este custo não conta nela.';else if(D.value&&(D.dataset.manual||D.value==='ref'))nt.textContent='';
@@ -877,13 +896,39 @@ const DESP=(()=>{
    f.querySelector('[data-d=mais]').addEventListener('click',()=>{cx.insertAdjacentHTML('beforeend',linhaDiv('',null));m();});
    cx.addEventListener('click',x=>{if(x.target.dataset.d==='tirar'){x.target.parentNode.remove();if(!cx.children.length)cx.innerHTML=linhaDiv('',null);m();}});
    e('d_tipo').addEventListener('change',()=>{if(D.dataset.manual||D.value==='div'||D.value==='emps')return;const p=proporDestino({tipo:e('d_tipo').value,ref:o.ref&&o.ref()});D.value=p.dest;f.querySelector('[data-d=nota]').textContent=p.duvida;D.classList.toggle('duvida',!!p.dest&&p.dest!=='ref');});}}
-  e('d_tipo').addEventListener('change',()=>{const t=tipo(e('d_tipo').value);if(t&&t.viat)e('d_vcat').value=t.viat;m();});
+  ligarViat(f,o,()=>m());
+  e('d_tipo').addEventListener('change',()=>{const t=tipo(e('d_tipo').value);if(t&&t.viat){e('d_vcat').value=t.viat;if(!e('d_ev').checked){e('d_ev').checked=true;e('d_ev').dispatchEvent(new Event('auto'));}}m();});
   e('d_vcat').addEventListener('change',()=>{const t=tipo(e('d_tipo').value);const k=tipoDaCat(e('d_vcat').value);if(k&&(!t||t.viat))e('d_tipo').value=k;m();});
   f.addEventListener('change',m);f.addEventListener('input',m);m();}
+ /* o que este fornecedor já teve: se a última despesa dele foi de viatura, propõe-se o mesmo tipo; a viatura, só se foi sempre a mesma.
+    docs [{entidade,nif,data,despesa}] */
+ const deViat=d=>!!d&&(!!d.viatura||!!(tipo(d.tipo)||{}).viat);
+ function habViat(docs,ent,nif){const e=n(ent),q=String(nif||'').replace(/\D/g,'');if(!e&&!q)return null;const L=(docs||[]).filter(x=>x&&x.despesa&&(x.despesa.tipo||x.despesa.viatura)&&(q&&String(x.nif||'').replace(/\D/g,'')===q||e&&n(x.entidade)===e)).sort((a,b)=>String(b.data||'').localeCompare(String(a.data||'')));
+  if(!L.length||!deViat(L[0].despesa))return null;const V=new Set(L.filter(x=>x.despesa.viatura).map(x=>(viatura(x.despesa.viatura.id,x.despesa.viatura.matricula)||{}).id||'?'));const u=[...V][0];
+  return{tipo:(tipo(L[0].despesa.tipo)||{}).viat?L[0].despesa.tipo:tipoDaCat((L[0].despesa.viatura||{}).categoria),viaturaId:V.size===1&&u!=='?'?u:''};}
+ /* reconhecer enquanto se escreve: fornecedor, descrição. Nunca desfaz o que ele escolheu; o que se pôs sozinho sai se deixar de fazer sentido */
+ function ligarViat(f,o,m){const e=k=>f.elements[k],C=e('d_ev'),S=e('d_viat'),T=e('d_tipo'),nota=f.querySelector('[data-d=evnota]');let pus={};
+  const campo=k=>{const x=e(k);return!x||typeof x.value!=='string'||x.type==='file'?'':x.tagName==='SELECT'?(x.value&&x.selectedOptions[0]||{}).text||'':x.value;};
+  const diz=p=>{nota.textContent=C.checked?(p?txtPorque(p):NOTA_VIAT):'';};
+  C.addEventListener('auto',()=>diz(''));
+  C.addEventListener('change',()=>{C.dataset.manual='1';if(!C.checked&&pus.tipo&&T.value===pus.tipo)T.value='';pus={};S.classList.remove('duvida');diz('');m();});
+  for(const x of[S,e('d_vcat'),e('d_mat')])x.addEventListener('change',()=>{C.dataset.manual='1';});
+  const rec=()=>{if(C.dataset.manual||!f.isConnected)return;const ent=campo('entidade')||campo('fornecedor')||campo('entidadeId').split(' · ')[0],desc=[campo('descritivo'),campo('descricao'),campo('notas')].filter(Boolean).join('\n');if(!ent&&!desc)return;
+   const nif=campo('nif')||campo('nifEmit'),p=propor({entidade:ent,descricao:desc,total:o.total?num(o.total()):null,habito:o.docs?habViat(o.docs(),ent,nif)||{}:{}});
+   if(p.ehViat){if(!C.checked){C.checked=true;pus.ev=true;}if((p.viaturaId||p.matricula)&&(!S.value||pus.viat===S.value)){const v=viatura(p.viaturaId,p.matricula);if(v&&[...S.options].some(y=>y.value===v.id))S.value=v.id;else{S.value='?';e('d_mat').value=p.matricula;}pus.viat=S.value;S.classList.add('duvida');}
+    const t=tipo(p.tipo);if(t&&t.viat){if(!T.value||T.value===pus.tipo){T.value=p.tipo;pus.tipo=p.tipo;}const tt=tipo(T.value);e('d_vcat').value=tt&&tt.viat||t.viat;}
+    if(p.litros!=null&&!e('d_litros').value)e('d_litros').value=String(p.litros).replace('.',',');if(pus.ev||pus.viat)diz(p.porque);m();}
+   else if(pus.ev){C.checked=false;if(S.value===pus.viat)S.value='';if(pus.tipo&&T.value===pus.tipo)T.value='';pus={};S.classList.remove('duvida');diz('');m();}};
+  for(const k of['entidade','fornecedor','entidadeId','descritivo','descricao','notas','nif','nifEmit'])if(e(k)&&e(k).addEventListener)e(k).addEventListener('change',()=>setTimeout(rec,0));
+  S.addEventListener('invalid',()=>{if(S.offsetParent===null)S.setCustomValidity('');});/* bloco escondido pelo formulário: não trava */
+  if(C.checked&&!nota.textContent)diz('');}
+ /* abrir já assinalada (botão "+ Despesa com viatura", documento legal sem matrícula lida) */
+ function marcarViat(f,id){const C=f.elements.d_ev;if(!C)return;C.checked=true;if(id)f.elements.d_viat.value=id;C.dispatchEvent(new Event('change',{bubbles:true}));}
  /* preencher o bloco já desenhado (leitura feita depois de abrir o formulário); só o que está vazio */
  function preencher(f,p){const e=k=>f.elements[k];if(!e('d_tipo')||!p)return;const amar=x=>{x.classList.add('duvida');x.addEventListener('change',()=>x.classList.remove('duvida'),{once:true});};
   if(p.tipo&&!e('d_tipo').value){const S=e('d_tipo');if(![...S.options].some(o=>o.value===p.tipo)&&tipo(p.tipo))S.add(new Option(rotTipo(tipo(p.tipo)),p.tipo));e('d_tipo').value=p.tipo;amar(e('d_tipo'));}
   if((p.viaturaId||p.matricula)&&!e('d_viat').value){const v=viatura(p.viaturaId,p.matricula);if(v&&[...e('d_viat').options].some(o=>o.value===v.id))e('d_viat').value=v.id;else{e('d_viat').value='?';e('d_mat').value=p.matricula;}amar(e('d_viat'));}
+  if(e('d_viat').value&&!e('d_ev').checked&&!e('d_ev').dataset.manual||(tipo(e('d_tipo').value)||{}).viat&&!e('d_ev').dataset.manual){e('d_ev').checked=true;f.querySelector('[data-d=evnota]').textContent=p.porque?txtPorque(p.porque):NOTA_VIAT;}
   if(p.categoria)e('d_vcat').value=p.categoria;if(p.litros!=null&&!e('d_litros').value)e('d_litros').value=String(p.litros).replace('.',',');if(p.km!=null&&!e('d_km').value)e('d_km').value=p.km;
   const D=e('d_dest');if(D&&!D.dataset.manual&&!D.value&&p.dest!==undefined){D.value=p.dest;if(p.dest==='emps')f.querySelector('[data-d=linhas]').innerHTML=linhasEmps(p.div);f.querySelector('[data-d=nota]').textContent=p.duvida||'';if(p.dest)D.classList.add('duvida');}
   e('d_tipo').dispatchEvent(new Event('input',{bubbles:true}));}
@@ -892,7 +937,7 @@ const DESP=(()=>{
  const fmtPct=p=>String(Math.round(p*100)/100).replace('.',',')+'%';
  return{get TIPOS(){return sinc();},usarTipos:o=>{TP={...TP,...o};_ch='';},juntarTp,opsTipo,txtConta,gerir,cartaoLista,cartaoTipos,noCartao,tirarDoCartao,abriu:(id,v)=>{if(CARTOES[id])CARTOES[id].aberto=v;},
   /* a mestra recebe o que as outras criaram ou mudaram; true se houve novidade */
-  receberTipos(alvo,...L){const r=juntarTp(alvo,...L);if(JSON.stringify(r)===JSON.stringify(juntarTp(alvo)))return false;alvo.splice(0,alvo.length,...r);_ch='';return true;},CATS,COMB,tipo,nomeCat,nomeTipo,tipoDaCat,mat,fmtMat,viatura,nomeViat,ativas,propor,plano,html,ler,ligar,preencher,resumo,fmtPct,usar:f=>{lista=f;},DESTINOS,EMPS,TXT_EMPS,ehDest,nomeDest,sepDest,nomeEmp,divEmps,divHabitual,linhasEmps,ligarEmps,lerDiv,txtEmps,acertar,paraFora,ehSub,partes,porClassificar,destUnico,proporDestino,compor,usarRefs:f=>{refs=f;}};})();
+  receberTipos(alvo,...L){const r=juntarTp(alvo,...L);if(JSON.stringify(r)===JSON.stringify(juntarTp(alvo)))return false;alvo.splice(0,alvo.length,...r);_ch='';return true;},CATS,COMB,tipo,nomeCat,nomeTipo,tipoDaCat,mat,fmtMat,viatura,nomeViat,ativas,propor,plano,html,ler,ligar,preencher,resumo,fmtPct,usar:f=>{lista=f;},DESTINOS,EMPS,TXT_EMPS,ehDest,nomeDest,sepDest,nomeEmp,divEmps,divHabitual,linhasEmps,ligarEmps,lerDiv,txtEmps,acertar,paraFora,ehSub,partes,porClassificar,destUnico,proporDestino,compor,habViat,deViat,marcarViat,usarRefs:f=>{refs=f;}};})();
 
 /* =========================================================
    MÓDULO COMUM: Fase de teste, mapas a zero (IGUAL na GF, MODIFICA e PROCESSO K)
@@ -957,6 +1002,70 @@ const ASSOC=(()=>{
   if(/orcamento|proposta|adjudic|contrato|aditamento|\bom\d* /.test(c))p+=1;return{p,r};}
  return{limpo,palavras,comparar,ordenar,certeza,ficheiro,pk};
 })();
+
+/* =========================================================
+   Viaturas: regras comuns à Gestão Financeira (e à aplicação Ricardo) e à Gestão de Obras da MODIFICA.
+   Este ficheiro é IGUAL nas duas (gestao-financeira e gestao-obras): mudar sempre nas duas.
+   Proprietários, prazos, cores dos documentos e a escolha "Todas as viaturas" (pedido do Ricardo a 01/01/2027).
+   A lista mestra é a da Gestão Financeira (DB.viaturas); a MODIFICA só consulta.
+   ========================================================= */
+const PROPRIETARIOS=[['MODIFICA','MODIFICA'],['PK','PROCESSO K'],['PESSOAL','Pessoal'],['','Proprietário por indicar']];
+/* ---------- prazos ---------- */
+const PRAZOS_VIAT=[['seguroAte','seguro','Seguro'],['inspecaoAte','inspeção','Inspeção'],['iucAte','IUC','IUC']];
+/* documentos legais (não contam as faturas), do mais recente para o mais antigo */
+const docsLegais=(v,t)=>(v.docs||[]).filter(d=>d.tipo===t&&!d.despesa).sort((a,b)=>(b.validoAte||'').localeCompare(a.validoAte||''));
+const caducado=d=>!!d.validoAte&&d.validoAte<hoje();
+/* a primeira inspeção ainda não chegou: há prazo, mas nenhum certificado para mostrar */
+const primeiraInsp=v=>!!v.inspecaoAte&&v.inspecaoAte>=hoje()&&!!v.data1&&!docsLegais(v,'Inspeção').length&&new Date(v.inspecaoAte)-new Date(v.data1)<=4.01*365.25*864e5;
+/* cores dos documentos (pedido do Ricardo a 25/12/2026): verde = documento existente e dentro da validade; laranja = caduca nos próximos
+   30 dias; vermelho = documento em falta, sem data ou caducado. Uma data preenchida sem o documento conta como em falta. O DUA não caduca.
+   A primeira inspeção ainda não chegou: não há documento a pedir, conta só o prazo. O IUC é um pagamento, não um documento da viatura:
+   tem cor pela data e fica cinzento, fora do alerta, enquanto não houver data. */
+const AVISO_VIAT=30;
+/* motociclos: sem inspeção periódica obrigatória (Lei n.º 25/2025, de 12 de março) */
+const semInspecao=v=>v.especie==='Motociclo';
+const DOCS_VIGIADOS=['Seguro','Inspeção','DUA','IUC'];
+function estadoDocViat(v,t){const p=PRAZOS_VIAT.find(x=>x[2]===t),k=p?p[0]:'';const L=docsLegais(v,t),vig=L.filter(d=>!caducado(d));const fem=t==='Inspeção';const x={v,t,k,d:k?v[k]||'':''};const r=(cor,txt)=>({...x,cor,txt});
+ if(t==='DUA')return L.length?r('verde','Existe'):r('vermelho','Em falta');
+ if(t==='Inspeção'&&semInspecao(v)&&!x.d)return r('cinza','Não se aplica');
+ if(t==='IUC'&&!x.d)return r('cinza','Data por preencher');
+ if(t!=='IUC'){const pri=fem&&primeiraInsp(v);const doc=vig.map(d=>d.validoAte).filter(Boolean).sort().pop()||'';
+  if(doc&&(!x.d||doc<x.d)&&vig.every(d=>d.validoAte))x.d=doc;
+  if(x.d&&x.d<hoje())return r('vermelho','Caducad'+(fem?'a':'o')+' desde '+fmtData(x.d));
+  if(!vig.length&&!pri)return r('vermelho','Documento em falta'+(x.d?' (data: '+fmtData(x.d)+')':''));
+  if(!x.d)return r('vermelho','Falta a data de validade');
+  if(pri)x.primeira=true;}
+ const n=Math.round((new Date(x.d)-new Date(hoje()))/864e5);const ate=t==='IUC'?'Pagar até ':x.primeira?'1.ª inspeção até ':fem?'Válida até ':'Válido até ';
+ if(n<0)return r('vermelho','Passou o prazo a '+fmtData(x.d));
+ return n<=AVISO_VIAT?r('laranja',(t==='IUC'?'Pagar':x.primeira?'1.ª inspeção':'Caduca')+(n===0?' hoje':n===1?' amanhã':' em '+n+' dias')+' ('+fmtData(x.d)+')'):r('verde',ate+fmtData(x.d));}
+const estadosViat=v=>DOCS_VIGIADOS.map(t=>estadoDocViat(v,t));
+const seloViat=x=>`<span class="sv sv-${x.cor}">${esc(x.txt)}</span>`;
+const contaViat=A=>{const n=c=>A.filter(x=>x.cor===c).length,vm=n('vermelho'),lj=n('laranja');return[vm&&`<span class="sv sv-vermelho">${vm} em falta ou caducado${vm>1?'s':''}</span>`,lj&&`<span class="sv sv-laranja">${lj} a caducar até ${AVISO_VIAT} dias</span>`].filter(Boolean).join(' ');};
+/* escolha "as minhas / da empresa" ou "Todas as viaturas". É SÓ VISTA: fica neste aparelho, não muda o proprietário nem a quem contam os custos */
+const viatTodasLer=k=>{try{return localStorage.getItem(k)==='1';}catch(e){return false;}};
+function viatTodasGuardar(k,sim){try{localStorage.setItem(k,sim?'1':'0');}catch(e){}}
+const barraViat=(todas,proprias,nProprias,nTodas)=>`<div class="card" id="barraViat" style="padding:10px 14px"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span class="sub">Mostrar</span>${[[0,proprias,nProprias],[1,'Todas as viaturas',nTodas]].map(([v,t,n])=>`<button type="button" class="chip ${!!v===todas?'on':''}" style="font-family:inherit" aria-pressed="${!!v===todas}" onclick="viatMudarTodas(${!!v})">${esc(t)} (${n})</button>`).join('')}</div></div>`;
+/* de quem é a despesa: L = [{titular, valor}] (titular = entidade em que o documento conta). Diz-se sempre que não é do proprietário ou não é da aplicação aberta */
+const DESPESA_DE={PK:'da PROCESSO K',MODIFICA:'da MODIFICA',PESSOAL:'do Ricardo'};
+const partesDesp=L=>Object.keys(DESPESA_DE).map(t=>[t,Math.round(L.filter(x=>x.titular===t).reduce((s,x)=>s+x.valor,0)*100)/100]).filter(x=>x[1]);
+const partesTxt=(L,dono,app)=>partesDesp(L).filter(([t])=>t!==dono||t!==app).map(([t,v])=>`<span class="tb">${fmtE(v)} ${DESPESA_DE[t]}</span>`).join('');
+
+/* ---------- Custos com Viaturas (pedido do Ricardo a 01/01/2027) ----------
+   Uma só lista, na Gestão Financeira: é uma VISTA das despesas lançadas em qualquer aplicação, nunca um segundo lançamento.
+   O valor de compra vê-se à parte e não entra no total das despesas do ano. */
+const semCompra=l=>l.filter(x=>x.cat!=='compra'),soCompra=l=>l.filter(x=>x.cat==='compra');
+/* a mesma despesa vista de duas aplicações: o documento do Arquivo; o NIF (ou o nome) e o número; ou, quando a um dos lados falta o número,
+   a mesma viatura, o mesmo valor e no máximo 5 dias de diferença. x: {docIds[], nif, entidade, numero, mat, valor, data} */
+const _nV=s=>{const t=String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^[A-Z]+(?=\d)/,'');return/\d/.test(t)?t:'';},_eV=s=>normTxt(s||'').replace(/[^a-z0-9]+/g,' ').trim();
+function mesmaDespViat(a,b){const q=x=>String(x.nif||'').replace(/\D/g,''),na=q(a),nb=q(b),ea=_eV(a.entidade),eb=_eV(b.entidade);
+ if((a.docIds||[]).some(i=>(b.docIds||[]).includes(i)))return'certo';if((a.docIds||[]).length&&(b.docIds||[]).length)return'';
+ const ent=na&&nb?na===nb:!ea||!eb||ea===eb||ea.startsWith(eb.split(' ')[0]+' ')||eb.startsWith(ea.split(' ')[0]+' ');if(!ent)return'';
+ const x=_nV(a.numero),y=_nV(b.numero);if(x&&y)return x===y&&(na&&nb||ea&&eb)?'certo':'';
+ return a.mat&&a.mat===b.mat&&Math.abs(a.valor-b.valor)<=0.02&&Math.abs(new Date(a.data)-new Date(b.data))<=5*864e5?'parecido':'';}
+/* de "fora", só o que ainda não está em "base". Uma parecida só serve para uma */
+function soNovasViat(fora,base){const usada=new Set();return fora.filter(x=>{if(base.some(b=>mesmaDespViat(x,b)==='certo'))return false;const i=base.findIndex((b,i)=>!usada.has(i)&&mesmaDespViat(x,b)==='parecido');if(i<0)return true;usada.add(i);return false;});}
+/* partes da mesma fatura (repartida por obras) juntam-se numa despesa só. x leva g (chave do documento) e ref */
+function juntarPartesViat(L){const M=new Map();for(const x of L){const k=(x.docIds||[])[0]||x.g||x.id,y=M.get(k);if(!y)M.set(k,{...x,partes:[{ref:x.ref||'',valor:x.valor}]});else{y.valor=Math.round((y.valor+x.valor)*100)/100;y.partes.push({ref:x.ref||'',valor:x.valor});}}return[...M.values()];}
 
 /* =========================================================
    MÓDULO: Pastas normalizadas das obras (OneDrive)
@@ -1662,7 +1771,7 @@ const obraPorCodigo=c=>c&&DB.obras.find(o=>String(o.codigo).toLowerCase()===Stri
 function itemDespesa(id){if(/^ag:/.test(id)){const a=docArquivo(id.slice(3));return a?itemDeArquivo(a):null;}return FILA.itens.find(x=>x.id===id);}
 function formDespesa(id){const i=itemDespesa(id);if(!i){alert('Documento não encontrado.');return;}const ob=obraPorCodigo(i.obraSugerida);
  if(!i.leitura&&state.leituras&&state.leituras[id])aplicarLeitura(i,state.leituras[id]);const dv=k=>i.leitura&&i.leitura.duvidas.includes(k)?' class="duvida"':'';
- const pd=i.despesa?DESP.plano(i.despesa):i.despesaProp||DESP.propor({entidade:i.fornecedor,descricao:i.resumo,total:i.total});if(!i.categoriaSugerida)i.categoriaSugerida=catDeDespesa(pd.tipo);
+ const pd=i.despesa?DESP.plano(i.despesa):i.despesaProp||DESP.propor({entidade:i.fornecedor,descricao:i.resumo,total:i.total,habito:DESP.habViat(docsHabMod(),i.fornecedor,i.nifFornecedor)||{}});if(!i.categoriaSugerida)i.categoriaSugerida=catDeDespesa(pd.tipo);
  const obras=DB.obras.filter(o=>!['Cancelada'].includes(o.estado)).sort(ordemObras);
  const optObras=sel=>obras.map(o=>`<option value="${o.id}" ${sel===o.id?'selected':''}>${esc(nomeObra(o.id))}</option>`).join('');
  const optCat=sel=>DB.config.categorias.map(c=>`<option ${c===sel?'selected':''}>${esc(c)}</option>`).join('');
@@ -1705,7 +1814,7 @@ function formDespesa(id){const i=itemDespesa(id);if(!i){alert('Documento não en
  document.getElementById('mCancel').onclick=()=>{fecharModal();if(state.acabadoCarregar===id&&!i.origemAD){state.acabadoCarregar='';
   escreverSidecar(i.ficheiro,{validado:false,tipo:'Fatura',data:f.elements.data.value||'',base:num(f.elements.base.value)||null,total:num(f.elements.total.value)||null,iva:num(f.elements.total.value)&&num(f.elements.base.value)?r2(num(f.elements.total.value)-num(f.elements.base.value)):null,nif:soNif(f.elements.nif.value),numero:f.elements.numero.value.trim(),...atcudDe(i,f.elements.numero.value),entidade:f.elements.fornecedor.value.trim(),obra:(obraPorId(box.querySelector('.a-obra').value)||{}).codigo||''});}};previa();
  document.getElementById('mLer').onclick=()=>lerEPreencher(id);
- if(!i.origemAD){ligarPagamento(f);DESP.ligar(f);if(!i.despesa)[['tipo','d_tipo'],['viaturaId','d_viat'],['matricula','d_mat'],['litros','d_litros'],['km','d_km']].forEach(([k,c])=>{if(pd[k]){const e=f.elements[c];e.classList.add('duvida');e.addEventListener('change',()=>e.classList.remove('duvida'),{once:true});}});
+ if(!i.origemAD){ligarPagamento(f);DESP.ligar(f,{docs:docsHabMod,total:()=>f.elements.total.value});if(!i.despesa)[['tipo','d_tipo'],['viaturaId','d_viat'],['matricula','d_mat'],['litros','d_litros'],['km','d_km']].forEach(([k,c])=>{if(pd[k]){const e=f.elements[c];e.classList.add('duvida');e.addEventListener('change',()=>e.classList.remove('duvida'),{once:true});}});
   f.elements.d_tipo.addEventListener('change',()=>{const k=catDeDespesa(f.elements.d_tipo.value),s=box.querySelector('.a-cat');if(k&&box.children.length===1&&!s.dataset.manual)s.value=k;previa();});box.addEventListener('change',e=>{if(e.target.classList.contains('a-cat'))e.target.dataset.manual='1';});}
  f.elements.semObra.addEventListener('change',()=>{const s=f.elements.semObra.checked;document.getElementById('blocoObras').style.display=s?'none':'';});
  f.querySelectorAll('input.duvida').forEach(el=>el.addEventListener('input',()=>el.classList.remove('duvida')));
@@ -1766,6 +1875,15 @@ function cartaoConfigEntrada(){return`<div class="card"><h2>Digitalizações</h2
 DESP.usar(()=>VIATURAS_GF);
 DESP.usarTipos({fontes:()=>DB?[DB.config.tiposDespesaGF,DB.config.tiposDespesa].filter(Boolean):[],minhas:()=>DB.config.tiposDespesa=DB.config.tiposDespesa||[],gravar:()=>persistir()});
 /* última divisão pelas duas empresas feita para este fornecedor (índice do Arquivo Digital) */
+const docsHabMod=()=>[...((typeof ARQ!=='undefined'&&ARQ.documentos)||[]),...DB.custos.filter(c=>c.despesa).map(c=>({entidade:c.fornecedor,nif:c.nif,data:c.data,despesa:c.despesa}))];
+/* custos sem passar pela Caixa de entrada (despesa sem fatura, custo à mão): o mesmo bloco, para se poder dizer que é de uma viatura.
+   Com documento no Arquivo Digital corrige-se lá; ponto, dias de trabalho e máquinas não levam. */
+function htmlDespCusto(c){if(c&&(c.pontoId||c.maquina||['registo de ponto','dias de trabalho'].includes(c.origem)))return'';
+ if(c&&(c.arquivoId||c.entradaFicheiro))return c.despesa?`<p class="sub larg" style="grid-column:1/-1">${esc(DESP.resumo(c.despesa))} (corrige-se no Arquivo Digital)</p>`:'';
+ if(!VIATURAS_GF.length)lerContasGF();return DESP.html(DESP.plano(c&&c.despesa));}
+function ligarDespCusto(f,total){if(!f.elements.d_tipo)return;DESP.ligar(f,{docs:docsHabMod,total});
+ f.elements.d_tipo.addEventListener('change',()=>{const k=catDeDespesa(f.elements.d_tipo.value);if(k)f.elements.categoria.value=k;});}
+function guardarDespCusto(f,c){if(!f||!f.elements.d_tipo)return;const d=DESP.ler(f);if(d)c.despesa={tipo:d.tipo,conta:d.conta,viatura:d.viatura};else delete c.despesa;}
 const divHabMod=(ent,nif)=>DESP.divHabitual((typeof ARQ!=='undefined'&&ARQ.documentos)||[],ent,nif);
 function catDeDespesa(k){const t=DESP.tipo(k);if(!t)return'';const C=DB.config.categorias;const quer=t.viat==='combustivel'||t.viat==='carregamento'?'Combustíveis':k==='portagens'||k==='deslocacoes'?'Deslocações':k==='transporte'?'Transportes':DESP.ehSub(k)?'Subempreitadas':['materiais','materiaprima','mercadorias'].includes(k)?'Materiais':
   t.viat||['ferramentas','equipamento','rendas'].includes(k)?'Equipamentos e logística':['taxas','notariado','especializados','honorarios','escritorio'].includes(k)?'Custos administrativos da obra':'Outros';return C.includes(quer)?quer:'';}
@@ -2065,7 +2183,7 @@ function formEntidade(id,pre,depois){const e=id?entPorId(id):null;const v=e||Obj
    if(e)for(const c of DB.custos)if(c.entidadeId===e.id)c.fornecedor=alvo.nome;gravarContrato(alvo,f);sincTrabalhador(alvo);if(depois)setTimeout(()=>depois(alvo),0);},
   apagar:e?()=>{if(DB.custos.some(c=>c.entidadeId===e.id)&&!confirm('Esta entidade tem despesas lançadas. As despesas ficam, só deixam de estar ligadas à ficha. Apagar?'))return;DB.entidades=entidades().filter(x=>x!==e);DB.custos.forEach(c=>{if(c.entidadeId===e.id)delete c.entidadeId;});}:null});}
 /* ---------- despesa sem fatura (não documentada) ---------- */
-function formDespesaManual(oidPre,entPre){if(!DB.obras.length){alert('Crie primeiro uma obra.');return;}identificarEntidades();
+function formDespesaManual(oidPre,entPre,viat){if(!DB.obras.length){alert('Crie primeiro uma obra.');return;}identificarEntidades();
  const obras=DB.obras.filter(o=>!['Cancelada','Concluída'].includes(o.estado)).sort(ordemObras);const ents=entidades().filter(e=>e.ativo!=='Não').sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
  const catDe=tp=>{const c=DB.config.categorias;const ach=re=>c.find(x=>re.test(x));return/Trabalhador|Colaborador/.test(tp)?ach(/m[ãa]o de obra/i):/Subempreit/.test(tp)?ach(/subempreit/i):ach(/materia/i)||c[0];};
  fecharModal();document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><form class="modal" id="mform" autocomplete="off"><h2>Despesa sem fatura</h2>
@@ -2081,6 +2199,7 @@ function formDespesaManual(oidPre,entPre){if(!DB.obras.length){alert('Crie prime
  <label class="campo"><span>Categoria</span><select name="categoria">${DB.config.categorias.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>
  <label class="campo"><span>IVA incluído no preço</span><select name="iva"><option value="0">Sem IVA (não documentada)</option><option value="23">23%</option><option value="13">13%</option><option value="6">6%</option></select></label>
  <label class="campo larg"><span>Descrição *</span><input name="descricao" placeholder="ex.: Jorna de servente, aluguer de betoneira"></label>
+ ${htmlDespCusto(null)}
  <label class="campo larg"><span>Comprovativo (opcional: foto de recibo, guia, nota)</span><input type="file" name="anexo" accept="image/*,application/pdf"></label></div>
  <div class="mbtns"><span style="flex:1"></span><button type="button" class="btn sec" id="mCancel">Cancelar</button><button type="submit" class="btn" id="mOk">Lançar despesa</button></div></form></div>`);
  const f=document.getElementById('mform');const E=f.elements;document.getElementById('mCancel').onclick=fecharModal;
@@ -2088,14 +2207,14 @@ function formDespesaManual(oidPre,entPre){if(!DB.obras.length){alert('Crie prime
  const porEnt=()=>{const e=entPorId(E.entidadeId.value);E.tarifa.innerHTML='<option value="">— preço manual —</option>'+(e?(e.tarifas||[]).map(t=>`<option value="${t.id}">${esc((t.descricao||'Preço')+' — '+fmtE(num(t.preco))+'/'+t.unidade)}</option>`).join(''):'');
   if(e){E.categoria.value=catDe(e.tipo)||E.categoria.value;if(e.tarifas&&e.tarifas.length){E.tarifa.value=e.tarifas[0].id;porTarifa();}}};
  const porTarifa=()=>{const e=entPorId(E.entidadeId.value);const t=e&&(e.tarifas||[]).find(x=>x.id===E.tarifa.value);if(t){E.unidade.value=t.unidade;E.preco.value=fmtInput(num(t.preco));E.iva.value=String(t.iva||0);if(!E.descricao.value||E.descricao.dataset.auto)E.descricao.value=(t.descricao||'')+(e?' — '+e.nome:''),E.descricao.dataset.auto=1;}total();};
- E.entidadeId.onchange=()=>{if(E.entidadeId.value==='__nova'){const guard={obra:E.obraId.value};fecharModal();formEntidade(null,{},nova=>{formDespesaManual(guard.obra,nova.id);});return;}porEnt();};
- E.tarifa.onchange=porTarifa;E.qtd.oninput=total;E.preco.oninput=total;E.descricao.oninput=()=>delete E.descricao.dataset.auto;if(entPre)porEnt();
+ E.entidadeId.onchange=()=>{if(E.entidadeId.value==='__nova'){const guard={obra:E.obraId.value};fecharModal();formEntidade(null,{},nova=>{formDespesaManual(guard.obra,nova.id,viat);});return;}porEnt();};
+ E.tarifa.onchange=porTarifa;E.qtd.oninput=total;E.preco.oninput=total;E.descricao.oninput=()=>delete E.descricao.dataset.auto;if(entPre)porEnt();ligarDespCusto(f,()=>r2(num(E.qtd.value)*num(E.preco.value)));if(viat)DESP.marcarViat(f,viat===true?'':viat);
  f.onsubmit=async ev=>{ev.preventDefault();const e=entPorId(E.entidadeId.value);const q=num(E.qtd.value),p=num(E.preco.value);
   if(!e){alert('Escolha a entidade (ou crie uma nova).');return;}if(!q||!p){alert('Indique a quantidade e o preço por unidade.');return;}if(!E.descricao.value.trim()){alert('Escreva a descrição.');return;}
   const b=document.getElementById('mOk');b.disabled=true;b.textContent='A gravar…';
   try{const iva=+E.iva.value;const bruto=r2(q*p);const valor=iva?r2(bruto/(1+iva/100)):bruto;
    const c={id:uid(),obraId:E.obraId.value,data:E.data.value||hoje(),categoria:E.categoria.value,descricao:E.descricao.value.trim(),fornecedor:e.nome,entidadeId:e.id,nif:e.nif||'',qtd:q,unidade:E.unidade.value,precoUnit:iva?r2(p/(1+iva/100)):p,valor,iva,semDocumento:true,documento:'sem documento',origem:'manual'};
-   if(e.trabId&&/h|dia/.test(c.unidade))c.trabalhadorId=e.trabId;
+   guardarDespCusto(f,c);if(e.trabId&&/h|dia/.test(c.unidade))c.trabalhadorId=e.trabId;
    const fic=E.anexo.files&&E.anexo.files[0];if(fic){const o=obraPorId(c.obraId);const m=await anexarViaEntrada(o,fic,'Fatura',{categoria:c.categoria},'COMPROVATIVO');o.docs.push({...m,tipo:'Comprovativo',custoId:c.id});c.anexoId=m.id;if(/^ent:/.test(m.ficheiro))await escreverSidecar(m.entradaNome,sidecarDeCusto(c,'Comprovativo de pagamento'));}
    DB.custos.push(c);fecharModal();persistir();render();estadoGrav('Despesa lançada: '+fmtE(valor));}
   catch(err){alert(err.message);b.disabled=false;b.textContent='Lançar despesa';}};}
@@ -3635,7 +3754,7 @@ async function escreverSidecar(nomeEntrada,dados){try{const r=entradaHandle?awai
  const j=Object.assign({origem:'modifica',versao:1,empresa:'MODIFICA'},dados);if(j.validado){j.validadoEm=new Date().toISOString();j.validadoNa='modifica';}
  await escrever(r,nomeEntrada+'.json',new Blob([JSON.stringify(j,null,1)],{type:'application/json'}));return true;}catch(e){console.warn('sidecar',e);return false;}}
 function sidecarDeCusto(c,tipo,extra){const o=obraPorId(c.obraId)||{};const base=num(c.valor),tx=num(c.iva);const total=c.semDocumento&&c.qtd&&c.precoUnit!=null?r2(num(c.qtd)*num(c.precoUnit)*(1+tx/100)):r2(base*(1+tx/100));
- return Object.assign({validado:true,tipo,data:c.data||hoje(),base,iva:r2(total-base),total,nif:soNif(c.nif||''),numero:c.semDocumento?'':(c.documento||''),entidade:c.fornecedor||'',obra:o.codigo||'',custoId:c.id,pago:!!c.semDocumento},extra||{});}
+ return Object.assign({validado:true,tipo,data:c.data||hoje(),base,iva:r2(total-base),total,nif:soNif(c.nif||''),numero:c.semDocumento?'':(c.documento||''),entidade:c.fornecedor||'',obra:o.codigo||'',custoId:c.id,pago:!!c.semDocumento,...(c.despesa?{despesa:{...c.despesa,afetacao:o.codigo?[{ref:o.codigo,pct:100,valor:total}]:[]}}:{})},extra||{});}
 
 /* =========================================================
    MÓDULO: Leitura automática das despesas e eliminação (v8.15)
@@ -3701,7 +3820,7 @@ async function lerDocumentoDespesa(blob,nome,lido){const r={origem:'',duvidas:[]
  /* nome: entidade conhecida com esse NIF (certo) ou o texto (a confirmar) */
  const e=r.origem==='barras'?{nome:r.fornecedor}:r.nif&&DB?entidades().find(x=>soNif(x.nif)===r.nif):null;if(e)r.fornecedor=e.nome;else{const n=nomeDoTexto(texto,r.nif);if(n){r.fornecedor=n;r.duvidas.push('fornecedor');}}
  if(r.total==null&&r.base!=null&&r.taxaIva!=null)r.total=r2(r.base*(1+r.taxaIva/100));
- r.vencimento=vencimentoDoTexto(texto);if(!VIATURAS_GF.length)await lerContasGF();r.despesaProp=DESP.propor({texto,entidade:r.fornecedor,total:r.total});r.texto=String(texto).slice(0,3000);return r;}
+ r.vencimento=vencimentoDoTexto(texto);if(!VIATURAS_GF.length)await lerContasGF();r.despesaProp=DESP.propor({texto,entidade:r.fornecedor,total:r.total,habito:DESP.habViat(docsHabMod(),r.fornecedor,r.nif)||{}});r.texto=String(texto).slice(0,3000);return r;}
 /* aplica a leitura a um item da caixa de entrada (sem apagar o que já tinha) */
 function avisoLeitura(i){const l=i.leitura;if(!l)return`<p class="sub">Pode pedir à aplicação que leia o documento e preencha os campos.</p>`;
  const c=l.codigos,av=c?LEITOR.decidir({qrs:(c.ficheiro||[]).map(lerQRAT).filter(Boolean)},{qr:c.qr?lerQRAT(c.qr):null,bar:c.bar},i.id).html:'';
@@ -4149,7 +4268,7 @@ function dataRecGF(d){const ns=new Set([d.numero,...emitidos().filter(x=>x.fatur
    - do índice do Arquivo Digital (validado lá ou na Gestão Financeira): por confirmar.
    O que só parece equipamento fica em "Talvez seja equipamento" e só entra se o Ricardo disser que sim.
    config.equipIgnorados[]: documentos a que ele disse que não. config.equipMin: a partir de que valor se pergunta.
-   Viaturas: só na Gestão Financeira. Cobrança por dia de uso: 24b_dias_maquinas.js.
+   Viaturas: lista mestra na Gestão Financeira (aqui só para consultar: 25_viaturas.js). Cobrança por dia de uso: 24b_dias_maquinas.js.
    ========================================================= */
 const EQUIP=(()=>{
  const TIPOS=['equipamento','equipadm'],ESTADOS=['Em uso','Em reparação','Abatido'];
@@ -4348,6 +4467,92 @@ function maqLimite(){modal({titulo:'Cobrar por dia a partir de que valor?',valor
 {const f=formCusto;formCusto=function(cid,o){const c=cid&&DB.custos.find(x=>x.id===cid);return c&&c.maquina?formDiasMaquina(null,cid):f(cid,o);};}
 {const f=linksDespesa;linksDespesa=function(c){return c.maquina?'':f(c);};}
 {const f=tCustos;tCustos=function(o){return f(o).replace('<div class="acoes">',`<div class="acoes"><button class="btn sec" onclick="formDiasMaquina('${o.id}')">+ Dias de máquina</button>`);};}
+
+/* =========================================================
+   Viaturas na Gestão de Obras (pedido do Ricardo a 01/01/2027): o mesmo mapa da Gestão Financeira e da aplicação Ricardo.
+   SÓ PARA CONSULTAR: a lista mestra é da Gestão Financeira e lê-se de financeiro_partilhado.json > viaturas[]
+   (v1.59: especie, titularNome, data1, quadro, seguradora, apolice, notas, docs[], custos[]). Nada se grava aqui em DB nem entra nos custos das obras.
+   Submenu "Custos com Viaturas": a lista da Gestão Financeira (viaturas[].despesas), uma linha por documento, mais o que foi lançado
+   aqui e ainda lá não chegou (locaisVM). É a mesma despesa, nunca um segundo lançamento. A compra fica à parte.
+   Abre nas viaturas da MODIFICA; "Todas as viaturas" mostra as de qualquer proprietário. Regras e cores: 01f_viaturas_comum.js.
+   Uma versão anterior da Gestão Financeira não traz docs nem custos: mostram-se só os prazos, sem dizer que falta o documento.
+   ========================================================= */
+const VIAT_TODAS_K='mo-viaturas-todas';
+const VIATM={todas:viatTodasLer(VIAT_TODAS_K),lido:0,aLer:false,erro:''};
+function viatMudarTodas(sim){VIATM.todas=!!sim;viatTodasGuardar(VIAT_TODAS_K,VIATM.todas);render();}
+const nomeViatM=v=>v.nome||[v.marca,v.modelo].filter(Boolean).join(' ')||v.matricula;
+const viaturasM=()=>VIATURAS_GF.filter(v=>VIATM.todas||v.titular==='MODIFICA').sort((a,b)=>(a.ativa===false)-(b.ativa===false)||nomeViatM(a).localeCompare(nomeViatM(b)));
+/* despesas desta aplicação com viatura que a Gestão Financeira ainda não publicou */
+function locaisVM(){const L=juntarPartesViat(DB.custos.filter(c=>DESP.deViat(c.despesa)).map(c=>{const d=c.despesa,v=d.viatura||{},V=DESP.viatura(v.id,v.matricula);return{id:c.id,docIds:[c.arquivoId].filter(Boolean),g:c.anexoId||'',data:c.data||'',entidade:c.fornecedor||'',nif:c.nif||'',numero:/\d/.test(c.documento||'')?c.documento:'',cat:v.categoria||(DESP.tipo(d.tipo)||{}).viat||'outros',valor:r2(num(c.valor)*(1+num(c.iva)/100)),titular:'MODIFICA',vid:V?V.id:'',mat:DESP.mat(v.matricula),ref:(obraPorId(c.obraId)||{}).codigo||'',estado:'aqui',local:true};}));
+ const B=VIATURAS_GF.flatMap(v=>(v.despesas||[]).map(x=>({...x,mat:DESP.mat(v.matricula)}))),ext=new Set(B.map(x=>x.ext).filter(Boolean));
+ return soNovasViat(L.filter(x=>!ext.has(x.id)),B).map(x=>({...x,refs:x.partes.map(p=>p.ref).filter(Boolean)}));}
+const listaVM=(v,loc)=>[...(v.despesas||[]),...(loc||locaisVM()).filter(x=>x.vid===v.id)];
+const custosM=(v,ano)=>v.despesas?semCompra(listaVM(v)).map(x=>({ano:x.data.slice(0,4),cat:x.cat,titular:x.titular,valor:x.valor,n:1})).filter(c=>!ano||c.ano===ano):(v.custos||[]).filter(c=>!ano||c.ano===ano);
+const somaVM=l=>r2(l.reduce((s,x)=>s+num(x.valor),0));
+const propM=t=>t?`<span class="tit tit-${esc(t)}">${esc((PROPRIETARIOS.find(x=>x[0]===t)||[t,t])[1])}</span>`:'<span class="sub">por indicar</span>';
+/* sem a lista de documentos (ficheiro de uma versão anterior) não se pode dizer que faltam */
+function estadoM(v,t){if(Array.isArray(v.docs))return estadoDocViat(v,t);const p=PRAZOS_VIAT.find(x=>x[2]===t),d=p?v[p[0]]||'':'';const r=(cor,txt)=>({v,t,d,cor,txt});
+ if(!d)return r('cinza','Ver na Gestão Financeira');const n=Math.round((new Date(d)-new Date(hoje()))/864e5);return n<0?r('vermelho','Passou o prazo a '+fmtData(d)):r(n<=AVISO_VIAT?'laranja':'verde','Até '+fmtData(d));}
+const estadosM=v=>DOCS_VIGIADOS.map(t=>estadoM(v,t));
+/* lê outra vez ao entrar na página, no máximo de 2 em 2 minutos */
+async function lerViaturasM(pedir){if(VIATM.aLer)return;VIATM.aLer=true;const antes=JSON.stringify(VIATURAS_GF),primeira=!VIATM.lido,e0=VIATM.erro;
+ try{const r=await arquivoDir(!!pedir);if(!r)VIATM.erro='A pasta PK_MODIFICA não está ligada.';else{const j=JSON.parse(await(await lerBlobDe(r,FIN_PARTILHADO)).text());VIATURAS_GF=j.viaturas||[];VIATM.erro='';}}
+ catch(e){VIATM.erro='Não consegui ler os dados da Gestão Financeira.';}
+ VIATM.lido=Date.now();VIATM.aLer=false;if((primeira||pedir||e0!==VIATM.erro||antes!==JSON.stringify(VIATURAS_GF))&&['viaturas','viatura','custosviat'].includes(state.view)&&!document.getElementById('ov'))render();}
+const lerSeVelho=()=>{if(modo==='pasta'&&Date.now()-VIATM.lido>120000)setTimeout(()=>lerViaturasM(false),0);};
+const URL_GF='https://modifica-obras.github.io/gestao-financeira/';
+const linkGF=t=>`<a href="${URL_GF}" target="_blank" rel="noopener">${t}</a>`;
+function docViatM(v,t){const L=docsLegais(v,t),d=L.find(x=>!caducado(x))||L[0];return d&&d.caminho?`<a class="pdf" title="${esc(d.nome)}" onclick="event.stopPropagation();abrirDocViat('${esc(v.id)}',${v.docs.indexOf(d)})">PDF</a>`:'';}
+async function abrirDocViat(id,i){const v=VIATURAS_GF.find(x=>x.id===id),d=v&&(v.docs||[])[i];if(!d)return;const nome=d.nome||nomeDeCaminho(d.caminho);
+ try{const b=await lerCaminhoOneDrive(d.caminho);abrirDocumento({nome,ficheiro:'blob'},b);}catch(e){alert('Documento não encontrado: '+String(d.caminho).replace(/\//g,'\\')+'\n\n'+e.message);}}
+function tabelaViatM(L,ano,papel){const c1=v=>custosM(v,ano);
+ const lin=v=>`<tr class="${papel?'':'cl '}${v.ativa===false?'anul':''}" ${papel?'':`onclick="state.viatId='${esc(v.id)}';ir('viatura')"`}><td><b>${esc(nomeViatM(v))}</b>${v.combustivel?`<span class="tb">${esc(v.combustivel)}</span>`:''}</td><td><b class="nw">${esc(v.matricula)}</b></td><td>${propM(v.titular)}${v.titularNome?`<span class="tb">${esc(v.titularNome)}</span>`:''}</td>${DOCS_VIGIADOS.map(t=>{const x=estadoM(v,t);return`<td class="cv">${v.ativa===false?(x.d?fmtData(x.d):''):seloViat(x)}${papel?'':`<div>${docViatM(v,t)}</div>`}</td>`;}).join('')}<td class="n">${v.custos?fmtE(somaVM(c1(v)))+partesTxt(c1(v),v.titular,'MODIFICA'):'<span class="sub">por ler</span>'}</td></tr>`;
+ return`<div class="rolar"><table class="t"><thead><tr><th>Viatura</th><th>Matrícula</th><th>Proprietário</th><th>Seguro</th><th>Inspeção</th><th>DUA</th><th>IUC</th><th class="n">Custos ${ano}</th></tr></thead><tbody>${PROPRIETARIOS.map(([k,n])=>{const g=L.filter(v=>(v.titular||'')===k);return g.length?`<tr class="grp" data-prop="${k||'?'}"><td colspan="7"><b>${esc(n.toUpperCase())}</b> · ${g.length} viatura${g.length>1?'s':''}</td><td class="n"><b>${g.some(v=>v.custos)?fmtE(somaVM(g.flatMap(c1))):''}</b></td></tr>`+g.map(lin).join(''):'';}).join('')}</tbody></table></div>`;}
+function vViaturasM(){lerSeVelho();const ano=hoje().slice(0,4),L=viaturasM(),T=L.flatMap(v=>custosM(v,ano)),comb=T.filter(c=>DESP.COMB.includes(c.cat)),sem=VIATURAS_GF.filter(v=>!v.titular).length,antiga=VIATURAS_GF.some(v=>!v.custos);
+ const A=L.filter(v=>v.ativa!==false).flatMap(estadosM).filter(x=>x.cor==='vermelho'||x.cor==='laranja');
+ if(!VIATURAS_GF.length)return`<div class="viat"><h1>Viaturas</h1><div class="card">${vazio(modo!=='pasta'?'Sem a pasta ligada não há dados da Gestão Financeira.':VIATM.erro||(VIATM.lido?'A Gestão Financeira ainda não tem viaturas.':'A ler as viaturas da Gestão Financeira…'))}${modo==='pasta'&&VIATM.lido?`<p style="text-align:center"><button class="btn sec" onclick="lerViaturasM(true)">Ler outra vez</button></p>`:''}</div></div>`;
+ return`<div class="viat"><div class="card-h"><h1>Viaturas</h1><div class="acoes"><button class="btn sec" onclick="exportarViaturasM()">Exportar (Excel/CSV)</button><button class="btn sec" onclick="imprimirViaturasM()">Imprimir</button></div></div>
+ ${barraViat(VIATM.todas,'Da MODIFICA',VIATURAS_GF.filter(v=>v.titular==='MODIFICA').length,VIATURAS_GF.length)}
+ ${VIATM.erro?`<div class="aviso">${esc(VIATM.erro)} Estás a ver a última leitura. <a onclick="lerViaturasM(true)">Ler outra vez</a></div>`:''}${antiga?`<div class="aviso">Os documentos e os custos das viaturas aparecem aqui depois de abrires a ${linkGF('Gestão Financeira')} uma vez, na versão nova.</div>`:''}${sem&&!VIATM.todas?`<div class="aviso">${sem} viatura${sem>1?'s':''} sem proprietário indicado: ${sem>1?'aparecem':'aparece'} só em "Todas as viaturas".</div>`:''}
+ ${A.length?`<div class="aviso" id="alertasViat"><b>Documentos destas viaturas:</b> ${contaViat(A)} Carregam-se na ${linkGF('Gestão Financeira')}.</div>`:''}
+ <p class="sub"><span class="sv sv-verde">verde</span> documento existente e dentro da validade · <span class="sv sv-laranja">laranja</span> caduca nos próximos ${AVISO_VIAT} dias · <span class="sv sv-vermelho">vermelho</span> documento em falta ou caducado</p>
+ <div class="kpis">${kpi('Viaturas ativas',L.filter(v=>v.ativa!==false).length)}${antiga?'':kpi('Custos com Viaturas em '+ano,fmtE(somaVM(T)),partesDesp(T).map(([t,v])=>fmtE(v)+' '+DESPESA_DE[t]).join(' · ')+' <a onclick="ir(\'custosviat\')">ver a lista</a>')+kpi('Combustíveis em '+ano,fmtE(somaVM(comb)))}</div>
+ <div class="card">${L.length?tabelaViatM(L,ano):vazio('Nenhuma viatura da MODIFICA.')}<p class="sub">Esta lista é para consultar e não lança nada nas obras. Cada despesa conta na entidade do seu documento, seja de quem for a viatura. As viaturas criam-se e corrigem-se na ${linkGF('Gestão Financeira')} ou na aplicação Ricardo.</p></div></div>`;}
+function vViaturaM(){lerSeVelho();const v=VIATURAS_GF.find(x=>x.id===state.viatId);if(!v)return vViaturasM();const anos=[...new Set([hoje().slice(0,4),...custosM(v).map(c=>c.ano)])].filter(Boolean).sort().reverse();const ano=anos.includes(state.viatAno)?state.viatAno:anos[0],l=custosM(v,ano);
+ const cats=DESP.CATS.filter(c=>l.some(x=>x.cat===c[0])),de=partesDesp(l),ou=l.filter(x=>!DESP.CATS.some(c=>c[0]===x.cat)),linhas=cats.map(c=>[c[1],l.filter(x=>x.cat===c[0])]).concat(ou.length?[['Outros',ou]]:[]);const dado=(a,b)=>b?`<dt>${a}</dt><dd>${b}</dd>`:'';
+ return`<div class="viat"><div class="voltar"><a onclick="ir('viaturas')">‹ Viaturas</a></div><h1>${esc(nomeViatM(v))} <span class="sub">${esc(v.matricula)}</span></h1><p class="sub">${propM(v.titular)} ${esc(v.titularNome||'')}${v.ativa===false?' · já não está em uso':''}</p>
+ <div class="card"><h2>Dados e documentos</h2><dl>${dado('Marca e modelo',esc([v.marca,v.modelo].filter(Boolean).join(' ')))}${dado('Combustível',esc(v.combustivel||''))}${dado('1.ª matrícula',fmtData(v.data1))}${dado('N.º de quadro',esc(v.quadro||''))}${dado('Seguradora',esc([v.seguradora,v.apolice&&'apólice '+v.apolice].filter(Boolean).join(', ')))}${dado('Notas',esc(v.notas||''))}</dl>
+ ${v.ativa===false?'':estadosM(v).map(x=>`<div class="av-l"><span class="av-t">${esc(x.t)}</span>${seloViat(x)}</div>`).join('')}
+ ${(v.docs||[]).length?`<table class="t" style="margin-top:12px"><tbody>${v.docs.map((d,i)=>`<tr><td style="width:110px"><b>${esc(d.tipo)}</b></td><td>${esc(d.nome)}${d.validoAte?`<span class="tb">válido até ${fmtData(d.validoAte)}</span>`:''}</td><td class="acao">${d.caminho?`<a class="pdf" onclick="abrirDocViat('${esc(v.id)}',${i})">PDF</a>`:''}</td></tr>`).join('')}</tbody></table>`:''}</div>
+ <div class="card"><div class="card-h"><h2>Custos</h2><label>Ano <select onchange="state.viatAno=this.value;render()">${anos.map(a=>`<option ${a===ano?'selected':''}>${a}</option>`).join('')}</select></label></div>
+ ${!v.custos?vazio('Por ler: abre a Gestão Financeira uma vez, na versão nova.'):l.length?`<div class="rolar"><table class="t"><thead><tr><th>Categoria</th>${de.map(([t])=>`<th class="n">Despesa ${DESPESA_DE[t]}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>${linhas.map(([n,x])=>`<tr><td>${esc(n)}</td>${de.map(([t])=>{const s=somaVM(x.filter(y=>y.titular===t));return`<td class="n">${s?fmtE(s):''}</td>`;}).join('')}<td class="n"><b>${fmtE(somaVM(x))}</b></td></tr>`).join('')}<tr class="tot"><td>TOTAL</td>${de.map(([,s])=>`<td class="n">${fmtE(s)}</td>`).join('')}<td class="n">${fmtE(somaVM(l))}</td></tr></tbody></table></div>`:vazio('Sem despesas em '+ano+'.')}
+ <p class="sub">Valores com IVA, pela data do documento. <a onclick="state.cvM={...cvM(),vid:'${esc(v.id)}',ano:'${ano}'};ir('custosviat')">Ver as despesas uma a uma</a>, em Custos com Viaturas.</p></div></div>`;}
+/* ---------- Custos com Viaturas ---------- */
+const cvM=()=>state.cvM||(state.cvM={ano:hoje().slice(0,4),vid:'',cat:''});
+function novaDespViatM(){const v=cvM().vid;fecharModal();document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><div class="modal" role="dialog" aria-label="Nova despesa com viatura" style="width:480px"><h2>Nova despesa com viatura</h2><p class="sub">Lança-se uma vez e aparece sozinha nesta lista. Se não for de nenhuma obra, tem de ter documento: assinala "Não é de nenhuma obra" e segue para a Gestão Financeira.</p><div class="mbtns" style="flex-wrap:wrap">${entradaHandle?'<button class="btn" onclick="fecharModal();novaDespesa()">Com fatura (foto ou ficheiro)</button>':''}<button class="btn" onclick="formDespesaManual('','','${esc(v)}'||true)">Sem fatura, de uma obra</button><span style="flex:1"></span><button class="btn sec" onclick="fecharModal()">Cancelar</button></div></div></div>`);}
+function linhasCVM(){const F=cvM(),loc=locaisVM(),V=viaturasM();const L=V.flatMap(v=>listaVM(v,loc).map(x=>({...x,vid:v.id,vnome:nomeViatM(v)+' · '+v.matricula}))).concat(loc.filter(x=>!x.vid).map(x=>({...x,vnome:'Sem viatura indicada'})));
+ return{V,todas:L,l:semCompra(L).filter(x=>(!F.ano||x.data.slice(0,4)===F.ano)&&(!F.vid||x.vid===F.vid)&&(!F.cat||x.cat===F.cat)).sort((a,b)=>a.data.localeCompare(b.data)),
+  compras:V.filter(v=>!F.vid||v.id===F.vid).flatMap(v=>{const d=soCompra(L.filter(x=>x.vid===v.id));return d.length?d:v.compra&&num(v.compra.valor)?[{vid:v.id,vnome:nomeViatM(v)+' · '+v.matricula,data:v.compra.data||'',entidade:'escrito na ficha da viatura',numero:'',valor:num(v.compra.valor),titular:v.titular}]:[];})};}
+const estCVM=x=>x.local?'<span class="tb">lançada aqui, a caminho da Gestão Financeira</span>':x.estado==='porpagar'?'<span class="alerta">por pagar</span>':x.estado==='pago'?'paga':'';
+function tabelaCVM(l){if(!l.length)return vazio('Sem despesas neste período.');let h='';for(const mm of[...new Set(l.map(x=>x.data.slice(0,7)))]){const L=l.filter(x=>x.data.slice(0,7)===mm);h+=`<tr class="grp"><td colspan="8"><b>${mm?esc((MESES_PT[+mm.slice(5)-1]+' de '+mm.slice(0,4)).toUpperCase()):'SEM DATA'}</b></td></tr>`+L.map(x=>`<tr><td>${fmtData(x.data)}</td><td>${esc(x.entidade)}${x.titular!=='MODIFICA'?`<span class="tb">despesa ${DESPESA_DE[x.titular]||'sem entidade indicada'}</span>`:''}</td><td>${esc(x.numero||'')}</td><td>${x.vid?esc(x.vnome):'<span class="neg">'+esc(x.vnome)+'</span>'}</td><td>${esc(DESP.nomeCat(x.cat)||'Outros')}</td><td>${esc((x.refs||[]).join(', '))}</td><td>${estCVM(x)}</td><td class="n">${fmtE(x.valor)}</td></tr>`).join('')+`<tr class="tot"><td colspan="7">Total ${mm?esc(MESES_PT[+mm.slice(5)-1]):''}</td><td class="n"><b>${fmtE(somaVM(L))}</b></td></tr>`;}
+ return`<div class="rolar"><table class="t"><thead><tr><th>Data</th><th>Entidade</th><th>N.º documento</th><th>Viatura</th><th>Despesa</th><th>Obra / processo</th><th>Estado</th><th class="n">Valor</th></tr></thead><tbody>${h}<tr class="tot"><td colspan="7">TOTAL</td><td class="n"><b>${fmtE(somaVM(l))}</b></td></tr></tbody></table></div>`;}
+function quadroCVM(l){const C=DESP.CATS.filter(c=>l.some(x=>x.cat===c[0])),V=[...new Map(l.map(x=>[x.vid,x.vnome])).entries()];if(!l.length)return'';const c=(a,b)=>{const s=somaVM(l.filter(x=>(a==null||x.vid===a)&&(b==null||x.cat===b)));return s?fmtE(s):'';};
+ return`<div class="card"><h2>Por viatura e tipo de despesa</h2><div class="rolar"><table class="t"><thead><tr><th>Viatura</th>${C.map(x=>`<th class="n">${esc(x[1])}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>${V.map(([k,n])=>`<tr><td><b>${esc(n)}</b></td>${C.map(x=>`<td class="n">${c(k,x[0])}</td>`).join('')}<td class="n"><b>${c(k)}</b></td></tr>`).join('')}<tr class="tot"><td>TOTAL</td>${C.map(x=>`<td class="n">${c(null,x[0])}</td>`).join('')}<td class="n"><b>${c()}</b></td></tr></tbody></table></div></div>`;}
+function vCustosViatM(){lerSeVelho();const F=cvM(),{V,todas,l,compras}=linhasCVM();if(F.vid&&!V.some(v=>v.id===F.vid)){F.vid='';return vCustosViatM();}const antiga=VIATURAS_GF.some(v=>!v.despesas);
+ const anos=[...new Set([hoje().slice(0,4),F.ano,...todas.map(x=>x.data.slice(0,4))])].filter(Boolean).sort().reverse();const sel=(k,L)=>`<select onchange="cvM().${k}=this.value;render()">${L.map(([v,t])=>`<option value="${esc(v)}" ${v===F[k]?'selected':''}>${esc(t)}</option>`).join('')}</select>`;
+ return`<div class="viat"><div class="card-h"><h1>Custos com Viaturas</h1><div class="acoes"><button class="btn" onclick="novaDespViatM()">+ Despesa com viatura</button><button class="btn sec" onclick="exportarCVM()">Exportar (Excel/CSV)</button><button class="btn sec" onclick="imprimirCVM()">Imprimir</button></div></div>
+ ${barraViat(VIATM.todas,'Da MODIFICA',VIATURAS_GF.filter(v=>v.titular==='MODIFICA').length,VIATURAS_GF.length)}
+ ${VIATM.erro?`<div class="aviso">${esc(VIATM.erro)} <a onclick="lerViaturasM(true)">Ler outra vez</a></div>`:''}${antiga?`<div class="aviso">A lista completa aparece aqui depois de abrires a ${linkGF('Gestão Financeira')} uma vez, na versão nova.</div>`:''}
+ <div class="card"><div class="filtros"><label>Ano ${sel('ano',anos.map(a=>[a,a]))}</label><label>Viatura ${sel('vid',[['','Todas'],...V.map(v=>[v.id,nomeViatM(v)+' · '+v.matricula])])}</label><label>Despesa ${sel('cat',[['','Todas'],...DESP.CATS.filter(c=>c[0]!=='compra')])}</label></div><p class="sub">Valores com IVA, pela data do documento. Junta as despesas lançadas em qualquer aplicação, cada uma uma só vez. Não lança nada nas obras.</p></div>
+ <div class="kpis">${kpi('Total em '+F.ano,fmtE(somaVM(l)),l.length+' despesa'+(l.length===1?'':'s'))}${kpi('Combustíveis',fmtE(somaVM(l.filter(x=>DESP.COMB.includes(x.cat)))))}${kpi('Outros custos',fmtE(somaVM(l.filter(x=>!DESP.COMB.includes(x.cat)))))}${compras.length?kpi('Valor de compra',fmtE(somaVM(compras)),'à parte, não soma nos custos'):''}</div>
+ <div class="card"><h2>Lista de despesas</h2>${tabelaCVM(l)}</div>${quadroCVM(l)}
+ <div class="card" id="comprasViat"><h2>Valor de compra</h2>${compras.length?`<div class="rolar"><table class="t"><tbody>${compras.map(x=>`<tr><td><b>${esc(x.vnome)}</b></td><td>${fmtData(x.data)}</td><td>${esc([x.entidade,x.numero].filter(Boolean).join(' · '))}</td><td class="n">${fmtE(x.valor)}</td></tr>`).join('')}<tr class="tot"><td colspan="3">TOTAL DAS COMPRAS</td><td class="n"><b>${fmtE(somaVM(compras))}</b></td></tr></tbody></table></div>`:vazio('Ainda sem valores de compra. Escrevem-se na ficha da viatura, na Gestão Financeira.')}<p class="sub">Fica à parte: não soma nos custos acima. Mostra todas as compras, de qualquer ano.</p></div></div>`;}
+function exportarCVM(){const{l,compras}=linhasCVM();baixarCSV('Custos com Viaturas'+sufixoM()+' - '+cvM().ano+'.csv',[['Data','Entidade','N.º documento','Viatura','Despesa','Empresa','Obra / processo','Estado','Valor'],...l.concat(compras.map(x=>({...x,cat:'compra'}))).map(x=>[fmtData(x.data),x.entidade,x.numero||'',x.vnome,DESP.nomeCat(x.cat),DESPESA_DE[x.titular]?DESPESA_DE[x.titular].replace(/^d[ao] /,''):'',(x.refs||[]).join(', '),x.local?'lançada na Gestão de Obras':x.estado==='porpagar'?'por pagar':x.estado==='pago'?'paga':'',csvN(x.valor)])]);}
+function imprimirCVM(){const{l}=linhasCVM();CCL.imprimir(`<div class="viat"><h1>Custos com Viaturas</h1><p class="sub">${VIATM.todas?'Todas as viaturas':'Viaturas da MODIFICA'} · ${esc(cvM().ano)}</p>${tabelaCVM(l)}</div>`);}
+const sufixoM=()=>VIATM.todas?' - todas':' - MODIFICA';
+function exportarViaturasM(){const an=hoje().slice(0,4);baixarCSV('Mapa de Viaturas'+sufixoM()+' - '+hoje()+'.csv',[['Viatura','Matrícula','Proprietário','Nome no documento','Combustível','1.ª matrícula','N.º de quadro','Seguradora','Apólice','Seguro até','Estado do seguro','Inspeção até','Estado da inspeção','IUC até','DUA','Ativa','Custos '+an,'Despesa da MODIFICA','Despesa da PROCESSO K','Despesa do Ricardo'],
+ ...viaturasM().map(v=>{const c=custosM(v,an),de=t=>v.custos?csvN(somaVM(c.filter(x=>x.titular===t))):'';return[nomeViatM(v),v.matricula,v.titular?(PROPRIETARIOS.find(x=>x[0]===v.titular)||['',v.titular])[1]:'',v.titularNome||'',v.combustivel||'',fmtData(v.data1),v.quadro||'',v.seguradora||'',v.apolice||'',fmtData(v.seguroAte),estadoM(v,'Seguro').txt,fmtData(v.inspecaoAte),estadoM(v,'Inspeção').txt,fmtData(v.iucAte),estadoM(v,'DUA').txt,v.ativa===false?'Não':'Sim',v.custos?csvN(somaVM(c)):'',de('MODIFICA'),de('PK'),de('PESSOAL')];})]);}
+function imprimirViaturasM(){CCL.imprimir(`<div class="viat"><h1>Mapa de Viaturas</h1><p class="sub">${VIATM.todas?'Todas as viaturas':'Viaturas da MODIFICA'} · ${fmtData(hoje())}</p>${tabelaViatM(viaturasM(),hoje().slice(0,4),true)}</div>`);}
 
 /* =========================================================
    Leitor de QR Code e código de barras — MÓDULO COMUM às 4 aplicações.
