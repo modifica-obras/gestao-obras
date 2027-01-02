@@ -220,7 +220,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.45';
+const VERSAO_APP='8.46';
 /* cores: despesa com documento (fatura) a vermelho; mão de obra e valores sem documento ficam sem cor */
 const corCusto=c=>c.pontoId||c.origem==='registo de ponto'||c.semDocumento?'':'fat';
 /* =========================================================
@@ -377,13 +377,13 @@ async function usarLocal(){modo='local';await idb.put('kv','modo','local');const
 function arrancar(){render();if(!window.__syncXDAgendado){window.__syncXDAgendado=1;verificarLinkPonto();if(typeof agendarSyncXD==='function')agendarSyncXD();}estadoGrav(ultimoEstado||'Dados carregados');if(entradaHandle)lerFila(false).then(ok=>{if(ok)render();});}
 
 /* ---------- navegação ---------- */
-function render(){const np=entradaHandle?pendentes().length:0;const nav=[['painel','Painel'],['entrada','Caixa de entrada'+(np?` <span class="cont">${np}</span>`:'')],['orcamentos','Orçamentos'],['obras','Obras'],['contas','Contas correntes'],['custos','Custos'],['entidades','Clientes e entidades'],['procurar','Procurar'],['ponto','Registo de ponto'],['equipamentos','Máquinas e equipamentos'+((DB.equipamentos||[]).some(e=>e.confirmado===false)?` <span class="cont">${DB.equipamentos.filter(e=>e.confirmado===false).length}</span>`:'')],['viaturas','Viaturas'],['custosviat','Custos com Viaturas'],['config','Configurações']];
- const atual=state.view==='conta'?'contas':state.view==='viatura'?'viaturas':state.view==='docsxd'?'config':state.view==='obra'?'obras':state.view==='orcamento'?'orcamentos':state.view;
+function render(){const np=entradaHandle?pendentes().length:0;const nav=[['painel','Painel'],['entrada','Caixa de entrada'+(np?` <span class="cont">${np}</span>`:'')],['orcamentos','Orçamentos'],['obras','Obras'],['contas','Contas correntes'],['custos','Custos'],['entidades','Clientes e entidades'],['procurar','Procurar'],['ponto','Registo de ponto'],['equipamentos','Máquinas e equipamentos'+((DB.equipamentos||[]).some(e=>e.confirmado===false)?` <span class="cont">${DB.equipamentos.filter(e=>e.confirmado===false).length}</span>`:'')],['viaturas','Viaturas'],['custosviat','Custos com Viaturas'],['imoveis','Património Imobiliário'],['config','Configurações']];
+ const atual=state.view==='conta'?'contas':state.view==='viatura'?'viaturas':state.view==='imovel'?'imoveis':state.view==='docsxd'?'config':state.view==='obra'?'obras':state.view==='orcamento'?'orcamentos':state.view;
  const titulo=(nav.find(n=>n[0]===atual)||['','Gestão de Obras'])[1].replace(/<[^>]+>/g,'').replace(/\d+$/,'').trim();
  document.getElementById('app').innerHTML=`<div class="layout"><header class="topo"><a class="menu" onclick="document.body.classList.toggle('menu-aberto')">☰</a><b>${esc(titulo)}</b>${np?`<a class="cont" onclick="ir('entrada')">${np}</a>`:''}</header>
  <aside onclick="if(event.target.tagName==='A')document.body.classList.remove('menu-aberto')"><div class="logo">Gestão de Obras<small>${esc(DB.config.empresa||'')}</small></div><nav>${nav.map(([k,l])=>`<a class="${atual===k?'on':''}${k==='custosviat'?' sub-nav':''}" onclick="ir('${k}')">${l}</a>`).join('')}${entradaHandle?`<a onclick="novaDespesa()">＋ Nova despesa (foto ou ficheiro)</a>`:''}<a onclick="formDespesaManual()">＋ Despesa sem fatura</a><a onclick="formRegistoDiario()">＋ Registo de ponto (hoje)</a><a onclick="formDiasTrabalho()">＋ Dias de trabalho</a>${NUVEM&&NUV.msal?'<a class="sair" onclick="sairNuvem()">⎋ Sair (terminar sessão)</a>':''}</nav>
  <div class="grav" id="grav"></div><div class="local">${NUVEM?'OneDrive da Processo K'+(NUV.conta?'<br>'+esc(NUV.conta.username||''):'')+(NUV.msal?' · <a onclick="sairNuvem()">sair</a>':''):modo==='pasta'?'Pasta: '+esc(dirHandle.name):'Dados só neste navegador'}<br>Versão ${typeof VERSAO_APP!=='undefined'?VERSAO_APP:''}</div></aside><main>${vista()}</main>${botaoNovaDespesa()}</div>`;estadoGrav(ultimoEstado);}
-function vista(){switch(state.view){case'contas':return vContasClientes();case'conta':return vContaCliente();case'entrada':return vEntrada();case'orcamentos':return vOrcamentos();case'orcamento':return vOrcamento();case'obras':return vObras();case'obra':return vObra();case'custos':return vCustos();case'trabalhadores':state.fe={tipo:'Trabalhador',q:'',conf:false};return vEntidades();case'entidades':return vEntidades();case'docsxd':return vDocsXD();case'procurar':return vProcurar();case'ponto':return vPonto();case'ferias':return vFerias();case'viaturas':return vViaturasM();case'viatura':return vViaturaM();case'custosviat':return vCustosViatM();case'config':return vConfig();default:return vPainel();}}
+function vista(){switch(state.view){case'contas':return vContasClientes();case'conta':return vContaCliente();case'entrada':return vEntrada();case'orcamentos':return vOrcamentos();case'orcamento':return vOrcamento();case'obras':return vObras();case'obra':return vObra();case'custos':return vCustos();case'trabalhadores':state.fe={tipo:'Trabalhador',q:'',conf:false};return vEntidades();case'entidades':return vEntidades();case'docsxd':return vDocsXD();case'procurar':return vProcurar();case'ponto':return vPonto();case'ferias':return vFerias();case'viaturas':return vViaturasM();case'viatura':return vViaturaM();case'imoveis':return IMOV.vLista();case'imovel':return IMOV.vFicha();case'custosviat':return vCustosViatM();case'config':return vConfig();default:return vPainel();}}
 function ir(v){state.view=v;render();window.scrollTo(0,0);}
 function abrirObra(id){state.view='obra';state.obraId=id;state.obraTab='resumo';render();window.scrollTo(0,0);}
 function tabObra(t){state.obraTab=t;render();}
@@ -1066,6 +1066,121 @@ function mesmaDespViat(a,b){const q=x=>String(x.nif||'').replace(/\D/g,''),na=q(
 function soNovasViat(fora,base){const usada=new Set();return fora.filter(x=>{if(base.some(b=>mesmaDespViat(x,b)==='certo'))return false;const i=base.findIndex((b,i)=>!usada.has(i)&&mesmaDespViat(x,b)==='parecido');if(i<0)return true;usada.add(i);return false;});}
 /* partes da mesma fatura (repartida por obras) juntam-se numa despesa só. x leva g (chave do documento) e ref */
 function juntarPartesViat(L){const M=new Map();for(const x of L){const k=(x.docIds||[])[0]||x.g||x.id,y=M.get(k);if(!y)M.set(k,{...x,partes:[{ref:x.ref||'',valor:x.valor}]});else{y.valor=Math.round((y.valor+x.valor)*100)/100;y.partes.push({ref:x.ref||'',valor:x.valor});}}return[...M.values()];}
+
+/* =========================================================
+   Património Imobiliário: lista, ficha, documentos e impressão. Pedido do Ricardo a 01/01/2027.
+   Este ficheiro é IGUAL na aplicação Ricardo (gestao-financeira), na Gestão de Obras e na Gestão de Processos: mudar sempre nas três.
+   Cada aplicação liga-se com IMOV.ligar({...}) (gf: 39_imoveis.js, MODIFICA: 26_imoveis.js, PK: 24_imoveis.js).
+   A lista mestra é DB.imoveis da Gestão Financeira, criada e corrigida só na aplicação Ricardo; as outras consultam
+   financeiro_partilhado.json > imoveis[]. Estes valores são só informação: não entram em saldos, custos nem mapas.
+   Um imóvel pode ter vários proprietários, cada um com a sua quota ('1/2' ou '50%'); titular vazio = pessoa ou empresa de fora.
+   ========================================================= */
+const IMOV=(()=>{
+ const TITS=[['MODIFICA','MODIFICA'],['PK','PROCESSO K'],['PESSOAL','Ricardo']],nomeT=t=>(TITS.find(x=>x[0]===t)||['',''])[1];
+ const AVISO=30;
+ /* tipo de documento → secção da ficha */
+ const DOCS={'Certidão permanente':'crp','Caderneta predial':'at','IMI':'at','Escritura':'esc','Hipoteca':'hip','Distrate':'hip','Licença de utilização':'lic','Certificado energético':'lic','Ficha técnica':'lic','Planta':'lic','Seguro':'seg','Contrato de arrendamento':'arr','Recibo de renda':'arr','Condomínio':'cond','Outro':'out'};
+ /* os que têm de existir. 1 = precisa de data de validade */
+ const VIG=[['Certidão permanente',1],['Caderneta predial',0],['Escritura',0],['Licença de utilização',0],['Certificado energético',1],['Seguro',1],['Contrato de arrendamento',0]];
+ let A=null,filtro='';
+ const ligar=a=>{A=a;try{filtro=localStorage.getItem(a.chave)||a.titular;}catch(e){filtro=a.titular;}if(filtro!=='TODOS'&&!nomeT(filtro))filtro=a.titular;};
+ const mudar=f=>{filtro=f;try{localStorage.setItem(A.chave,f);}catch(e){}render();};
+ const todos=()=>A.lista()||[],por=id=>todos().find(x=>x.id===id),props=i=>i.proprietarios||[],docs=i=>i.docs||[],hips=i=>i.hipotecas||[];
+ const ativo=i=>i.ativo!==false,val=v=>v===''||v==null?null:num(v);
+ /* ---------- quotas ---------- */
+ function quota(q){q=String(q==null?'':q).replace(/\s/g,'').replace(',','.');if(!q)return null;const f=/^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/.exec(q);if(f)return+f[2]?+f[1]/+f[2]:NaN;const p=/^(\d+(?:\.\d+)?)%?$/.exec(q);return p?+p[1]/100:NaN;}
+ const quotaTxt=q=>{const s=String(q==null?'':q).trim();return/^\d+([.,]\d+)?$/.test(s)?s+'%':s;};
+ /* parte do imóvel que é de um titular: 1 = todo; null = não se sabe (faltam quotas) */
+ function parte(i,t){const P=props(i);if(t==='TODOS')return 1;const M=P.filter(p=>p.titular===t);if(!M.length)return 0;const q=M.map(p=>quota(p.quota));if(q.every(x=>x!=null&&!isNaN(x)))return Math.min(1,q.reduce((a,b)=>a+b,0));return M.length===P.length?1:null;}
+ const somaQ=i=>{const q=props(i).map(p=>quota(p.quota));return q.length&&q.every(x=>x!=null&&!isNaN(x))?q.reduce((a,b)=>a+b,0):null;};
+ const pct=x=>fmtN(x*100,Math.abs(x*100-Math.round(x*100))<0.005?0:2)+'%';
+ /* soma de um valor pela quota de quem se está a ver. fora = imóveis sem quota conhecida, que não se somam */
+ function soma(L,f){let s=0,fora=0;for(const i of L){const v=f(i);if(v==null)continue;const p=parte(i,filtro);if(p==null)fora++;else s+=v*p;}return{s:r2(s),fora,parcial:L.some(i=>{const p=parte(i,filtro);return p!=null&&p<0.9999;})};}
+ const notaQ=x=>[x.parcial&&'pela quota',x.fora&&x.fora+' sem quota indicada, por somar'].filter(Boolean).join(' · ');
+ /* ---------- documentos ---------- */
+ const arrendado=i=>!!(val(i.renda)||i.inquilino||i.contratoInicio);
+ const terreno=i=>/terreno|r[uú]stico/i.test(i.tipo||'');
+ function estado(i,t){const V=VIG.find(x=>x[0]===t),r=(cor,txt)=>({i,t,cor,txt}),L=docs(i).filter(d=>d.tipo===t).sort((a,b)=>(b.validoAte||'').localeCompare(a.validoAte||'')),d=L[0];
+  if(t==='Licença de utilização'&&!L.length&&(i.licIsenta||terreno(i)))return r('cinza',i.licIsenta?'Isento':'Não se aplica');
+  if(['Certificado energético','Seguro'].includes(t)&&!L.length&&terreno(i))return r('cinza','Não se aplica');
+  if(t==='Contrato de arrendamento'&&!L.length&&!arrendado(i))return r('cinza','Não arrendado');
+  if(!d)return r('vermelho','Em falta');
+  if(d.validoAte&&d.validoAte<hoje())return V[1]&&L.some(x=>!x.validoAte)?r('vermelho','Falta a data de validade'):r('vermelho','Caducou a '+fmtData(d.validoAte));
+  if(!d.validoAte)return V[1]?r('vermelho','Falta a data de validade'):r('verde','Existe'+(d.data?' ('+fmtData(d.data)+')':''));
+  const n=Math.round((new Date(d.validoAte)-new Date(hoje()))/864e5);return n<=AVISO?r('laranja','Caduca '+(n===0?'hoje':n===1?'amanhã':'em '+n+' dias')+' ('+fmtData(d.validoAte)+')'):r('verde','Até '+fmtData(d.validoAte));}
+ const estados=i=>VIG.map(([t])=>estado(i,t));
+ const selo=x=>`<span class="sv sv-${x.cor}">${esc(x.txt)}</span>`;
+ const nomeDoc=d=>d.nome||String(d.caminho||'').split('/').pop();
+ const pdf=(i,d)=>d.caminho?`<a class="pdf" title="${esc(nomeDoc(d))}" onclick="event.stopPropagation();IMOV.abrir('${esc(i.id)}',${docs(i).indexOf(d)})">PDF</a>`:'<span class="semdoc">falta o ficheiro</span>';
+ async function abrir(id,n){const i=por(id),d=i&&docs(i)[n];if(!d)return;try{await A.abrir(d.caminho,nomeDoc(d));}catch(e){alert('Documento não encontrado: '+String(d.caminho).replace(/\//g,'\\')+'\n\n'+e.message);}}
+ /* ---------- aspeto (vai com a página, para ser igual nas três e na impressão) ---------- */
+ const CSS=`<style>.imov .sv{display:inline-block;border-radius:6px;padding:3px 9px;font-size:12px;font-weight:600}.imov .sv-verde{background:#1a7f4b;color:#fff}.imov .sv-laranja{background:#f59e0b;color:#2b1700}.imov .sv-vermelho{background:#c62828;color:#fff}.imov .sv-cinza{background:#e8ebf0;color:#4b5563}
+.imov .tit{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:600;white-space:nowrap;background:#e8ebf0;color:#374151}.imov .tit-PK{background:#fbeceb;color:#b3262a}.imov .tit-MODIFICA{background:#fff1e0;color:#b45309}.imov .tit-PESSOAL{background:#e8eef7;color:#1f4e8c}
+.imov .tb{display:block;color:var(--sub,#5b6472);font-size:11px}.imov .falta{color:#a15c00}.imov .nw{white-space:nowrap}.imov .t tr.grp td{background:#f3f1ea}.imov .t td.pr>div+div{margin-top:3px}.imov .t td.dc{white-space:normal;min-width:190px}.imov .hp+.hp{border-top:1px solid #e6e8ec;margin-top:8px;padding-top:8px}.imov .hp dl{margin-top:4px}.imov .hp.canc{opacity:.6}.imov .hp.canc b{text-decoration:line-through}.imov .b-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.imov .b-f button{font-family:inherit}
+.imov .secs{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px;align-items:start}.imov .secs .card{margin:0}.imov .secs h2{margin:0 0 10px;font-size:15px}.imov .dl{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;border-top:1px solid #e6e8ec;padding:7px 0 3px;margin-top:8px}.imov .dl+.dl{margin-top:0}.imov .dl>div{flex:1;min-width:150px;overflow-wrap:anywhere}.imov .est-d{display:flex;flex-wrap:wrap;gap:6px 16px}.imov .est-d>div{display:flex;gap:6px;align-items:center;font-size:13px}.imov dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0}.imov dt{color:var(--sub,#5b6472)}.imov dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:760px){.imov .secs{grid-template-columns:1fr}}@media print{.imov .sv,.imov .tit,.imov .grp td{print-color-adjust:exact;-webkit-print-color-adjust:exact}.imov .sv{font-size:10px;padding:2px 5px}.imov .secs{display:block}.imov .secs .card{break-inside:avoid;margin-bottom:10px}.imov .t{font-size:11px}}</style>`;
+ const capa=h=>CSS+`<div class="imov">${h}</div>`;
+ const titP=p=>p.titular?`<span class="tit tit-${esc(p.titular)}">${esc(nomeT(p.titular)||p.titular)}</span>`:'<span class="tit">Outro</span>';
+ const propsH=i=>props(i).map(p=>`<div>${titP(p)} ${p.quota?`<b>${esc(quotaTxt(p.quota))}</b>`:''}${p.nome?`<span class="tb">${esc(p.nome)}</span>`:''}</div>`).join('')||'<span class="falta">por indicar</span>';
+ const artigo=i=>[i.artigo&&'Artigo '+i.artigo,i.fracao&&'fração '+i.fracao].filter(Boolean).join(', ');
+ const local=i=>[i.freguesia,i.concelho].filter(Boolean).join(', ');
+ const hipAtivas=i=>hips(i).filter(h=>h.estado!=='Cancelada');
+ const GRUPOS=[['MODIFICA','MODIFICA'],['PK','PROCESSO K'],['PESSOAL','RICARDO'],['VARIOS','EM COMUM'],['OUTRO','OUTROS PROPRIETÁRIOS'],['','PROPRIETÁRIO POR INDICAR']];
+ const grupo=i=>{const s=[...new Set(props(i).map(p=>p.titular).filter(Boolean))];return s.length>1?'VARIOS':s[0]||(props(i).length?'OUTRO':'');};
+ const vistos=()=>todos().filter(i=>filtro==='TODOS'||props(i).some(p=>p.titular===filtro)).sort((a,b)=>ativo(b)-ativo(a)||String(a.nome||'').localeCompare(String(b.nome||''),'pt'));
+ /* ---------- lista ---------- */
+ function tabela(L,papel){const lin=i=>{const E=estados(i),f=E.filter(x=>x.cor==='vermelho'),c=E.filter(x=>x.cor==='laranja'),H=hipAtivas(i);return`<tr class="${papel?'':'cl '}${ativo(i)?'':'anul'}" ${papel?'':`onclick="IMOV.ficha('${esc(i.id)}')"`}><td><b>${esc(i.nome)}</b><span class="tb">${esc([i.tipo,i.tipologia,i.uso].filter(Boolean).join(' · '))}</span></td><td class="pr">${propsH(i)}</td><td>${esc(local(i))}<span class="tb">${esc(i.morada||'')}</span></td><td>${artigo(i)?esc(artigo(i)):'<span class="falta">por preencher</span>'}${i.descricao?`<span class="tb">CRP ${esc(i.descricao)}</span>`:''}</td><td class="n">${val(i.vpt)!=null?fmtE(num(i.vpt)):''}</td><td>${H.length?H.map(h=>`<div>${esc(h.credor||'Por identificar')}${h.estado==='Por confirmar'?'<span class="tb falta">por confirmar</span>':''}</div>`).join(''):'<span class="sub">nenhuma indicada</span>'}</td><td class="n">${val(i.renda)?fmtE(num(i.renda)):''}</td><td class="dc">${!ativo(i)?'':f.length||c.length?(f.length?`<span class="sv sv-vermelho">${f.length} em falta ou caducado${f.length>1?'s':''}</span>`:'')+' '+(c.length?`<span class="sv sv-laranja">${c.length} a caducar</span>`:'')+`<span class="tb">${esc([...f,...c].map(x=>x.t).join(', '))}</span>`:'<span class="sv sv-verde">Em ordem</span>'}</td></tr>`;};
+  return`<div class="rolar"><table class="t"><thead><tr><th>Imóvel</th><th>Proprietários</th><th>Local</th><th>Matriz e registo</th><th class="n">Valor patrimonial</th><th>Hipotecas</th><th class="n">Renda mensal</th><th>Documentos</th></tr></thead><tbody>${GRUPOS.map(([k,n])=>{const g=L.filter(i=>grupo(i)===k);return g.length?`<tr class="grp" data-prop="${k||'?'}"><td colspan="8"><b>${n}</b> · ${g.length} ${g.length>1?'imóveis':'imóvel'}</td></tr>`+g.map(lin).join(''):'';}).join('')}</tbody></table></div>`;}
+ const TITULO='Património Imobiliário';
+ const nomeF=()=>filtro==='TODOS'?'Todos':nomeT(filtro);
+ function barra(){const T=todos(),n=t=>T.filter(i=>props(i).some(p=>p.titular===t)).length;const B=[[A.titular,A.meus],...TITS.filter(x=>x[0]!==A.titular).map(([k,l])=>[k,k==='PESSOAL'?'Do Ricardo':'Da '+l])].map(([k,l])=>[k,l,n(k)]);B.push(['TODOS','Todos',T.length]);
+  return`<div class="card" id="barraImov" style="padding:10px 14px"><div class="b-f"><span class="sub">Mostrar</span>${B.map(([k,l,c])=>`<button type="button" class="chip ${k===filtro?'on':''}" aria-pressed="${k===filtro}" onclick="IMOV.mudar('${k}')">${esc(l)} (${c})</button>`).join('')}</div></div>`;}
+ function vLista(){if(A.antes)A.antes();const T=todos(),L=vistos(),V=L.filter(ativo);
+  if(!T.length)return capa(`<div class="card-h"><h1>${TITULO}</h1>${A.novo?`<div class="acoes"><button class="btn" onclick="${A.novo}">+ Novo imóvel</button></div>`:''}</div><div class="card">${A.vazio?A.vazio():vazio('Ainda sem imóveis.')}</div>`);
+  const vp=soma(V,i=>val(i.vpt)),re=soma(V,i=>val(i.renda)),ca=soma(V.filter(i=>hipAtivas(i).some(h=>val(h.capital))),i=>hipAtivas(i).reduce((s,h)=>s+num(h.capital),0)),nh=V.filter(i=>hipAtivas(i).length).length,sem=T.filter(i=>!props(i).some(p=>p.titular)).length;
+  const E=V.flatMap(estados),vm=E.filter(x=>x.cor==='vermelho').length,lj=E.filter(x=>x.cor==='laranja').length,semV=V.filter(i=>val(i.vpt)==null).length;
+  return capa(`<div class="card-h"><h1>${TITULO}</h1><div class="acoes"><button class="btn sec" onclick="IMOV.exportar()">Exportar (Excel/CSV)</button><button class="btn sec" onclick="IMOV.imprimirLista()">Imprimir</button>${A.novo?`<button class="btn" onclick="${A.novo}">+ Novo imóvel</button>`:''}</div></div>
+  ${barra()}${A.aviso?A.aviso():''}${sem&&filtro!=='TODOS'?`<div class="aviso">${sem} ${sem>1?'imóveis sem proprietário ligado: aparecem':'imóvel sem proprietário ligado: aparece'} só em "Todos".</div>`:''}
+  <div class="kpis">${kpi('Imóveis',V.length)}${kpi('Valor patrimonial tributário',fmtE(vp.s),[notaQ(vp),semV&&semV+' sem valor'].filter(Boolean).join(' · '))}${kpi('Rendas por mês',fmtE(re.s),notaQ(re))}${kpi('Com hipoteca',nh,ca.s?'capital inicial '+fmtE(ca.s)+(notaQ(ca)?', '+notaQ(ca):''):'')}${kpi('Documentos',vm?vm+(vm>1?' em falta ou caducados':' em falta ou caducado'):'Em ordem',lj?lj+' a caducar até '+AVISO+' dias':'')}</div>
+  <div class="card">${L.length?tabela(L):vazio('Nenhum imóvel '+(filtro==='PESSOAL'?'do Ricardo':'da '+nomeT(filtro))+'.')}<p class="sub">Vermelho: documento em falta ou caducado. Laranja: caduca nos próximos ${AVISO} dias. Esta lista é informação: não entra em saldos nem em custos.${A.nota?' '+A.nota:''}</p></div>`);}
+ /* ---------- ficha ---------- */
+ const dado=(a,b,pedir)=>b!==''&&b!=null&&b!==false?`<dt>${a}</dt><dd>${b}</dd>`:pedir?`<dt>${a}</dt><dd class="falta">por preencher</dd>`:'';
+ const eur=v=>val(v)!=null?fmtE(num(v)):'',m2=v=>val(v)!=null?fmtN(num(v),2)+' m²':'';
+ function seccoes(i,papel){const e=s=>esc(s||'');const D=g=>docs(i).filter(d=>(DOCS[d.tipo]||'out')===g).sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  const L=g=>D(g).map(d=>`<div class="dl"><div><b>${esc(d.tipo)}</b><span class="tb">${esc(nomeDoc(d))}${d.data?' · de '+fmtData(d.data):''}${d.validoAte?(d.validoAte<hoje()?' · <span class="neg">caducou a ':' · <span>válido até ')+fmtData(d.validoAte)+'</span>':''}</span></div>${papel?'':pdf(i,d)}</div>`).join('');
+  const S=(k,t,h,sempre)=>{const l=L(k);return h||l||sempre?`<div class="card" data-sec="${k}"><h2>${t}</h2>${h?`<dl>${h}</dl>`:l?'':'<p class="sub">Sem dados.</p>'}${l}</div>`:'';};
+  const sq=somaQ(i),avq=sq!=null&&sq<0.9999?`<p class="falta">Falta indicar ${pct(1-sq)} da propriedade.</p>`:props(i).length>1&&sq==null?'<p class="falta">Há quotas por indicar.</p>':'';
+  const H=hips(i);
+  return[S('ident','Identificação',dado('Tipo',e([i.tipo,i.tipologia].filter(Boolean).join(', ')),1)+dado('Utilização',e(i.uso))+dado('Morada',e(i.morada),1)+dado('Código postal',e(i.codPostal))+dado('Freguesia e concelho',e(local(i)),1)+dado('Área privativa',m2(i.areaPriv))+dado('Área dependente',m2(i.areaDep))+dado('Área do terreno',m2(i.areaTerreno))+dado('Notas',e(i.notas).replace(/\n/g,'<br>')),1),
+   `<div class="card" data-sec="prop"><h2>Proprietários</h2>${props(i).length?`<table class="t"><tbody>${props(i).map(p=>`<tr><td>${titP(p)}</td><td>${esc(p.nome||nomeT(p.titular))}</td><td class="n">${p.quota?`<b>${esc(quotaTxt(p.quota))}</b>`:props(i).length>1?'<span class="falta">quota por indicar</span>':'totalidade'}</td></tr>`).join('')}</tbody></table>${avq}`:'<p class="falta">por indicar</p>'}</div>`,
+   S('crp','Registo predial (CRP)',dado('Conservatória',e(i.conservatoria))+dado('Descrição n.º',e([i.descricao,i.fracao&&'fração '+i.fracao].filter(Boolean).join(', ')),!i.descricao)+dado('Código da certidão',e(i.certCodigo)),1),
+   S('at','Finanças (AT)',dado('Artigo matricial',e(i.artigo),1)+dado('Fração',e(i.fracao))+dado('Valor patrimonial',eur(i.vpt)&&eur(i.vpt)+(i.vptAno?` <span class="sub">(${esc(i.vptAno)})</span>`:''),1)+dado('Permilagem',val(i.permilagem)!=null?fmtN(num(i.permilagem),2)+' ‰':'')+dado('IMI por ano',eur(i.imi)),1),
+   S('esc','Aquisição e escritura',dado('Forma',e(i.aquisForma))+dado('Data',fmtData(i.aquisData),1)+dado('Valor',eur(i.aquisValor))+dado('Cartório ou título',e(i.aquisTitulo)),1),
+   `<div class="card" data-sec="hip"><h2>Hipotecas</h2>${H.length?H.map(h=>`<div class="hp${h.estado==='Cancelada'?' canc':''}"><b>${e(h.credor)||'Credor por identificar'}</b> <span class="${h.estado==='Por confirmar'?'falta':'sub'}">${e(h.estado||'Ativa')}</span><dl>${dado('Capital',eur(h.capital))}${dado('Máximo garantido',eur(h.maximo))}${dado('Registo',fmtData(h.data))}${dado('Notas',e(h.notas))}</dl></div>`).join(''):'<p class="sub">Nenhuma indicada. Confirma-se na certidão permanente.</p>'}${L('hip')}</div>`,
+   S('lic','Licenças e certificados',dado('Licença de utilização',i.licIsenta?'Isento'+(i.licNumero?' · '+e(i.licNumero):''):e([i.licNumero,i.licData&&'de '+fmtData(i.licData)].filter(Boolean).join(' ')),!terreno(i))+dado('Certificado energético',e([i.ceNumero,i.ceClasse&&'classe '+i.ceClasse].filter(Boolean).join(', ')),!terreno(i)),1),
+   S('seg','Seguro',dado('Seguradora',e(i.seguradora),!terreno(i))+dado('Apólice',e(i.apolice))+dado('Prémio por ano',eur(i.premio)),1),
+   arrendado(i)||D('arr').length?S('arr','Arrendamento',dado('Inquilino',e(i.inquilino))+dado('Renda por mês',eur(i.renda)&&eur(i.renda)+(i.rendaDesde?` <span class="sub">desde ${fmtData(i.rendaDesde)}</span>`:''))+dado('Contrato',[i.contratoInicio&&'de '+fmtData(i.contratoInicio),i.contratoFim&&'até '+fmtData(i.contratoFim)].filter(Boolean).join(' '),1)):'',
+   S('cond','Condomínio',dado('Administração',e(i.condAdmin))+dado('Quota por mês',eur(i.condominio))),S('out','Outros documentos','')].join('');}
+ function cabecaFicha(i){return`<h1>${esc(i.nome)}</h1><p class="sub">${esc([i.tipo,i.morada,local(i)].filter(Boolean).join(' · '))}${ativo(i)?'':' · já não faz parte do património'}</p>${ativo(i)?`<div class="card"><div class="est-d">${estados(i).map(x=>`<div><span>${esc(x.t)}</span>${selo(x)}</div>`).join('')}</div></div>`:''}`;}
+ function vFicha(){if(A.antes)A.antes();const i=por(state.viatId);if(!i)return vLista();
+  return capa(`<div class="voltar"><a onclick="ir('imoveis')">‹ ${TITULO}</a></div><div class="acoes" style="float:right">${A.editar?`<button class="btn sec" onclick="${A.editar}('${esc(i.id)}')">Editar imóvel</button> `:''}<button class="btn sec" onclick="IMOV.imprimirFicha('${esc(i.id)}')">Imprimir ficha</button></div>${cabecaFicha(i)}<div class="secs">${seccoes(i)}</div>${A.nota?`<p class="sub" style="margin-top:12px">${A.nota}</p>`:''}`);}
+ /* o número da ficha aberta usa state.viatId, que o módulo comum de navegação já guarda no Retroceder (98_navegacao.js não muda) */
+ const ficha=id=>{state.viatId=id;ir('imovel');};
+ const imprimirLista=()=>A.imprimir(TITULO+' - '+nomeF(),capa(tabela(vistos(),true)));
+ const imprimirFicha=id=>{const i=por(id);if(i)A.imprimir('Ficha do imóvel: '+i.nome,capa(cabecaFicha(i).replace(/^<h1>.*?<\/h1>/,'')+`<div class="secs">${seccoes(i,true)}</div>`));};
+ function exportar(){const t=v=>v||'',n=v=>val(v)!=null?csvN(num(v)):'';baixarCSV(TITULO+' - '+nomeF()+' - '+hoje()+'.csv',[['Imóvel','Tipo','Tipologia','Utilização','Proprietários','Morada','Código postal','Freguesia','Concelho','Artigo matricial','Fração','Valor patrimonial','Ano do valor','Permilagem','Área privativa','Área dependente','Área do terreno','Conservatória','Descrição CRP','Aquisição','Data da aquisição','Valor da aquisição','Cartório ou título','Hipotecas','Licença de utilização','Certificado energético','Seguradora','Apólice','Prémio','IMI por ano','Inquilino','Renda mensal','Contrato desde','Contrato até','Condomínio por mês',...VIG.map(x=>'Estado: '+x[0]),'Ativo','Notas'],
+  ...vistos().map(i=>[i.nome,t(i.tipo),t(i.tipologia),t(i.uso),props(i).map(p=>[p.nome||nomeT(p.titular),p.quota&&quotaTxt(p.quota)].filter(Boolean).join(' ')).join('; '),t(i.morada),t(i.codPostal),t(i.freguesia),t(i.concelho),t(i.artigo),t(i.fracao),n(i.vpt),t(i.vptAno),n(i.permilagem),n(i.areaPriv),n(i.areaDep),n(i.areaTerreno),t(i.conservatoria),t(i.descricao),t(i.aquisForma),fmtData(i.aquisData),n(i.aquisValor),t(i.aquisTitulo),hips(i).map(h=>[h.credor,h.capital&&fmtE(num(h.capital)),h.estado].filter(Boolean).join(', ')).join('; '),i.licIsenta?'Isento':[i.licNumero,fmtData(i.licData)].filter(Boolean).join(' de '),[i.ceNumero,i.ceClasse].filter(Boolean).join(', classe '),t(i.seguradora),t(i.apolice),n(i.premio),n(i.imi),t(i.inquilino),n(i.renda),fmtData(i.contratoInicio),fmtData(i.contratoFim),n(i.condominio),...estados(i).map(x=>x.txt),ativo(i)?'Sim':'Não',t(i.notas)])]);}
+ return{TITS,DOCS,ligar,mudar,abrir,ficha,vLista,vFicha,imprimirLista,imprimirFicha,exportar,quota,parte,estado,estados,vistos,filtro:()=>filtro};})();
+/* leitura da lista partilhada, para as aplicações que só consultam. ler(pedir) devolve o financeiro_partilhado.json ou null (sem pasta) */
+function imoveisConsulta(o){const U={L:[],lido:0,aLer:false,erro:''};
+ U.ler=async pedir=>{if(U.aLer)return;U.aLer=true;const a=JSON.stringify([U.L,U.erro]),pri=!U.lido;try{const j=await o.ler(!!pedir);if(!j)U.erro='A pasta PK_MODIFICA não está ligada.';else{U.L=Array.isArray(j.imoveis)?j.imoveis:[];U.erro='';}}catch(e){U.erro='Não consegui ler os dados partilhados.';}
+  U.lido=Date.now();U.aLer=false;if((pri||pedir||a!==JSON.stringify([U.L,U.erro]))&&['imoveis','imovel'].includes(state.view)&&!document.getElementById('ov'))render();};
+ const RIC='<a href="https://modifica-obras.github.io/gestao-financeira/ricardo/" target="_blank" rel="noopener">aplicação Ricardo</a>';
+ IMOV.ligar({titular:o.titular,chave:o.chave,meus:o.meus,lista:()=>U.L,abrir:o.abrir,imprimir:o.imprimir,
+  antes:()=>{if(modo==='pasta'&&!U.aLer&&Date.now()-U.lido>120000)setTimeout(()=>U.ler(false),0);},
+  aviso:()=>U.erro?`<div class="aviso">${esc(U.erro)} Estás a ver a última leitura. <a onclick="IMOVEIS.ler(true)">Ler outra vez</a></div>`:'',
+  vazio:()=>modo!=='pasta'?vazio('Sem a pasta ligada não há imóveis para mostrar.'):!U.lido?vazio('A ler os imóveis…'):`<div class="vazio">${U.erro?esc(U.erro):'Ainda não há imóveis na '+RIC+'.'}</div><p style="text-align:center"><button class="btn sec" onclick="IMOVEIS.ler(true)">Ler outra vez</button></p>`,
+  nota:'Os imóveis criam-se e corrigem-se na '+RIC+'; aqui é para consultar.'});return U;}
 
 /* =========================================================
    MÓDULO: Pastas normalizadas das obras (OneDrive)
@@ -4553,6 +4668,13 @@ const sufixoM=()=>VIATM.todas?' - todas':' - MODIFICA';
 function exportarViaturasM(){const an=hoje().slice(0,4);baixarCSV('Mapa de Viaturas'+sufixoM()+' - '+hoje()+'.csv',[['Viatura','Matrícula','Proprietário','Nome no documento','Combustível','1.ª matrícula','N.º de quadro','Seguradora','Apólice','Seguro até','Estado do seguro','Inspeção até','Estado da inspeção','IUC até','DUA','Ativa','Custos '+an,'Despesa da MODIFICA','Despesa da PROCESSO K','Despesa do Ricardo'],
  ...viaturasM().map(v=>{const c=custosM(v,an),de=t=>v.custos?csvN(somaVM(c.filter(x=>x.titular===t))):'';return[nomeViatM(v),v.matricula,v.titular?(PROPRIETARIOS.find(x=>x[0]===v.titular)||['',v.titular])[1]:'',v.titularNome||'',v.combustivel||'',fmtData(v.data1),v.quadro||'',v.seguradora||'',v.apolice||'',fmtData(v.seguroAte),estadoM(v,'Seguro').txt,fmtData(v.inspecaoAte),estadoM(v,'Inspeção').txt,fmtData(v.iucAte),estadoM(v,'DUA').txt,v.ativa===false?'Não':'Sim',v.custos?csvN(somaVM(c)):'',de('MODIFICA'),de('PK'),de('PESSOAL')];})]);}
 function imprimirViaturasM(){CCL.imprimir(`<div class="viat"><h1>Mapa de Viaturas</h1><p class="sub">${VIATM.todas?'Todas as viaturas':'Viaturas da MODIFICA'} · ${fmtData(hoje())}</p>${tabelaViatM(viaturasM(),hoje().slice(0,4),true)}</div>`);}
+
+/* Património Imobiliário na Gestão de Obras (pedido do Ricardo a 01/01/2027): só consulta. Lista e ficha: 01g_imoveis_comum.js, igual nas três aplicações.
+   Lê financeiro_partilhado.json > imoveis[]. Nada se grava aqui em DB nem entra nos custos das obras. */
+const IMOVEIS=imoveisConsulta({titular:'MODIFICA',chave:'mo-imoveis',meus:'Da MODIFICA',
+ ler:async pedir=>{const r=await arquivoDir(pedir);return r?JSON.parse(await(await lerBlobDe(r,FIN_PARTILHADO)).text()):null;},
+ abrir:async(cam,nome)=>{const b=await lerCaminhoOneDrive(cam);await abrirDocumento({nome,ficheiro:'blob'},b);},
+ imprimir:(t,h)=>CCL.imprimir(`<h1>${esc(t)}</h1><p class="sub">${fmtData(hoje())}</p>`+h,t)});
 
 /* =========================================================
    Leitor de QR Code e código de barras — MÓDULO COMUM às 4 aplicações.
