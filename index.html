@@ -220,7 +220,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.46';
+const VERSAO_APP='8.47';
 /* cores: despesa com documento (fatura) a vermelho; mão de obra e valores sem documento ficam sem cor */
 const corCusto=c=>c.pontoId||c.origem==='registo de ponto'||c.semDocumento?'':'fat';
 /* =========================================================
@@ -833,11 +833,11 @@ const DESP=(()=>{
   const tp=tipo(k);const doV=!!(tp&&tp.viat);let v=null,certo=false;
   if(doV||vt&&vt.certo){if(vt){v=vt.v||(vt.matricula?{id:'',matricula:vt.matricula}:null);certo=vt.certo;}if(!v&&h.viaturaId)v=viatura(h.viaturaId);if(!v&&x.viaturaRegra)v=viatura('',x.viaturaRegra);}
   const comb=COMB.includes((tp||{}).viat);
-  return{tipo:k,conta:tp?tp.conta:'',viaturaId:v?v.id||'':'',matricula:v?v.matricula:'',categoria:doV?tp.viat:v?'outros':'',litros:comb?litrosDe(x.texto,x.total):null,km:doV||v?kmDe(x.texto):null,certo,doTexto:!!k&&k!==h.tipo,ehViat:!!(doV||v),porque:!(doV||v)?'':vt&&v?(certo?'pela matrícula':'pela viatura indicada no texto'):!!k&&k===h.tipo?'pelo que este fornecedor já teve':'pelo documento',...proporDestino({...x,tipo:k})};}
+  return{tipo:k,conta:tp?tp.conta:'',viaturaId:v?v.id||'':'',matricula:v?v.matricula:'',categoria:doV?tp.viat:v?'outros':'',litros:comb?litrosDe(x.texto,x.total):null,km:doV||v?kmDe(x.texto):null,certo,doTexto:!!k&&k!==h.tipo,ehViat:!!(doV||v),porque:!(doV||v)?'':vt&&v?(certo?'pela matrícula':'pela viatura indicada no texto'):!!k&&k===h.tipo?'pelo que este fornecedor já teve':'pelo documento',...proporDestino({...x,tipo:k}),propImovel:doV||v?null:ASDOC.proporImovel(x)};}
  /* ---------- bloco do formulário (nomes d_*) ---------- */
  const op=(v,l,s)=>`<option value="${esc(v)}" ${String(v)===String(s??'')?'selected':''}>${esc(l)}</option>`;
  /* de despesa{} (partilhado) para os campos */
- const plano=d=>{d=d||{};const v=d.viatura||{};return{tipo:d.tipo||'',viaturaId:v.id||'',matricula:v.matricula||'',categoria:v.categoria||'',litros:v.litros??null,km:v.km??null,afetacao:d.afetacao||[],foraObra:d.foraObra||[]};};
+ const plano=d=>{d=d||{};const v=d.viatura||{};return{tipo:d.tipo||'',viaturaId:v.id||'',matricula:v.matricula||'',categoria:v.categoria||'',litros:v.litros??null,km:v.km??null,afetacao:d.afetacao||[],foraObra:d.foraObra||[],imovel:d.imovel||null};};
  const rotTipo=t=>t.nome+'  —  '+txtConta(t);
  const opsTipo=(k,rot)=>{const L=sinc(),t=k&&!L.some(x=>x.k===k)&&tipo(k);return(t?[...L,t]:L).map(x=>op(x.k,(rot||rotTipo)(x),k)).join('');};
  const NOTA_VIAT='Aparece também em Custos com Viaturas. Não muda a conta, a classificação nem a obra.',txtPorque=s=>'Reconhecida '+s+': confirme. '+NOTA_VIAT;
@@ -852,6 +852,7 @@ const DESP=(()=>{
    ${c('d_vcat','O que foi feito na viatura?',`<select name="d_vcat">${CATS.map(x=>op(x[0],x[1],p.categoria||'outros')).join('')}</select>`)}
    ${c('d_litros','Litros (ou kWh)',`<input name="d_litros" inputmode="decimal" value="${p.litros!=null?esc(String(p.litros).replace('.',',')):''}" placeholder="0,00">`)}
    ${c('d_km','Quilómetros da viatura',`<input name="d_km" inputmode="numeric" value="${p.km!=null?esc(p.km):''}" placeholder="opcional">`)}</div></div>
+   ${o.imovel===false?'':ASDOC.caixa(p.imovel,p.propImovel)}
    ${o.obra?c('d_dest','Para onde vai esta despesa?',`<select name="d_dest" ${P.length?'data-manual="1"':dest?'class="duvida"':''}>${op('','— escolha —',dest)}${op('ref','Obra ou processo indicado na ficha',dest)}${DESTINOS.map(x=>op(x[0],x[1],dest)).join('')}${op('emps',TXT_EMPS,dest)}${op('div','Dividir por vários',dest)}</select><small data-d="nota">${esc(nota)}</small>`,1)
     +`<div class="campo larg" data-d="d_div"><div data-d="linhas">${dest==='emps'?linhasEmps(P.length?P:p.div):(dest==='div'?P:[]).map(x=>linhaDiv(x.k,x.pct)).join('')}</div><small data-d="emres"></small>
      <div data-d="maisCx"><a data-d="mais" style="cursor:pointer">+ outro destino</a></div><div data-d="resto" style="margin-top:6px"><span data-d="falta"></span> <select name="d_resto" style="width:auto">${op('','fica por classificar','')}${DESTINOS.map(x=>op(x[0],'vai para '+x[1],P.length?'':'gerais')).join('')}</select></div></div>`:''}
@@ -869,7 +870,8 @@ const DESP=(()=>{
   if(q==='ref'&&ref)af=[{ref,pct:100,valor:r2(total)}];else if(ehDest(q))fo=[{k:q,pct:100,valor:r2(total)}];
   else if(q==='div'||q==='emps'){const D=lerDiv(f,total),R=D.L.slice();const rk=e('d_resto').value;if(rk&&D.resto>0.005){const x=R.find(y=>y.k===rk);if(x){x.pct=Math.round((x.pct+D.resto)*1e4)/1e4;x.valor=r2(x.valor+D.restoV);}else R.push({k:rk,pct:D.resto,valor:D.restoV});}
    for(const x of acertar(R,r2(total)))if(ehDest(x.k))fo.push(paraFora(x));else af.push({ref:x.k,pct:x.pct,valor:x.valor});}
-  if(!t&&!viat&&!af.length&&!fo.length)return null;return{tipo:t?t.k:'',conta:t?t.conta:'',viatura:viat,afetacao:af,...(fo.length?{foraObra:fo}:{})};}
+  const im=ASDOC.lerCaixa(f);/* imóvel do património (01h_ligacao_comum.js): só ligação, não muda valores */
+  if(!t&&!viat&&!af.length&&!fo.length&&!im)return null;return{tipo:t?t.k:'',conta:t?t.conta:'',viatura:viat,afetacao:af,...(fo.length?{foraObra:fo}:{}),...(im?{imovel:im}:{})};}
  /* cx: caixa com as linhas; total(): o que se divide; ativo(): se a divisão pelas duas empresas está escolhida */
  function ligarEmps(cx,total,ativo){let ult=0;const R=()=>[...cx.querySelectorAll('.d-linha')],v=l=>l.querySelector('.d-l-v'),m=l=>l.querySelector('.d-l-m'),pt=x=>String(x).replace('.',',');
   const acerta=()=>{const L=R();if(!ativo()||L.length!==2||L.some(l=>!/^fixos@/.test(l.querySelector('.d-l-k').value)))return;const a=L[ult],b=L[1-ult];if(!v(a).value.trim())return;m(b).value=m(a).value;const e=m(a).value==='v',t=e?num(total()):100;if(!(t>0))return;const y=Math.max(0,t-num(v(a).value));v(b).value=pt(e?r2(y):Math.round(y*1e4)/1e4);};
@@ -896,7 +898,7 @@ const DESP=(()=>{
    f.querySelector('[data-d=mais]').addEventListener('click',()=>{cx.insertAdjacentHTML('beforeend',linhaDiv('',null));m();});
    cx.addEventListener('click',x=>{if(x.target.dataset.d==='tirar'){x.target.parentNode.remove();if(!cx.children.length)cx.innerHTML=linhaDiv('',null);m();}});
    e('d_tipo').addEventListener('change',()=>{if(D.dataset.manual||D.value==='div'||D.value==='emps')return;const p=proporDestino({tipo:e('d_tipo').value,ref:o.ref&&o.ref()});D.value=p.dest;f.querySelector('[data-d=nota]').textContent=p.duvida;D.classList.toggle('duvida',!!p.dest&&p.dest!=='ref');});}}
-  ligarViat(f,o,()=>m());
+  ASDOC.ligarCaixa(f);ligarViat(f,o,()=>m());
   e('d_tipo').addEventListener('change',()=>{const t=tipo(e('d_tipo').value);if(t&&t.viat){e('d_vcat').value=t.viat;if(!e('d_ev').checked){e('d_ev').checked=true;e('d_ev').dispatchEvent(new Event('auto'));}}m();});
   e('d_vcat').addEventListener('change',()=>{const t=tipo(e('d_tipo').value);const k=tipoDaCat(e('d_vcat').value);if(k&&(!t||t.viat))e('d_tipo').value=k;m();});
   f.addEventListener('change',m);f.addEventListener('input',m);m();}
@@ -931,7 +933,7 @@ const DESP=(()=>{
   if(e('d_viat').value&&!e('d_ev').checked&&!e('d_ev').dataset.manual||(tipo(e('d_tipo').value)||{}).viat&&!e('d_ev').dataset.manual){e('d_ev').checked=true;f.querySelector('[data-d=evnota]').textContent=p.porque?txtPorque(p.porque):NOTA_VIAT;}
   if(p.categoria)e('d_vcat').value=p.categoria;if(p.litros!=null&&!e('d_litros').value)e('d_litros').value=String(p.litros).replace('.',',');if(p.km!=null&&!e('d_km').value)e('d_km').value=p.km;
   const D=e('d_dest');if(D&&!D.dataset.manual&&!D.value&&p.dest!==undefined){D.value=p.dest;if(p.dest==='emps')f.querySelector('[data-d=linhas]').innerHTML=linhasEmps(p.div);f.querySelector('[data-d=nota]').textContent=p.duvida||'';if(p.dest)D.classList.add('duvida');}
-  e('d_tipo').dispatchEvent(new Event('input',{bubbles:true}));}
+  if(p.propImovel)ASDOC.encher(f,p.propImovel);e('d_tipo').dispatchEvent(new Event('input',{bubbles:true}));}
  /* texto curto para listas: "Combustível · Renault Kangoo · AA-00-AA · 45,1 L · 50% OM_001" */
  function resumo(d){if(!d)return'';const t=tipo(d.tipo),v=d.viatura;const V=v&&(viatura(v.id,v.matricula)||v);return[t?t.nome:'',v?nomeViat(V):'',v&&v.litros?String(v.litros).replace('.',',')+(v.categoria==='carregamento'?' kWh':' L'):'',...partes(d).map(a=>(a.pct<99.99?fmtPct(a.pct)+' ':'')+nomeDest(a.k))].filter(Boolean).join(' · ');}
  const fmtPct=p=>String(Math.round(p*100)/100).replace('.',',')+'%';
@@ -1181,6 +1183,210 @@ function imoveisConsulta(o){const U={L:[],lido:0,aLer:false,erro:''};
   aviso:()=>U.erro?`<div class="aviso">${esc(U.erro)} Estás a ver a última leitura. <a onclick="IMOVEIS.ler(true)">Ler outra vez</a></div>`:'',
   vazio:()=>modo!=='pasta'?vazio('Sem a pasta ligada não há imóveis para mostrar.'):!U.lido?vazio('A ler os imóveis…'):`<div class="vazio">${U.erro?esc(U.erro):'Ainda não há imóveis na '+RIC+'.'}</div><p style="text-align:center"><button class="btn sec" onclick="IMOVEIS.ler(true)">Ler outra vez</button></p>`,
   nota:'Os imóveis criam-se e corrigem-se na '+RIC+'; aqui é para consultar.'});return U;}
+
+/* =========================================================
+   De que é este documento? Imóvel do património, processo ou obra. Pedido do Ricardo a 02/01/2027.
+   Este ficheiro é IGUAL nas quatro aplicações (gestao-financeira, gestao-obras, processos-pk, arquivo-digital): mudar sempre nas quatro.
+   A aplicação lê o documento, propõe de que é e onde fica, e só se arquiva depois de ele confirmar ou corrigir.
+   Campo partilhado, opcional, na ficha ao lado do ficheiro, no Arquivo Digital e no índice:
+     imovel:{id, tipo, validoAte, outros:[ids], copia}
+       id        imóvel de DB.imoveis da Gestão Financeira (financeiro_partilhado.json > imoveis[])
+       tipo      uma das chaves de TIPOS (as mesmas de IMOV.DOCS em 01g_imoveis_comum.js)
+       outros    só se o documento for de vários imóveis (ex.: o condomínio de duas frações): a cópia fica na pasta do primeiro
+       copia     caminho da cópia na pasta do imóvel, quando o documento principal está noutro sítio (faturas: A LIQUIDAR / LIQUIDADOS)
+   Numa despesa vai também em despesa.imovel. É só uma ligação: não cria despesa, não soma e não muda saldos, contas nem destino do custo.
+   Pasta: imoveis[].pasta (opcional, a partir da raiz do OneDrive); sem ela, a dos documentos que o imóvel já tem.
+   Nenhum nome, morada ou número de imóveis está no código: tudo vem da lista.
+   ========================================================= */
+const ASDOC=(()=>{
+ /* tipo de documento → subpasta do imóvel */
+ const TIPOS={'Certidão permanente':'01 Registo predial','Caderneta predial':'02 Finanças','IMI':'02 Finanças','Escritura':'03 Escrituras e hipotecas','Hipoteca':'03 Escrituras e hipotecas','Distrate':'03 Escrituras e hipotecas','Licença de utilização':'04 Licenças e certificados','Certificado energético':'04 Licenças e certificados','Ficha técnica':'04 Licenças e certificados','Planta':'04 Licenças e certificados','Seguro':'05 Seguros','Contrato de arrendamento':'06 Arrendamento','Recibo de renda':'06 Arrendamento','Condomínio':'07 Condomínio','Outro':'08 Outros'};
+ const COM_VALIDADE=['Certidão permanente','Certificado energético','Seguro','Contrato de arrendamento'];
+ const DOC_PROC=[['Documento da câmara','Ofício ou notificação da câmara'],['Comprovativo de registo','Comprovativo de registo ou entrega'],['Peça processual','Peça processual'],['Documento do cliente','Documento do cliente (certidão, caderneta, identificação)'],['Projeto / desenho','Projeto ou desenho'],['Correspondência','Parecer, carta ou e-mail'],['Contrato','Contrato'],['Outro','Outro']];
+ const RAIZ_IM='ARQUIVO DIGITAL/PATRIMÓNIO IMOBILIÁRIO',PASTA_T={MODIFICA:'MODIFICA',PK:'PROCESSO K',PESSOAL:'PESSOAL'};
+ let F={imoveis:()=>[],processos:()=>[],obras:()=>[],historico:()=>[]};
+ const usar=o=>{F={...F,...o};};
+ const lista=k=>{try{return F[k]()||[];}catch(e){return[];}};
+ const imoveis=()=>lista('imoveis').filter(i=>i&&i.id&&i.nome);
+ const ativos=()=>imoveis().filter(i=>i.ativo!==false).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt'));
+ const imovel=id=>imoveis().find(i=>i.id===id)||null;
+ const ids=x=>x&&x.id?[x.id,...(x.outros||[])]:[];
+ const nomes=x=>ids(x).map(i=>(imovel(i)||{}).nome||'imóvel que já não está na lista').join(' e ');
+ /* ---------- texto ---------- */
+ const sem=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const min=s=>sem(s).toLowerCase();
+ const pal=s=>' '+min(s).replace(/[^a-z0-9]+/g,' ').trim()+' ';
+ const jun=s=>min(s).replace(/[^a-z0-9]/g,'');
+ const VAZIAS=new Set('uniao das dos freguesias freguesia sao santa santo de do da e concelho rua avenida travessa largo praca estrada av lugar bairro'.split(' '));
+ const fortes=s=>pal(s).split(' ').filter(w=>w.length>=4&&!VAZIAS.has(w));
+ const dISO=(a,m,d)=>{const x=new Date(Date.UTC(+a,+m-1,+d));return x.getUTCFullYear()===+a&&x.getUTCMonth()===+m-1&&x.getUTCDate()===+d?x.toISOString().slice(0,10):'';};
+ const MESES='janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro'.split(' ');
+ /* primeira data a seguir a uma das expressões */
+ function dataApos(t,rot){const m=new RegExp('(?:'+rot+')[^\\d\\n]{0,40}(?:(20\\d{2})[-/. ](\\d{1,2})[-/. ](\\d{1,2})|(\\d{1,2})[-/. ](\\d{1,2})[-/. ](20\\d{2})|(\\d{1,2}) de ('+MESES.join('|')+') de (20\\d{2}))(?!\\d)').exec(t);return!m?'':m[1]?dISO(m[1],m[2],m[3]):m[6]?dISO(m[6],m[5],m[4]):dISO(m[9],MESES.indexOf(m[8])+1,m[7]);}
+ /* que documento de imóvel é? '' = não parece documento de um imóvel */
+ function tipoDoc(texto,nome){const n=min(String(nome||'').replace(/[_-]+/g,' '));const t=min(texto),c=t.slice(0,1500);const ver=(x,tudo)=>
+   /caderneta predial/.test(x)?'Caderneta predial':
+   /certidao permanente/.test(x)||/certidao/.test(x)&&/registo predial/.test(x)?'Certidão permanente':
+   /certificado energetico/.test(x)?'Certificado energético':/ficha tecnica d[ae] habitacao/.test(x)?'Ficha técnica':
+   /(licenca|alvara|autorizacao) (n[.o ]*\d+\S* )?(de|para) (utilizacao|habitacao|habitabilidade)/.test(x)?'Licença de utilização':
+   /imposto municipal (sobre|s\/) ?(os )?imoveis|\ba?imi\b/.test(x)?'IMI':
+   /\bdistrate\b|cancelamento d[ae] hipoteca/.test(x)?'Distrate':
+   /recibo (de|da) renda|recibo.{0,25}\brenda/.test(x)?'Recibo de renda':/contrato de arrendamento|arrendamento (urbano|para habitacao|nao habitacional)/.test(x)?'Contrato de arrendamento':
+   /(mutuo|emprestimo) com hipoteca|constituicao de hipoteca/.test(x)?'Hipoteca':
+   /escritura|contrato de compra e venda|documento particular autenticado|habilitacao de herdeiros|\bpartilhas?\b/.test(x)?'Escritura':
+   /\bhipoteca\b/.test(x)?'Hipoteca':
+   /condominio/.test(x)&&/quota|assembleia|administra|\bact?a\b|recibo|aviso|regulamento/.test(tudo)?'Condomínio':
+   /apolice|\bseguro\b/.test(x)&&/multirriscos|multi riscos|incendio|habitacao|edificio|recheio|condominio|imovel/.test(tudo)?'Seguro':'';
+  return ver(c,t)||ver(n,n+' '+t)||(t.replace(/\s/g,'').length<60&&/condominio/.test(n)?'Condomínio':'')||(/\bplantas?\b/.test(n)?'Planta':'');}
+ const dataDoc=texto=>dataApos(min(texto).slice(0,300),'\\bata\\b\\s*(?:n\\S* ?\\d* )?(?:no|ao?s?) dias?')||dataApos(min(texto),'(?:emitid|obtid|disponibilizad)[oa](?: via internet)? (?:em|a|no dia)|data de emissao|data d[oe] documento|outorgad[oa] em|celebrad[oa] em|pacos do (?:municipio|concelho),|data de cobranca')||dataApos(min(texto),'(?:^|\\n)[a-z ]{3,30} ?, ?(?=\\d{1,2} de )');
+ const validade=(texto,tipo)=>COM_VALIDADE.includes(tipo)?dataApos(min(texto),tipo==='Contrato de arrendamento'?'termo do contrato|data (?:de|do) termo|term(?:o|ina) (?:em|a|no dia)':'valid[oa] ate(?: ao dia)?|data de validade|validade|vencimento d[ao] apolice|(?:periodo|vigencia)[^\\n]{0,20}?\\d{2,4}[-/.]\\d{2}[-/.]\\d{2,4} a'):'';
+ /* frações escritas no documento: "fração J", "frações J e K", "1234/19990101-J", "U-1234-J" */
+ function fracoes(t){const s=sem(t),L=new Set();const poe=x=>{x=x.toUpperCase();if(/^[A-Z]{1,3}$/.test(x)&&!['DO','DA','DE','NO','NA','EM','OU','SE','AO','COM','POR','QUE','DOS','DAS','UMA','UM'].includes(x))L.add(x);};
+  for(const m of s.matchAll(/[Ff][Rr][Aa][Cc](?:[Cc])?[Aa][Oo](?:\s+[Aa][Uu][Tt][Oo][Nn][Oo][Mm][Aa])?(?:\s+(?:[Dd]esignada|[Ii]dentificada))?(?:\s+[Pp]ela)?(?:\s+(?:[Ll]etra|LETRA))?\s*[:\-]?\s*["'«“”]?\s*([A-Z]{1,3})(?![A-Za-zº°]|\.\s?[ºo°])/g))poe(m[1]);
+  for(const m of s.matchAll(/[Ff][Rr][Aa][Cc][Cc]?[Oo][Ee][Ss]\s+(?:[a-z]+\s+){0,4}["'«“]?([A-Z]{1,2})["'»”]?((?:\s*,\s*["'«“]?[A-Z]{1,2}["'»”]?)*)\s+[eE]\s+["'«“]?([A-Z]{1,2})(?![A-Za-z])/g)){poe(m[1]);(m[2].match(/[A-Z]{1,2}/g)||[]).forEach(poe);poe(m[3]);}
+  for(const m of s.matchAll(/\b\d{1,6}\/(?:19|20)\d{6}\s*-\s*([A-Z]{1,3})\b/g))poe(m[1]);for(const m of s.matchAll(/\bU\s?-\s?\d{1,6}\s?-\s?([A-Z]{1,3})\b/g))poe(m[1]);return L;}
+ function artigos(t){const L=new Set(),s=min(t);for(const m of s.matchAll(/\b(?:artigo|art\.?)(?: matricial| urbano| rustico| n\.?\s?[ºo]?| numero|:|\s)*\s*(?:[ur]\s?-\s?)?(\d{1,6})(?!\s?[.]?\s?[ºª°]|\d|[.,]\d)/g))L.add(+m[1]);for(const m of s.matchAll(/\b[ur]\s?-\s?(\d{1,6})\b/g))L.add(+m[1]);return L;}
+ /* porta: "rua tal, 12" ou "rua tal n.º 12"; rua sem número também serve, mas vale menos */
+ function rua(morada){const p=sem(morada).split(/\n|;/)[0];const m=/^([^\d,]*[a-zA-Z][^\d,]*)[, ]*(?:n\.?\s?[ºo°]?\s*)?(\d{1,5})?/.exec(p.trim());if(!m)return null;const n=pal(m[1].replace(/\bn\.?\s?[ºo°]?\s*$/i,'')).trim();return fortes(n).length?{n,p:m[2]||''}:null;}
+ function naMorada(P,morada){const r=rua(morada);if(!r)return 0;const sub=r.n.replace(/^(rua|avenida|av|travessa|largo|praca|estrada) (d[aoe]s? )?/,'');const i=P.indexOf(' '+sub+' ');if(i<0||sub.length<5)return 0;if(!r.p)return 30;/* "Rua tal, n.ºs 405, 421 e 441": a porta pode vir a seguir a outras */
+  for(let k=i;k>=0;k=P.indexOf(' '+sub+' ',k+1)){const l=/^(?:(?:n|no|s|os|numeros?|e|\d{1,5}) )*/.exec(P.slice(k+sub.length+2))[0].split(' ');if(l.includes(r.p))return 50;}return 15;}
+ /* ---------- imóvel ---------- */
+ function pontosImovel(i,D){const E=[],por=(n,t)=>E.push([n,t]);const{J,P,N,A,FR,tp,M}=D;const fr=String(i.fracao||'').trim().toUpperCase();
+  const cod=jun(i.certCodigo);if(cod.length>=8&&J.includes(cod))por(100,'pelo código da certidão');
+  const ce=jun(i.ceNumero);if(ce.length>=6&&J.includes(ce))por(100,'pelo número do certificado energético');
+  const ap=jun(i.apolice);if(ap.length>=5&&/\d{4}/.test(ap)&&J.includes(ap))por(100,'pelo número da apólice');
+  const local=fortes(i.freguesia).some(w=>P.includes(' '+w+' '))||fortes(i.concelho).some(w=>P.includes(' '+w+' '));let base=0,pq='';
+  const dz=/(\d{1,6})\s*\/\s*((?:19|20)\d{6})/.exec(i.descricao||''),dn=(/\d{1,6}/.exec(i.descricao||'')||[''])[0];
+  if(dz?new RegExp('(?<!\\d)0*'+(+dz[1])+'\\s*/\\s*'+dz[2]).test(M):dn&&local&&new RegExp('descri(?:cao|to|ta|cao predial)?[^\\d\\n]{0,40}0*'+(+dn)+'(?!\\d)').test(M)){base=dz?90:75;pq='pela descrição no registo predial';}
+  /* "4321/19980516" no documento e só "4321" na ficha */
+  else if(dn&&!dz&&new RegExp('(?<!\\d)0*'+(+dn)+'\\s*/\\s*(?:19|20)\\d{6}(?!\\d)').test(M)){base=local?85:65;pq='pela descrição no registo predial';}
+  const ar=(/\d{1,6}/.exec(i.artigo||'')||[''])[0];if(ar&&A.has(+ar)){const v=local?(ar.length>2?80:60):35;if(v>base){base=v;pq='pelo artigo da matriz'+(local?' e pela freguesia ou concelho':'');}}
+  const mo=tp||base?naMorada(P,i.morada):0;if(mo&&mo>base){base=mo;pq='pela morada';}else if(mo&&base)base+=10;
+  /* a fração decide entre imóveis do mesmo prédio: se o documento fala de outra, não é este; se não fala de nenhuma, fica por confirmar */
+  if(base&&fr){if(FR.size){if(FR.has(fr)){base+=20;pq+=' e pela fração '+fr;}else if(tp==='Condomínio')base=Math.min(base,50);/* atas e contas enumeram as outras frações */else return null;}else base=Math.min(base,60);}
+  if(base)por(base,pq);
+  const nm=pal(i.nome);if(nm.trim().length>=5){if(N.includes(nm))por(70,'pelo nome do ficheiro');else if(tp&&P.includes(nm))por(45,'pelo nome do imóvel');}
+  if(/Recibo de renda|arrendamento/.test(tp)&&i.inquilino&&pal(i.inquilino).trim().length>=6&&P.includes(pal(i.inquilino)))por(50,'pelo inquilino');
+  if(tp==='Condomínio'&&i.condAdmin&&pal(i.condAdmin).trim().length>=5&&P.includes(pal(i.condAdmin)))por(45,'pela administração do condomínio');
+  const h=D.hab.find(x=>ids(x).includes(i.id));if(h)por(45,'pelo que esta entidade já teve');
+  if(!E.length)return null;E.sort((a,b)=>b[0]-a[0]);return{i,v:E[0][0]+(E.length>1?5:0),porque:E[0][1]};}
+ /* documentos anteriores da mesma entidade, com imóvel: o mais recente de cada tipo de caso */
+ function habito(x){const nif=String(x.nif||'').replace(/\D/g,''),e=pal(x.entidade).trim();if(!nif&&!e)return[];const L=lista('historico').filter(d=>d&&(nif&&String(d.nif||'').replace(/\D/g,'')===nif||e&&pal(d.entidade).trim()===e));if(!L.length)return[];
+  const L2=L.slice().sort((a,b)=>String(b.data||'').localeCompare(String(a.data||'')));const im=d=>d.imovel||(d.despesa||{}).imovel||null;return im(L2[0])?[im(L2[0])]:[];}
+ function proporImovel(x){const L=ativos(),r={ids:[],tipo:'',validoAte:'',certo:false,porque:'',duvida:''};if(!L.length)return null;const t=String(x.texto||''),nome=String(x.nome||'').replace(/\.[a-z0-9]{2,5}$/i,'').replace(/_/g,' '),T=t+'\n'+nome+'\n'+(x.descricao||'');
+  const tp=tipoDoc([x.texto,x.descricao].filter(Boolean).join('\n'),nome),hab=habito(x);
+  const D={M:min(T),J:jun(T),P:pal(T),N:pal(nome),A:artigos(T),FR:fracoes(T),tp,hab};const C=L.map(i=>pontosImovel(i,D)).filter(Boolean).filter(c=>tp?c.v>=30:c.v>=45).sort((a,b)=>b.v-a.v);if(!C.length)return null;
+  r.tipo=tp||(hab[0]||{}).tipo||'Outro';r.validoAte=validade(t,tp);
+  const top=C[0],ig=C.filter(c=>top.v-c.v<=25&&c.v>=70),perto=C.filter(c=>top.v-c.v<10);
+  if(top.v>=70){r.ids=ig.filter(c=>top.v-c.v<10||D.FR.size>1||tp==='IMI').map(c=>c.i.id);r.certo=true;r.porque=top.porque;}
+  else if(hab[0]&&top.v<=50&&ids(hab[0]).includes(top.i.id)&&/entidade/.test(top.porque)){r.ids=ids(hab[0]).filter(i=>imovel(i));r.porque=top.porque;}
+  /* papéis do condomínio falam do prédio todo: propõem-se as frações dele que são do património, por confirmar */
+  else if(tp==='Condomínio'&&perto.length>1&&top.v>=45){r.ids=perto.map(c=>c.i.id);r.porque=top.porque;}
+  else if(perto.length===1){r.ids=[top.i.id];r.porque=top.porque;}
+  else{r.porque=top.porque;r.duvida='Pode ser '+perto.map(c=>c.i.nome).join(' ou ')+': escolha.';r.candidatos=perto.map(c=>c.i.id);}
+  return r;}
+ /* ---------- processo e obra ---------- */
+ function proporRef(k,x){const L=lista(k).filter(p=>p&&p.ref),t=String(x.texto||''),nome=String(x.nome||'');const rx=k==='processos'?/(?:^|[^A-Za-z])PK[ _-]?(\d{3,4}(?:-?[A-Z](?![A-Za-z]))?)(?!\d)/i:/(?:^|[^A-Za-z])OM[ _-]?(\d{3})(?!\d)/i;const fmt=n=>k==='processos'?'PK'+n.toUpperCase():'OM_'+n;
+  for(const[s,pq]of[[nome,'nome do ficheiro'],[t,'texto do documento']]){const m=rx.exec(s);if(m){const ref=fmt(m[1]),e=L.find(p=>jun(p.ref)===jun(ref));if(e||!L.length)return{ref:e?e.ref:ref,certo:true,porque:'pelo número, no '+pq};}}
+  const J=jun(t+nome),P=pal(t+' '+nome);const C=L.map(p=>{let v=0,pq='';const c=jun(p.procCamara);if(c.length>=6&&/\d{4}/.test(c)&&J.includes(c)){v=100;pq='pelo número do processo na câmara';}
+   const m=naMorada(P,p.morada);if(m>=50&&v<m){v=m;pq='pela morada';}const n=pal(p.nome);if(n.trim().length>=8&&fortes(n).length>=2&&P.includes(n)){if(v<45)pq='pelo nome';v=Math.max(v,45)+5;}
+   const cl=pal(p.cliente);if(cl.trim().length>=8&&fortes(cl).length>=2&&P.includes(cl)){if(v<40)pq='pelo cliente';v=Math.max(v,40)+5;}return{p,v,pq};}).filter(c=>c.v>=40).sort((a,b)=>b.v-a.v);
+  if(!C.length||C[1]&&C[0].v-C[1].v<10)return null;return{ref:C[0].p.ref,certo:C[0].v>=90,porque:C[0].pq};}
+ /* x = {texto, nome (do ficheiro), entidade, nif, descricao, processo, obra}. Devolve sempre uma proposta; para:'' = não sei */
+ function propor(x){x=x||{};const im=proporImovel(x);const pr=x.processo?{ref:x.processo,certo:true,porque:'pelo número lido'}:proporRef('processos',x),ob=x.obra?{ref:x.obra,certo:true,porque:'pela obra lida'}:proporRef('obras',x);
+  const nc=(r,rx)=>r&&rx.test(String(x.nome||''));const C=[];if(im)C.push({para:'imovel',v:im.certo?80:im.ids.length?45:40,porque:im.porque,certo:im.certo});
+  if(pr)C.push({para:'processo',v:nc(pr,/PK[ _-]?\d{3}/i)?100:pr.certo?75:42,porque:pr.porque,certo:pr.certo});if(ob)C.push({para:'obra',v:nc(ob,/OM[ _-]?\d{3}/i)?100:ob.certo?74:41,porque:ob.porque,certo:ob.certo});C.sort((a,b)=>b.v-a.v);const c=C[0]||{para:'',porque:'',certo:false};
+  const tb=C.slice(1).map(y=>y.para==='imovel'?(im.ids.length?'do imóvel '+im.ids.map(i=>imovel(i).nome).join(' e '):''):y.para==='processo'?'do processo '+pr.ref:'da obra '+ob.ref).filter(Boolean);
+  return{para:c.para,certo:c.certo,porque:c.porque,duvida:c.para==='imovel'?im.duvida:'',imovel:im,processo:pr?pr.ref:'',obra:ob?ob.ref:'',tambem:tb.length?'Também pode ser '+tb.join(' ou ')+'.':''};}
+ /* proposta do imóvel → campo partilhado, ou null se ainda falta escolher */
+ const campo=p=>p&&p.ids&&p.ids.length?feito(p.ids,p.tipo,p.validoAte):null;
+ const feito=(L,tipo,val)=>({id:L[0],tipo:TIPOS[tipo]?tipo:'Outro',validoAte:COM_VALIDADE.includes(tipo)?val||'':'',...(L.length>1?{outros:L.slice(1)}:{})});
+ /* o que vem de uma ficha ou do índice, limpo */
+ const limpo=x=>x&&typeof x==='object'&&x.id?{...feito([String(x.id),...(Array.isArray(x.outros)?x.outros.map(String):[])],x.tipo,x.validoAte),...(x.copia?{copia:String(x.copia)}:{})}:null;
+ const semCopia=x=>{const{copia,...y}=x||{};return y;};
+ const daficha=d=>d?limpo(d.imovel)||limpo((d.despesa||{}).imovel):null;
+ /* ---------- pasta e nome ---------- */
+ const pastaSegura=s=>String(s||'').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').replace(/\s+/g,' ').replace(/[. ]+$/,'').trim();
+ const barras=c=>String(c||'').replace(/\\/g,'/').replace(/\/+/g,'/').replace(/^\/|\/$/g,'');
+ function pastaImovel(id){const i=imovel(id);if(!i)return'';const p=barras(i.pasta);if(p.startsWith('ARQUIVO DIGITAL/')&&!p.split('/').includes('..'))return p;
+  /* a pasta onde já está a maior parte dos documentos dele */
+  const C={};for(const d of i.docs||[]){const m=/^(ARQUIVO DIGITAL\/PATRIM[ÓO]NIO IMOBILI[ÁA]RIO\/[^/]+\/[^/]+)\//.exec(barras(d.caminho));if(m)C[m[1]]=(C[m[1]]||0)+1;}const k=Object.keys(C).sort((a,b)=>C[b]-C[a])[0];if(k)return k;
+  const T=(i.proprietarios||[]).map(x=>x.titular).filter(Boolean);return RAIZ_IM+'/'+(PASTA_T[T.includes('PESSOAL')?'PESSOAL':T[0]]||'PESSOAL')+'/'+pastaSegura(i.nome);}
+ const pasta=x=>x&&imovel(x.id)?pastaImovel(x.id)+'/'+(TIPOS[x.tipo]||TIPOS.Outro):'';
+ const empresa=x=>{const T=[...new Set(((imovel((x||{}).id)||{}).proprietarios||[]).map(p=>p.titular).filter(Boolean))];return T.length?PASTA_T[T.includes('PESSOAL')?'PESSOAL':T[0]]||'':'';};
+ const dN=d=>String(d||'').replace(/-/g,'.');
+ function nome(x,f){f=f||{};const d=x.tipo==='Outro'?f.descricao||'Documento':x.tipo;return pastaSegura([dN(f.data||hoje()),d,nomes(x),x.tipo!=='Outro'&&f.descricao&&pal(f.descricao)!==pal(d)?f.descricao:'',x.validoAte?'válido até '+dN(x.validoAte):''].filter(Boolean).join(' - ')).slice(0,170);}
+ const frase=x=>x?[x.tipo,nomes(x),x.validoAte?'válido até '+fmtData(x.validoAte):''].filter(Boolean).join(' · '):'';
+ /* ---------- campos do formulário ---------- */
+ const op=(v,l,s)=>`<option value="${esc(v)}" ${String(v)===String(s??'')?'selected':''}>${esc(l)}</option>`;
+ function camposImovel(p){p=p||{};const M=ativos(),S=p.ids||[];for(const i of S)if(!M.some(y=>y.id===i)&&imovel(i))M.push(imovel(i));
+  return`<div class="campo larg" style="grid-column:1/-1"><span>Qual? (pode ser mais do que um)</span><div data-as="ims" style="display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:4px">${M.map(i=>`<label style="display:flex;gap:7px;align-items:center;cursor:pointer;margin:0;min-height:28px"><input type="checkbox" data-as="im" value="${esc(i.id)}" ${S.includes(i.id)?'checked':''} style="width:18px;height:18px;margin:0;flex:none"><span>${esc(i.nome)}</span></label>`).join('')||'<span class="sub">Ainda não há imóveis na lista. Criam-se na aplicação Ricardo, em Património Imobiliário.</span>'}</div></div>
+   <label class="campo"><span>Que documento do imóvel é?</span><select name="as_tipo">${op('','— escolha —',p.tipo)}${Object.keys(TIPOS).map(t=>op(t,t,p.tipo)).join('')}</select></label>
+   <label class="campo" data-as="val"><span>Válido até (se o documento disser)</span><input type="date" name="as_val" value="${esc(p.validoAte||'')}"></label>`;}
+ const daEscolha=x=>x?{ids:ids(x),tipo:x.tipo,validoAte:x.validoAte}:null;
+ function lerImovel(f){const L=[...f.querySelectorAll('[data-as=im]:checked')].map(e=>e.value);return L.length?feito(L,f.elements.as_tipo.value,f.elements.as_val.value):null;}
+ const verVal=f=>{const e=f.querySelector('[data-as=val]');if(e)e.style.display=COM_VALIDADE.includes(f.elements.as_tipo.value)?'':'none';};
+ const CX='grid-column:1/-1;border:1px solid #d5d9e0;border-radius:8px;padding:10px 12px',NOTA='Fica também na pasta e na ficha do imóvel. Não conta outra vez nem muda a conta, a classificação ou a obra.';
+ /* A) bloco dentro das despesas (01b_despesa_comum.js): "É de um imóvel do património" */
+ function caixa(x,prop){if(!ativos().length&&!x)return'';const p=x?daEscolha(x):prop&&prop.ids.length?prop:null;return`<div data-as="cx" style="${CX}"><label style="display:flex;gap:8px;align-items:center;cursor:pointer;margin:0"><input type="checkbox" name="as_im" value="1" ${p?'checked':''} ${x?'data-manual="1"':''} style="width:18px;height:18px;margin:0;flex:none"><b>É de um imóvel do património</b></label><small data-as="nota" role="status" style="display:block;margin-top:4px">${p?esc(x?NOTA:notaProp(prop)):''}</small><div class="campos" data-as="campos" style="margin-top:8px${p?'':';display:none'}">${camposImovel(p)}</div></div>`;}
+ const notaProp=p=>'Reconhecido '+p.porque+': confirme. '+NOTA;
+ const lerCaixa=f=>f.elements.as_im&&f.elements.as_im.checked?lerImovel(f):null;
+ function ligarCaixa(f){const C=f.elements.as_im;if(!C)return;const m=()=>{const on=C.checked;f.querySelector('[data-as=campos]').style.display=on?'':'none';verVal(f);const a=f.querySelector('[data-as=im]');if(a)a.setCustomValidity(on&&!f.querySelector('[data-as=im]:checked')?'Escolha o imóvel.':'');f.elements.as_tipo.setCustomValidity(on&&!f.elements.as_tipo.value?'Diga que documento do imóvel é.':'');f.querySelector('[data-as=nota]').textContent=on?f.querySelector('[data-as=nota]').textContent||NOTA:'';};
+  f.querySelector('[data-as=cx]').addEventListener('change',()=>{C.dataset.manual='1';m();});m();
+  /* enquanto se escreve o fornecedor ou a descrição; o que veio da leitura do documento fica */
+  const v=k=>{const x=f.elements[k];return!x||typeof x.value!=='string'||x.type==='file'?'':x.tagName==='SELECT'?(x.value&&x.selectedOptions[0]||{}).text||'':x.value;};
+  const rec=()=>{if(!f.isConnected||C.dataset.manual||C.checked&&!C.dataset.escrito)return;const ent=v('entidade')||v('fornecedor')||v('entidadeId').split(' · ')[0],desc=[v('descritivo'),v('descricao'),v('notas')].filter(Boolean).join('\n');if(!ent&&!desc)return;const ev=f.elements.d_ev;const p=ev&&ev.checked?null:proporImovel({entidade:ent,nif:v('nif')||v('nifEmit'),descricao:desc});encher(f,p);C.dataset.escrito=C.checked?'1':'';};
+  for(const k of['entidade','fornecedor','entidadeId','descritivo','descricao','notas','nif','nifEmit'])if(f.elements[k]&&f.elements[k].addEventListener)f.elements[k].addEventListener('change',()=>setTimeout(rec,0));}
+ /* leitura feita depois de abrir o formulário, ou enquanto se escreve: nunca desfaz o que ele escolheu */
+ function encher(f,p){const C=f.elements.as_im;if(!C||C.dataset.manual)return;const on=!!(p&&p.ids.length);if(on===C.checked&&!on)return;C.checked=on;f.querySelectorAll('[data-as=im]').forEach(e=>{e.checked=on&&p.ids.includes(e.value);});f.elements.as_tipo.value=on?p.tipo:'';f.elements.as_val.value=on?p.validoAte||'':'';f.querySelector('[data-as=nota]').textContent=on?notaProp(p):'';
+  f.querySelector('[data-as=campos]').style.display=on?'':'none';verVal(f);f.elements.as_tipo.setCustomValidity('');const a=f.querySelector('[data-as=im]');if(a)a.setCustomValidity('');}
+ /* B) a pergunta completa: imóvel, processo, obra ou nenhum. o.ref: desenha também os campos do processo e da obra (o Arquivo Digital já os tem) */
+ const PARA=[['imovel','Imóvel do património'],['processo','Processo'],['obra','Obra'],['nenhum','Nenhum destes']];
+ function textoProp(p){if(!p||!p.para)return'Não reconheci de que é este documento. Escolha.';const q=p.para==='imovel'?(p.imovel.ids.length?'do imóvel '+p.imovel.ids.map(i=>(imovel(i)||{}).nome).join(' e '):'de um imóvel do património'):p.para==='processo'?'do processo '+p.processo:'da obra '+p.obra;
+  return'Parece ser '+q+(p.porque?' ('+p.porque+')':'')+'. '+(p.duvida||'Confirme ou corrija.')+(p.tambem?' '+p.tambem:'');}
+ function escolha(p,o){p=p||{para:''};o=o||{};const sel=(k,rot,v)=>{const L=lista(k);const M=L.map(x=>x.ref);return`<label class="campo larg" data-as="${k}" style="grid-column:1/-1"><span>${rot}</span><select name="as_${k}">${op('','— escolha —',v)}${v&&!M.includes(v)?op(v,v,v):''}${L.map(x=>op(x.ref,x.ref+(x.nome?' · '+x.nome:''),v)).join('')}</select></label>`;};
+  return`<div data-as="esc" style="${CX}"><b id="asRot">De que é este documento?</b><div class="chips ${p.feito?'':'duvida'}" role="radiogroup" aria-labelledby="asRot" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px">${PARA.map(([k,l])=>`<label style="cursor:pointer;margin:0"><input type="radio" name="as_para" value="${k}" ${p.para===k?'checked':''}><span>${l}</span></label>`).join('')}</div><small data-as="nota" role="status" style="display:block">${esc(p.feito?'':textoProp(p))}</small><div class="campos" data-as="campos" style="margin-top:8px">${camposImovel(p.imovel)}</div>${o.ref?`<div class="campos" data-as="refs" style="margin-top:8px">${sel('processos','Processo',p.processo)}${sel('obras','Obra',p.obra)}<label class="campo larg" style="grid-column:1/-1"><span>Que documento é?</span><select name="as_dproc">${DOC_PROC.map(t=>op(t[0],t[1],o.tipoProc)).join('')}</select></label></div>`:''}</div>`;}
+ const lerPara=f=>{const e=f.elements.as_para;return e?e.value||'':'';};
+ function lerEscolha(f){const para=lerPara(f);return{para,imovel:para==='imovel'?lerImovel(f):null,processo:para==='processo'&&f.elements.as_processos?f.elements.as_processos.value:'',obra:para==='obra'&&f.elements.as_obras?f.elements.as_obras.value:'',tipoProc:f.elements.as_dproc?f.elements.as_dproc.value:''};}
+ function ligarEscolha(f,aoMudar){const cx=f.querySelector('[data-as=esc]');if(!cx)return;const m=()=>{const k=lerPara(f);cx.querySelector('[data-as=campos]').style.display=k==='imovel'?'':'none';verVal(f);const r=cx.querySelector('[data-as=refs]');if(r){r.style.display=['processo','obra'].includes(k)?'':'none';cx.querySelector('[data-as=processos]').style.display=k==='processo'?'':'none';cx.querySelector('[data-as=obras]').style.display=k==='obra'?'':'none';}};
+  cx.addEventListener('change',e=>{cx.querySelector('.chips').classList.remove('duvida');if(e.target.name==='as_para')cx.dataset.manual='1';m();if(aoMudar)aoMudar(e.target.name||e.target.dataset.as);});m();}
+ /* o que falta, ou '' */
+ const falta=e=>!e.para?'Diga de que é este documento: de um imóvel, de um processo, de uma obra ou de nenhum destes.':e.para==='imovel'&&!e.imovel?'Escolha o imóvel.':'';
+ /* ---------- C) carregar um documento que não é para lançar nas contas (todas as aplicações menos o Arquivo Digital) ----------
+    G = {lerTexto(ficheiro), guardar(nome, ficheiro, ficha), fichaEm(nome, ficha), impede(ficheiro, nome), preparar(), app}
+    O ficheiro entra intacto na _DIGITALIZAR AQUI com a ficha validada ao lado; quem lhe dá nome, guarda o original e arquiva a cópia é o Arquivo Digital. */
+ let G=null;
+ /* nas páginas do Património Imobiliário (01g_imoveis_comum.js) aparece o botão de carregar; na Gestão Financeira essas páginas não existem */
+ function ligarApp(o){G=o;if(typeof IMOV==='undefined')return;const bt=(f,id)=>f.replace('</h1>',`</h1><div class="acoes" style="margin:0 0 12px"><button class="btn" onclick="ASDOC.carregar(${id})">Carregar documento${id?' deste imóvel':''}</button></div>`);const l=IMOV.vLista,f=IMOV.vFicha;IMOV.vLista=()=>ativos().length?bt(l(),''):l();IMOV.vFicha=()=>{const i=imovel(state.viatId);return i&&i.ativo!==false?bt(f(),'state.viatId'):f();};}
+ function carregar(id){const i=document.createElement('input');i.type='file';i.accept='image/*,.pdf';i.onchange=()=>{const f=i.files[0];if(f)tratar(f,{id});};i.click();}
+ const pareceConta=t=>/\bfatura\b|\bfactura\b|valor a pagar|total a pagar|referencia multibanco|nota de cobranca|documento de cobranca/.test(min(t));
+ /* f = ficheiro; o.entrada = nome, se já está na _DIGITALIZAR AQUI (aí escreve-se só a ficha) */
+ async function tratar(f,o){o=o||{};const nomeF=o.entrada||f.name;fecharModal();document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><div class="modal" role="dialog" aria-modal="true"><h2>A ler o documento…</h2><p class="sub" style="overflow-wrap:anywhere">${esc(nomeF)}</p></div></div>`);
+  let texto='',erro='';try{if(G.preparar)await G.preparar();const m=await G.impede(f,o.entrada||'');if(m){fecharModal();alert(m);return;}}catch(e){fecharModal();alert(e.message);return;}
+  try{texto=await G.lerTexto(f)||'';}catch(e){console.warn('leitura:',e);erro=e.message;}
+  if(!document.getElementById('ov'))return;/* fechou entretanto */
+  const x=o.sabido||{},p=propor({texto,nome:nomeF,entidade:x.entidade,nif:x.nif,descricao:x.descricao,processo:x.processo,obra:x.obra}),t=min(texto);if(o.id&&imovel(o.id)&&p.para!=='processo'&&p.para!=='obra'&&!(p.imovel&&p.imovel.ids.length)){p.para='imovel';p.porque='carregado na ficha dele';p.duvida='';p.imovel={ids:[o.id],tipo:tipoDoc(texto,nomeF),validoAte:validade(texto,tipoDoc(texto,nomeF))};}
+  const cab=t.slice(0,800)+' '+min(nomeF),tp=/oficio|notifica|alvara|comunicacao previa/.test(cab)?'Documento da câmara':/parecer/.test(cab)?'Correspondência':/contrato de (empreitada|prestacao)|\badenda\b/.test(cab)?'Contrato':tipoDoc(texto,nomeF)?'Documento do cliente':'Outro';
+  const data=x.data||dataDoc(texto)||dataApos(t,'\\bdata\\b')||'';
+  fecharModal();document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><form class="modal" id="mform" autocomplete="off" style="width:760px"><h2>Arquivar documento</h2><p class="sub" style="overflow-wrap:anywhere;margin-top:0">${esc(nomeF)} <a id="asVer">ver o documento</a></p>
+   ${erro||texto.replace(/\s/g,'').length<20?`<div class="aviso">Não consegui ler o documento${erro?' ('+esc(erro)+')':''}. Escolha à mão.</div>`:''}${pareceConta(texto)?'<div class="aviso">Parece uma fatura ou um documento para pagar. Se for, feche e lance-o como despesa: lá também se escolhe o imóvel. Por aqui não entra nas contas.</div>':''}
+   <div class="campos">${escolha(p,{ref:1,tipoProc:tp})}
+   <label class="campo"><span>Data do documento *</span><input type="date" name="data" required value="${esc(data)}"></label><label class="campo"><span>De quem vem (opcional)</span><input name="entidade" value="${esc(x.entidade||'')}"></label><label class="campo larg" style="grid-column:1/-1"><span>Descrição curta (opcional, entra no nome)</span><input name="descricao" value="${esc(x.descricao||'')}"></label>
+   <div id="asOnde" class="aviso" role="status" style="grid-column:1/-1;margin:0;overflow-wrap:anywhere"></div></div>
+   <div class="mbtns"><span style="flex:1"></span><button type="button" class="btn sec" id="mCancel">Cancelar</button><button type="submit" class="btn" id="mOk">Confirmar e arquivar</button></div></form></div>`);
+  const m=document.getElementById('mform'),el=k=>m.elements[k];document.getElementById('mCancel').onclick=fecharModal;document.getElementById('asVer').onclick=()=>FICH.abrir(f,nomeF,{});
+  const onde=()=>{const e=lerEscolha(m),v={data:el('data').value,descricao:el('descricao').value.trim()};const d=document.getElementById('asOnde');d.innerHTML=e.para==='imovel'?(e.imovel&&el('as_tipo').value?'Vai ficar em <b>'+esc(pasta(e.imovel).replace(/\//g,'\\'))+'</b>, com o nome <b>'+esc(nome(e.imovel,v))+'</b>, e na ficha do imóvel.':'Escolha o imóvel e o tipo de documento para ver a pasta.'):e.para==='processo'?(e.processo?'Vai ficar na pasta do processo <b>'+esc(e.processo)+'</b>.':'Escolha o processo.'):e.para==='obra'?(e.obra?'Vai ficar na pasta da obra <b>'+esc(e.obra)+'</b>.':'Escolha a obra.'):e.para==='nenhum'?'Fica na entrada, para o Arquivo Digital perguntar onde se arquiva.':'Escolha de que é o documento.';};
+  ligarEscolha(m);m.addEventListener('change',onde);m.addEventListener('input',onde);onde();
+  m.onsubmit=async ev=>{ev.preventDefault();const e=lerEscolha(m),b=document.getElementById('mOk');const mal=falta(e)||(e.para==='imovel'&&!el('as_tipo').value?'Diga que documento do imóvel é.':e.para==='processo'&&!e.processo?'Escolha o processo.':e.para==='obra'&&!e.obra?'Escolha a obra.':'');if(mal){alert(mal);return;}
+   b.disabled=true;b.textContent='A guardar…';const v={data:el('data').value,entidade:el('entidade').value.trim(),descricao:el('descricao').value.trim()},ag=new Date().toISOString(),n=e.para==='nenhum';
+   const ficha=n?null:{origem:'tratado',versao:1,validado:true,validadoEm:ag,validadoNa:G.app,associado:true,copiaExistente:'',empresa:e.para==='imovel'?empresa(e.imovel)||'PESSOAL':e.para==='processo'?'PROCESSO K':'MODIFICA',tipo:e.para==='imovel'?'Documento de imóvel':e.tipoProc,...v,numero:'',processo:e.processo,obra:e.obra,...(e.imovel?{imovel:e.imovel}:{}),identificadoPor:G.app,identificadoEm:ag};
+   try{if(o.entrada){if(ficha){const k=await G.impede(f,o.entrada);if(k)throw new Error(k);await G.fichaEm(o.entrada,ficha);}}
+    else{const h=new Date().toTimeString().slice(0,8).replace(/:/g,''),ext=(/\.([a-z0-9]{2,5})$/i.exec(f.name)||[,/pdf/.test(f.type)?'pdf':'jpg'])[1].toLowerCase();await G.guardar(pastaSegura(hoje()+' '+h+' - '+(v.descricao||(e.imovel?e.imovel.tipo:e.processo||e.obra||f.name.replace(/\.[^.]+$/,'')))).slice(0,120)+'.'+ext,f,ficha);}
+    fecharModal();render();aviso(n?'Guardado na entrada. Falta dizer no Arquivo Digital onde se arquiva.':'Confirmado: '+esc(e.imovel?frase(e.imovel):e.processo||e.obra)+'. O Arquivo Digital arquiva-o sozinho quando abrir.',12000);}
+   catch(err){console.error(err);alert('Não foi possível guardar: '+err.message);b.disabled=false;b.textContent='Confirmar e arquivar';}};}
+ /* despesas: propõe o imóvel pelo texto do ficheiro escolhido no formulário (a leitura não prende o formulário) */
+ async function lerNoForm(f,file){if(!G||!file||!f.elements.as_im||f.elements.as_im.dataset.manual)return;try{const t=await G.lerTexto(file);if(f.isConnected&&t){const p=proporImovel({texto:t,nome:file.name});if(p&&p.ids.length)encher(f,p);}}catch(e){console.warn('leitura:',e);}}
+ return{lerNoForm,TIPOS,COM_VALIDADE,dataDoc,RAIZ_IM,usar,imovel,ativos,ids,nomes,tipoDoc,propor,proporImovel,campo,limpo,semCopia,daficha,pasta,pastaImovel,empresa,nome,frase,textoProp,caixa,lerCaixa,ligarCaixa,encher,daEscolha,escolha,lerEscolha,ligarEscolha,falta,ligarApp,carregar,tratar,podeCarregar:()=>!!G};})();
 
 /* =========================================================
    MÓDULO: Pastas normalizadas das obras (OneDrive)
@@ -1866,7 +2072,7 @@ function vEntrada(){if(Date.now()-ARQ.tentadoEm>120000&&!vEntrada._lendo){vEntra
  const p=pendentes().filter(i=>eDespesa(i.tipo)&&!procurarNoArquivo([i.hashFich,i.hash],i.ficheiro));const ad=arquivadasPorLancar();const feitos=FILA.itens.filter(i=>i.estado!=='pendente').slice(-15).reverse();
  const espera=DB.obras.reduce((s,o)=>s+o.docs.filter(d=>/^ent:/.test(d.ficheiro||'')).length,0);
  return`<h1>Caixa de entrada <span class="sub">(${ad.length+p.length} despesa(s) por lançar)</span></h1>
- <div class="card"><div class="card-h"><p class="sub" style="margin:0">Digitalize ou fotografe para <b>PK_MODIFICA\\_DIGITALIZAR AQUI</b>. Quem dá nome e arquiva os documentos é o <b>Arquivo Digital</b>; aqui lança cada despesa na obra, ligada ao documento. Os ficheiros não saem da entrada por esta aplicação.</p><button class="btn sec" onclick="recarregarEntrada()">Atualizar</button></div>${ARQ.erro?`<p class="sub">${esc(ARQ.erro)} ${NUVEM?'':'Ligue a pasta em <a onclick="ir(\'config\')">Configurações</a>.'}</p>`:''}${espera?`<p class="sub">${espera} despesa(s) lançada(s) aguardam que o Arquivo Digital arquive o documento; a ligação faz-se sozinha.</p>`:''}</div>
+ <div class="card"><div class="card-h"><p class="sub" style="margin:0">Digitalize ou fotografe para <b>PK_MODIFICA\\_DIGITALIZAR AQUI</b>. Quem dá nome e arquiva os documentos é o <b>Arquivo Digital</b>; aqui lança cada despesa na obra, ligada ao documento. Os ficheiros não saem da entrada por esta aplicação.</p><button class="btn" onclick="ASDOC.carregar()">Carregar documento</button><button class="btn sec" onclick="recarregarEntrada()">Atualizar</button></div>${ARQ.erro?`<p class="sub">${esc(ARQ.erro)} ${NUVEM?'':'Ligue a pasta em <a onclick="ir(\'config\')">Configurações</a>.'}</p>`:''}${espera?`<p class="sub">${espera} despesa(s) lançada(s) aguardam que o Arquivo Digital arquive o documento; a ligação faz-se sozinha.</p>`:''}</div>
  ${ad.length?`<h2>Arquivadas no Arquivo Digital, por lançar</h2>${ad.map(cartaoArquivada).join('')}`:''}
  ${p.length?`<h2>Na entrada, ainda por arquivar</h2>${p.map(cartaoEntrada).join('')}`:''}
  ${!ad.length&&!p.length?'<div class="card">'+vazio('Nada por lançar.')+'</div>':''}
@@ -1875,7 +2081,7 @@ async function recarregarEntrada(){if(entradaHandle){await lerFila(true);await e
 function cartaoEntrada(i){const desp=eDespesa(i.tipo);const conf={alta:'b-Adjudicada',média:'b-Suspensa',baixa:'b-Cancelada'}[i.confianca]||'';
  return`<div class="card" id="ent-${i.id}"><div class="card-h"><div><h2 style="margin:0">${esc(i.tipo||'Tipo por identificar')} <span class="badge ${conf}">${esc(i.confianca||'?')}</span></h2>
  <div class="sub"><a onclick="verEntrada('${i.id}')">${esc(i.ficheiro)}</a> · recebido ${esc((i.recebidoEm||'').replace('T',' ').slice(0,16))}</div></div>
- <div class="acoes">${desp?`<button class="btn" onclick="formDespesa('${i.id}')">Lançar despesa</button>`:''}<button class="btn sec" onclick="ignorarEntrada('${i.id}')">Não é de obra</button>${ELIM.link({entrada:i.ficheiro,hash:i.hashFich||i.hash||'',tipo:i.tipo||'',entidade:i.fornecedor||'',numero:i.numero||'',data:i.data||'',total:i.total},'Eliminar documento','btn sec neg')}</div></div>
+ <div class="acoes">${desp?`<button class="btn" onclick="formDespesa('${i.id}')">Lançar despesa</button>`:''}<button class="btn sec" onclick="ignorarEntrada('${i.id}')">Não é de obra</button><button class="btn sec" onclick="associarEntrada('${i.id}')">É só para arquivar</button>${ELIM.link({entrada:i.ficheiro,hash:i.hashFich||i.hash||'',tipo:i.tipo||'',entidade:i.fornecedor||'',numero:i.numero||'',data:i.data||'',total:i.total},'Eliminar documento','btn sec neg')}</div></div>
  <p class="sub">Pode lançar já: o ficheiro fica na entrada para o Arquivo Digital o arquivar, e a despesa liga-se sozinha ao documento arquivado.</p>
  ${i.pergunta?`<div class="aviso"><b>Dúvida do Claude:</b> ${esc(i.pergunta)}</div>`:''}
  <p>${esc(i.resumo||'')}</p>
@@ -1967,7 +2173,7 @@ async function lancarDespesa(i,dados,c,opc){const imp=await impedeLancar(i);if(i
   /* v8.40: dividido pelas duas empresas. As percentagens passam a ser da fatura toda e a última parte leva o que falta */
   if(opc.destGeral==='emps'){const L=(opc.divEmps||[]).map(a=>({k:a.k,pct:Math.round(a.pct*pct*100)/1e4,valor:a.valor}));if(L.length){const u=L[L.length-1],o=L.slice(0,-1);u.pct=Math.round((pct-o.reduce((t,a)=>t+a.pct,0))*1e4)/1e4;u.valor=r2(v-o.reduce((t,a)=>t+a.valor,0));despesa.foraObra=L.map(DESP.paraFora);}}
   else despesa.foraObra=[{k:opc.destGeral,pct,valor:v}];}}
- const pg=dados.pagamento||null;const extraPag=pg?{pagamento:pg,pago:pg.estado==='pago',...(dados.dataVencimento?{dataVencimento:dados.dataVencimento}:{})}:{};if(despesa&&(despesa.tipo||despesa.viatura))extraPag.despesa={tipo:despesa.tipo,conta:despesa.conta,viatura:despesa.viatura};
+ const pg=dados.pagamento||null;const extraPag=pg?{pagamento:pg,pago:pg.estado==='pago',...(dados.dataVencimento?{dataVencimento:dados.dataVencimento}:{})}:{};if(despesa&&(despesa.tipo||despesa.viatura||despesa.imovel))extraPag.despesa={tipo:despesa.tipo,conta:despesa.conta,viatura:despesa.viatura,...(despesa.imovel?{imovel:despesa.imovel}:{})};
  /* v8.37: o que não é de obra não fica aqui. Segue na ficha do documento (foraObra) para o Arquivo Digital e a Gestão Financeira */
  if(!opc.semObra){principal=obraPorId(c.linhas[0].obraId);docId=uid();principal.docs.push({...meta,id:docId,tipo:'Fatura'});}
  for(const l of opc.semObra?[]:c.linhas){const parcial=l.modo!=='total'||c.linhas.length>1;const cu={id:uid(),obraId:l.obraId,data:dados.data,categoria:l.categoria,descricao:desc+(parcial?` (parte: ${l.modo==='pct'?fmtN(num(l.valor),0)+'%':fmtE(l.semIva)+' s/IVA'})`:'')+(opc.custoComIva?' — c/ IVA não dedutível':''),
@@ -1998,7 +2204,7 @@ function htmlDespCusto(c){if(c&&(c.pontoId||c.maquina||['registo de ponto','dias
  if(!VIATURAS_GF.length)lerContasGF();return DESP.html(DESP.plano(c&&c.despesa));}
 function ligarDespCusto(f,total){if(!f.elements.d_tipo)return;DESP.ligar(f,{docs:docsHabMod,total});
  f.elements.d_tipo.addEventListener('change',()=>{const k=catDeDespesa(f.elements.d_tipo.value);if(k)f.elements.categoria.value=k;});}
-function guardarDespCusto(f,c){if(!f||!f.elements.d_tipo)return;const d=DESP.ler(f);if(d)c.despesa={tipo:d.tipo,conta:d.conta,viatura:d.viatura};else delete c.despesa;}
+function guardarDespCusto(f,c){if(!f||!f.elements.d_tipo)return;const d=DESP.ler(f);if(d)c.despesa={tipo:d.tipo,conta:d.conta,viatura:d.viatura,...(d.imovel?{imovel:d.imovel}:{})};else delete c.despesa;}
 const divHabMod=(ent,nif)=>DESP.divHabitual((typeof ARQ!=='undefined'&&ARQ.documentos)||[],ent,nif);
 function catDeDespesa(k){const t=DESP.tipo(k);if(!t)return'';const C=DB.config.categorias;const quer=t.viat==='combustivel'||t.viat==='carregamento'?'Combustíveis':k==='portagens'||k==='deslocacoes'?'Deslocações':k==='transporte'?'Transportes':DESP.ehSub(k)?'Subempreitadas':['materiais','materiaprima','mercadorias'].includes(k)?'Materiais':
   t.viat||['ferramentas','equipamento','rendas'].includes(k)?'Equipamentos e logística':['taxas','notariado','especializados','honorarios','escritorio'].includes(k)?'Custos administrativos da obra':'Outros';return C.includes(quer)?quer:'';}
@@ -3813,7 +4019,7 @@ function lancarDoArquivo(){const reg=DB.config.arqAuto||(DB.config.arqAuto={}),i
   reg[a.id]=chave;n++;const total=num(a.total),iva=num(a.iva);let base=num(a.base);if(!(base>0))base=r2(total-iva);const nc=a.tipo==='Nota de crédito'?-1:1;const cat=catDeDespesa((a.despesa||{}).tipo)||DB.config.categorias[DB.config.categorias.length-1];
   const nome=nomeDeCaminho(a.caminho);const desc=a.descricao||[(DESP.tipo((a.despesa||{}).tipo)||{}).nome||a.tipo,a.entidade].filter(Boolean).join(' — ');
   for(const x of af){const o=obraPorCodigo(x.ref),pct=num(x.pct)||100,docId=uid();const cu={id:uid(),obraId:o.id,data:a.data||hoje(),categoria:cat,descricao:desc+(pct<99.99?' (parte: '+DESP.fmtPct(pct)+')':''),fornecedor:a.entidade||'',nif:a.nif||'',entidadeId:(entPorNomeOuNif(a.entidade,a.nif)||{}).id,documento:a.numero||'',valor:r2(nc*base*pct/100),iva:base>0?Math.round((total/base-1)*100):0,anexoId:docId,origem:'arquivo automático',arquivoId:a.id,entradaFicheiro:'',entradaHash:'',
-    ...(a.pagamento?{pagamento:a.pagamento,pago:a.pagamento.estado==='pago'}:{}),despesa:a.despesa?{tipo:a.despesa.tipo||'',conta:a.despesa.conta||'',viatura:a.despesa.viatura||null}:null};
+    ...(a.pagamento?{pagamento:a.pagamento,pago:a.pagamento.estado==='pago'}:{}),despesa:a.despesa?{tipo:a.despesa.tipo||'',conta:a.despesa.conta||'',viatura:a.despesa.viatura||null,...(a.despesa.imovel?{imovel:a.despesa.imovel}:{})}:null};
    DB.custos.push(cu);o.docs.push({id:docId,nome,ficheiro:'ag:'+a.id,hash:a.hash||'',tamanho:null,mime:'',data:hoje(),entradaNome:a.ficheiroOriginal||'',categoria:cat,tipo:'Fatura',custoId:cu.id});}}
  return n;}
 /* abrir o ficheiro de um anexo 'ag:' ou 'ent:' */
@@ -4055,7 +4261,7 @@ const CONTAS_BASE=[{id:'caixa-m',nome:'Caixa MODIFICA',titular:'MODIFICA',tipo:'
 let CONTAS_GF=null,VIATURAS_GF=[];
 const contasPag=()=>CONTAS_GF||CONTAS_BASE;
 async function lerContasGF(){try{const r=await arquivoDir(false);if(!r)return;const j=JSON.parse(await(await lerBlobDe(r,FIN_PARTILHADO)).text());
- const l=[...(j.contas||[]),...(j.contasPessoais||[]).filter(p=>!(j.contas||[]).some(c=>c.id===p.id)).map(p=>({...p,titular:'PESSOAL',nome:p.nome+' · Pessoal'}))].filter(c=>c&&c.id&&c.ativa!==false);if(l.length)CONTAS_GF=l;VIATURAS_GF=j.viaturas||[];const mudou=guardarGF(j);if(FASE.receber(j.faseTeste)||mudou){persistir();if(!document.getElementById('ov'))render();}}catch(e){}}
+ const l=[...(j.contas||[]),...(j.contasPessoais||[]).filter(p=>!(j.contas||[]).some(c=>c.id===p.id)).map(p=>({...p,titular:'PESSOAL',nome:p.nome+' · Pessoal'}))].filter(c=>c&&c.id&&c.ativa!==false);if(l.length)CONTAS_GF=l;VIATURAS_GF=j.viaturas||[];if(Array.isArray(j.imoveis)){IMOVEIS.L=j.imoveis;IMOVEIS.lido=Date.now();IMOVEIS.erro='';}const mudou=guardarGF(j);if(FASE.receber(j.faseTeste)||mudou){persistir();if(!document.getElementById('ov'))render();}}catch(e){}}
 /* v8.37: o que a Gestão Financeira diz das obras. Um campo que não venha mantém o último valor conhecido */
 function guardarGF(j){let m=false;const poe=(k,v)=>{if(v!==undefined&&JSON.stringify(v)!==JSON.stringify(DB.config[k])){DB.config[k]=v;m=true;return true;}};
  poe('recebidosGF',j.recebidos&&j.recebidos.filter(x=>x.empresa==='MODIFICA'||x.empresa==='PESSOAL'));poe('adiantamentosGF',j.adiantamentos&&j.adiantamentos.filter(a=>/^OM/i.test(a.ref||'')));poe('encargosGF',j.encargosMes);poe('tiposDespesaGF',j.tiposDespesa);
@@ -4675,6 +4881,23 @@ const IMOVEIS=imoveisConsulta({titular:'MODIFICA',chave:'mo-imoveis',meus:'Da MO
  ler:async pedir=>{const r=await arquivoDir(pedir);return r?JSON.parse(await(await lerBlobDe(r,FIN_PARTILHADO)).text()):null;},
  abrir:async(cam,nome)=>{const b=await lerCaminhoOneDrive(cam);await abrirDocumento({nome,ficheiro:'blob'},b);},
  imprimir:(t,h)=>CCL.imprimir(`<h1>${esc(t)}</h1><p class="sub">${fmtData(hoje())}</p>`+h,t)});
+
+/* =========================================================
+   Documentos de imóveis, processos e obras na Gestão de Obras (pedido do Ricardo a 02/01/2027).
+   Ao carregar um documento a aplicação lê-o, propõe de que é e só segue depois de ele confirmar (01h_ligacao_comum.js, igual nas quatro).
+   O ficheiro entra intacto na _DIGITALIZAR AQUI com a ficha validada ao lado; quem arquiva a cópia no sítio certo é o Arquivo Digital.
+   Numa despesa, o imóvel é só uma ligação (custos[].despesa.imovel): não muda o custo nem a obra.
+   ========================================================= */
+ASDOC.usar({imoveis:()=>IMOVEIS.L,historico:()=>docsHabMod(),
+ processos:()=>PKP.l.map(p=>({ref:p.numero,nome:p.designacao||'',morada:p.local||'',procCamara:p.procCamara||'',cliente:(p.cliente||{}).nome||''})),
+ obras:()=>DB?DB.obras.filter(o=>o.codigo&&o.estado!=='Cancelada').map(o=>({ref:o.codigo,nome:o.nome||'',morada:o.morada||'',cliente:o.cliente||''})):[]});
+ASDOC.ligarApp({app:'modifica',
+ lerTexto:async f=>{if(/\.txt$/i.test(f.name||''))return await f.text();if(/pdf/.test(f.type)||/\.pdf$/i.test(f.name||'')){const p=await lerPDFDespesa(f);return p.canvas?await ocrImagem(p.canvas):p.texto;}return await ocrImagem(f);},
+ preparar:async()=>{if(!entradaHandle||!await permissao(entradaHandle,true))throw new Error('Ligue primeiro a pasta _DIGITALIZAR AQUI, na Caixa de entrada: é por lá que o documento chega ao Arquivo Digital.');await Promise.all([IMOVEIS.lido?0:IMOVEIS.ler(true),lerProcessosPK()]);},
+ impede:async(f,nome)=>{if(nome){const m=await impedeLancar({ficheiro:nome});if(m)return m;}await lerIndiceArquivo(true);const h=await impressao(f),d=h&&procurarNoArquivo([h]);return d?'Este ficheiro já está no Arquivo Digital ('+d.id+', '+nomeDeCaminho(d.caminho)+'). Se for preciso, corrija lá o imóvel, o processo ou a obra.':'';},
+ guardar:async(nome,f,ficha)=>{const r=await permissao(entradaHandle,true);if(!r)throw new Error('Sem acesso à pasta das digitalizações.');const n=await nomeLivre(r,nome);await escrever(r,n,f);if(ficha)await escrever(r,n+'.json',new Blob([JSON.stringify(ficha,null,1)],{type:'application/json'}));},
+ fichaEm:async(nome,ficha)=>{const r=await permissao(entradaHandle,true);if(!r)throw new Error('Sem acesso à pasta das digitalizações.');await escrever(r,nome+'.json',new Blob([JSON.stringify(ficha,null,1)],{type:'application/json'}));const i=FILA.itens.find(x=>x.ficheiro===nome);if(i){Object.assign(i,{estado:'identificado',lancadoPor:'aplicação',lancadoEm:new Date().toISOString(),destinoFinal:ficha.empresa});try{await gravarFila();}catch(e){console.warn(e);}}}});
+async function associarEntrada(id){const i=FILA.itens.find(x=>x.id===id);try{const b=await(await ficheiroEntrada(i.ficheiro)).getFile();await ASDOC.tratar(new File([b],i.ficheiro,{type:b.type||(/\.pdf$/i.test(i.ficheiro)?'application/pdf':'image/jpeg')}),{entrada:i.ficheiro,sabido:{entidade:i.fornecedor||'',nif:i.nifFornecedor||'',descricao:'',data:i.data||'',...(/^PK/i.test(i.obraSugerida||'')?{processo:i.obraSugerida}:/^OM/i.test(i.obraSugerida||'')?{obra:i.obraSugerida}:{})}});}catch(e){alert(e.message);}}
 
 /* =========================================================
    Leitor de QR Code e código de barras — MÓDULO COMUM às 4 aplicações.
