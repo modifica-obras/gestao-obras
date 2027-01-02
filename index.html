@@ -215,7 +215,7 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
 </script>
 <script>
 'use strict';
-const VERSAO_APP='8.43';
+const VERSAO_APP='8.44';
 /* cores: despesa com documento (fatura) a vermelho; mão de obra e valores sem documento ficam sem cor */
 const corCusto=c=>c.pontoId||c.origem==='registo de ponto'||c.semDocumento?'':'fat';
 /* =========================================================
@@ -548,7 +548,7 @@ function vConfig(){const c=DB.config;
  <p style="display:flex;gap:8px;flex-wrap:wrap">${'showDirectoryPicker'in window?`<button class="btn sec" onclick="escolherPasta()">${modo==='pasta'?'Mudar de pasta':'Passar a guardar numa pasta'}</button>`:''}<button class="btn sec" onclick="copiaSeguranca()">Descarregar cópia de segurança</button><button class="btn sec" onclick="document.getElementById('imp').click()">Restaurar cópia…</button><input type="file" id="imp" accept=".json" hidden onchange="restaurar(this.files[0])"></p>
  <p class="sub">A cópia de segurança contém todos os registos, mas não os ficheiros anexos.</p></div>
  <div class="card"><h2>Exportar para Excel</h2><p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" onclick="exportarObras()">Resumo das obras</button><button class="btn sec" onclick="exportarCustos(DB.custos,'custos_todos')">Todos os custos</button></p></div>
- ${cartaoConfigPastas()}${cartaoConfigOrc()}${cartaoConfigEntrada()}${cartaoConfigArquivo()}${cartaoConfigXD()}${cartaoConfigND()}${cartaoConfigMod()}${cartaoConfigRic()}${NUVEM&&NUV.msal?`<div class="card"><h2>Sessão</h2><p>Ligado como <b>${esc((NUV.conta&&NUV.conta.username)||'')}</b>.</p><p><button class="btn sec" onclick="sairNuvem()">Sair (terminar sessão neste aparelho)</button></p></div>`:''}<div class="card ajuda"><h2>Como funciona</h2><p><b>1.</b> Crie a obra com o valor adjudicado e associe a pasta do projeto.</p><p><b>2.</b> No separador Orçamento, indique o custo previsto por categoria.</p><p><b>3.</b> Lance os custos à medida que chegam as faturas e as horas.</p><p><b>4.</b> Registe os autos e as notas de débito no separador Faturação da obra.</p><p><b>5.</b> O que é da empresa (custos gerais, contas de clientes, recebimentos, vencimentos) trata-se na Gestão Financeira.</p></div></div></div>`;}
+ ${DESP.cartaoTipos()}${cartaoConfigPastas()}${cartaoConfigOrc()}${cartaoConfigEntrada()}${cartaoConfigArquivo()}${cartaoConfigXD()}${cartaoConfigND()}${cartaoConfigMod()}${cartaoConfigRic()}${NUVEM&&NUV.msal?`<div class="card"><h2>Sessão</h2><p>Ligado como <b>${esc((NUV.conta&&NUV.conta.username)||'')}</b>.</p><p><button class="btn sec" onclick="sairNuvem()">Sair (terminar sessão neste aparelho)</button></p></div>`:''}<div class="card ajuda"><h2>Como funciona</h2><p><b>1.</b> Crie a obra com o valor adjudicado e associe a pasta do projeto.</p><p><b>2.</b> No separador Orçamento, indique o custo previsto por categoria.</p><p><b>3.</b> Lance os custos à medida que chegam as faturas e as horas.</p><p><b>4.</b> Registe os autos e as notas de débito no separador Faturação da obra.</p><p><b>5.</b> O que é da empresa (custos gerais, contas de clientes, recebimentos, vencimentos) trata-se na Gestão Financeira.</p></div></div></div>`;}
 function guardarConfig(){const lin=id=>document.getElementById(id).value.split('\n').map(s=>s.trim()).filter(Boolean);const cat=lin('cfCat');if(!cat.length){alert('Indique pelo menos uma categoria.');return;}
  DB.config.empresa=document.getElementById('cfEmp').value.trim();const pad=document.getElementById('cfPad').value.trim();if(!/\{n+\}/.test(pad)){alert('O modelo do código tem de ter {n} (o número sequencial).');return;}DB.config.padraoCodigo=pad;DB.config.numeracaoAnual=document.getElementById('cfAnual').value;DB.config.categorias=cat;DB.config.baseRateio=document.getElementById('cfBase').value;persistir();render();}
 function copiaSeguranca(){baixar('gestao-obras_copia_'+hoje()+'.json',new Blob([JSON.stringify(DB,null,1)],{type:'application/json'}));}
@@ -604,10 +604,15 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')fecharModal();});
      emp é opcional (31/12/2026): a empresa a quem pertence essa parte do custo. Sem emp, é a empresa da fatura.
      Serve para dividir uma fatura comum (luz, água, telefone…) pelas duas empresas: a fatura e o pagamento
      continuam a ser um só, na empresa que a recebeu; só o custo se divide. As partes somam sempre o total.
+   - Classificações criadas e nomes mudados pelo Ricardo (01/01/2027): tiposDespesa[], uma só lista nas quatro.
+     { k, nome, nomeEm?, novo?, conta?, contaNome?, contaEm? }   k nunca muda: é ele que fica em despesa.tipo; o nome é só para mostrar.
+     Mestra: Gestão Financeira (DB.config.tiposDespesa → financeiro_partilhado.json › tiposDespesa[]). Cada uma das outras guarda o que
+     lá se criou ou mudou na sua própria DB.config.tiposDespesa; a Gestão Financeira lê-as e junta (vale a mudança mais recente de cada campo).
+     conta '' = conta do SNC por definir: não trava o lançamento.
    ========================================================= */
 const DESP=(()=>{
  /* [chave, nome, conta SNC, nome da conta, classificação na Gestão Financeira, categoria de viatura] */
- const TIPOS=[
+ const BASE=[
   ['combustivel','Combustível','6242','Combustíveis','Combustíveis','combustivel'],
   ['carregamento','Carregamento elétrico da viatura','6241','Eletricidade','Combustíveis','carregamento'],
   ['revisao','Viatura: revisão','6226','Conservação e reparação','Viaturas (manutenção e seguros)','revisao'],
@@ -652,6 +657,57 @@ const DESP=(()=>{
   ['banco','Comissões e serviços bancários','6268','Outros serviços','Serviços bancários',''],
   ['outros','Outros serviços','6268','Outros serviços','Outras despesas','']
  ].map(([k,nome,conta,contaNome,cat,viat])=>({k,nome,conta,contaNome,cat,viat}));
+ /* ---------- lista única: a de origem, mais as criadas e os nomes mudados ---------- */
+ const POR_DEFINIR='conta por definir';
+ let TIPOS=BASE,TP={fontes:()=>[],minhas:()=>null,gravar:()=>{}},_ch='';
+ const juntaTp=(a,b)=>{const o={...a,...b};const m=(em,...cs)=>{const x=String(a[em]||'')>=String(b[em]||'')?a:b;for(const c of[em,...cs])if(x[c]===undefined)delete o[c];else o[c]=x[c];};m('nomeEm','nome');m('contaEm','conta','contaNome');if(a.novo||b.novo)o.novo=true;return o;};
+ const validaTp=x=>x&&typeof x==='object'&&typeof x.k==='string'&&/^[a-z0-9-]{2,60}$/.test(x.k)&&(x.nome===undefined||typeof x.nome==='string');
+ const juntarTp=(...L)=>{const M=new Map();for(const l of L)for(const x of Array.isArray(l)?l:[])if(validaTp(x))M.set(x.k,M.has(x.k)?juntaTp(M.get(x.k),x):{...x});return[...M.values()];};
+ function sinc(){let L;try{L=TP.fontes()||[];}catch(e){return TIPOS;}const ch=JSON.stringify(L);if(ch===_ch)return TIPOS;_ch=ch;
+  const A=new Map(juntarTp(...L).map(x=>[x.k,x]));const B=BASE.map(t=>{const a=A.get(t.k);return a&&a.nome?{...t,nome:a.nome,original:t.nome}:t;});
+  const N=[...A.values()].filter(x=>x.novo&&x.nome&&!BASE.some(t=>t.k===x.k)).sort((a,b)=>a.nome.localeCompare(b.nome,'pt')).map(x=>{const c=x.conta?BASE.find(t=>t.conta===x.conta):null;return{k:x.k,nome:x.nome,conta:x.conta||'',contaNome:x.conta?x.contaNome||(c||{}).contaNome||'':'',cat:c?c.cat:'',viat:'',novo:true};});
+  const i=B.length-1;TIPOS=[...B.slice(0,i),...N,B[i]];return TIPOS;}/* "Outros" fica sempre no fim */
+ const txtConta=t=>t.conta?t.conta+' '+t.contaNome:POR_DEFINIR;
+ const contasSNC=()=>{const M=new Map();for(const t of BASE)if(!M.has(t.conta))M.set(t.conta,t.contaNome);return[...M].sort((a,b)=>a[0].localeCompare(b[0]));};
+ /* comparar nomes: sem maiúsculas, acentos nem pontuação */
+ const chNome=s=>n(s).replace(/[^a-z0-9]+/g,' ').trim(),chSing=s=>chNome(s).split(' ').map(w=>w.replace(/(oes|aes|aos)$/,'ao').replace(/ns$/,'m').replace(/ais$/,'al').replace(/eis$/,'el').replace(/([rz])es$/,'$1').replace(/s$/,'')).join(' ');
+ const parecido=(L,nome,menos)=>{const o=L.filter(x=>x.k!==menos);const a=o.find(x=>chNome(x.nome)===chNome(nome));if(a)return{...a,igual:true};return o.find(x=>chSing(x.nome)===chSing(nome))||null;};
+ function escreverTp(k,campos){const L=TP.minhas();if(!L)return false;const i=L.findIndex(x=>x.k===k);const base=juntarTp(...TP.fontes()).find(x=>x.k===k)||{k};const x={...base,...campos,k};if(i<0)L.push(x);else L[i]=x;_ch='';TP.gravar();return true;}
+ const agoraTp=()=>new Date().toISOString();
+ const regTipos={titulo:'tipo de despesa',contas:true,lista:()=>sinc(),
+  criar(nome,conta){const s='n-'+(chNome(nome).replace(/ /g,'-').slice(0,48).replace(/-$/,'')||'x');let k=s,i=2;while(sinc().some(t=>t.k===k))k=s+'-'+i++;/* mesmo nome em duas aplicações = mesma chave. Criar não tem data: um nome mudado ou uma conta escolhida noutra aplicação ganham sempre */
+   return escreverTp(k,{novo:true,nome,...(conta?{conta,contaNome:(contasSNC().find(c=>c[0]===conta)||['',''])[1],contaEm:agoraTp()}:{})})?k:'';},
+  mudar(k,nome,conta){const t=tipo(k);if(!t)return;const c={};if(nome!==t.nome){c.nome=nome;c.nomeEm=agoraTp();}if(t.novo&&conta!==undefined&&conta!==t.conta){c.conta=conta;c.contaNome=(contasSNC().find(x=>x[0]===conta)||['',''])[1];c.contaEm=agoraTp();}if(t.novo)c.novo=true;if(c.nome||c.contaEm)escreverTp(k,c);}};
+ /* caixa pequena dentro do próprio formulário (nunca uma janela por cima: perdia-se o que já estava escrito).
+    reg: {titulo, contas, lista(), criar(nome,conta)→k, mudar(k,nome,conta)}; k vazio = nova; feito(k) */
+ function caixaNome(cx,reg,k,feito){if(cx.firstChild&&cx.dataset.k===(k||'+')){cx.innerHTML='';return;}cx.dataset.k=k||'+';const t=k?reg.lista().find(x=>x.k===k):null;if(k&&!t)return;const comConta=reg.contas&&(!t||t.novo);
+  cx.innerHTML=`<div class="tp-cx" style="border:1px solid #d5d9e0;border-radius:8px;padding:10px;margin-top:6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input class="tp-n" maxlength="80" style="flex:1 1 200px;min-width:0" aria-label="${t?'Nome novo':'Nome da nova classificação'}" placeholder="${t?'Nome novo':'Nome da nova classificação'}" value="${esc(t?t.nome:'')}">${comConta?`<select class="tp-c" style="flex:1 1 200px;min-width:0;width:auto" aria-label="Conta do SNC"><option value="">Conta do SNC: por definir</option>${contasSNC().map(c=>op(c[0],c[0]+' '+c[1],t?t.conta:'')).join('')}</select>`:''}<button type="button" class="btn tp-ok">${t?'Mudar':'Criar'}</button><button type="button" class="btn sec tp-nao">Cancelar</button><small class="tp-av" style="flex:1 1 100%" role="status">${t?'O que já está lançado com esta classificação fica igual, só passa a mostrar o nome novo.':comConta?'A conta do SNC pode ficar por definir.':''}</small></div>`;
+  const q=s=>cx.querySelector(s),i=q('.tp-n'),av=q('.tp-av');let avisado='';
+  const grava=()=>{const nome=i.value.replace(/\s+/g,' ').trim();if(!chNome(nome)){av.textContent='Escreva o nome.';i.focus();return;}const conta=q('.tp-c')?q('.tp-c').value:undefined;
+   const p=parecido(reg.lista(),nome,k||'');
+   if(p&&p.igual){if(k){av.textContent='Já existe "'+p.nome+'". Escolha outro nome.';i.focus();return;}cx.innerHTML='';feito(p.k,'Já existia "'+p.nome+'": ficou escolhida essa.');return;}
+   if(p&&avisado!==nome){avisado=nome;av.textContent='Já existe "'+p.nome+'", muito parecida. Se quer mesmo esta, carregue outra vez em '+(t?'Mudar':'Criar')+'.';return;}
+   let r=k;if(k)reg.mudar(k,nome,conta);else r=reg.criar(nome,conta);if(!r){av.textContent='Não foi possível guardar.';return;}cx.innerHTML='';feito(r,k?'':'Classificação criada.');};
+  q('.tp-ok').onclick=grava;q('.tp-nao').onclick=()=>{cx.innerHTML='';};
+  cx.onkeydown=e=>{if(e.key==='Enter'&&e.target===i){e.preventDefault();e.stopPropagation();grava();}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cx.innerHTML='';}};
+  for(const ev of['input','change'])cx.addEventListener(ev,e=>e.stopPropagation());i.focus();i.select();}
+ /* "+ Nova classificação · mudar o nome" por baixo de uma lista de escolha; rot(x) = texto da opção */
+ function gerir(sel,reg,rot){if(!sel||sel.dataset.gerir)return;sel.dataset.gerir='1';const d=document.createElement('div');d.className='tp-lig';d.style.cssText='font-size:13px;font-weight:400';
+  d.innerHTML='<a class="tp-nova" role="button" tabindex="0" style="cursor:pointer">+ Nova classificação</a><span class="tp-sep" style="display:none"> · </span><a class="tp-mudar" role="button" tabindex="0" style="cursor:pointer;display:none">mudar o nome desta</a><div class="tp-onde"></div><small class="tp-dito" role="status"></small>';
+  (sel.closest('label')||sel).insertAdjacentElement(sel.closest('label')?'beforeend':'afterend',d);
+  const q=s=>d.querySelector(s),cx=q('.tp-onde');const ve=()=>{const s=reg.lista().some(x=>x.k===sel.value)?'':'none';q('.tp-mudar').style.display=s;q('.tp-sep').style.display=s;};
+  const feito=(k,dito)=>{const x=reg.lista().find(y=>y.k===k);let o=[...sel.options].find(y=>y.value===k);if(!o){o=new Option('',k);const u=sel.options[sel.options.length-1];sel.add(o,u&&u.value==='outros'?u:null);}o.textContent=rot(x);sel.value=k;q('.tp-dito').textContent=dito||'';sel.dispatchEvent(new Event('change',{bubbles:true}));ve();sel.focus();};
+  d.addEventListener('click',e=>{if(!e.target.closest('input,select,button'))e.preventDefault();/* dentro de <label>: não saltar para a lista */const a=e.target.closest('a');if(!a)return;q('.tp-dito').textContent='';caixaNome(cx,reg,a.classList.contains('tp-nova')?'':sel.value,feito);});
+  d.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.tagName==='A'){e.preventDefault();e.target.click();}});
+  sel.addEventListener('change',()=>{ve();if(cx.firstChild&&cx.dataset.k!=='+')cx.innerHTML='';});sel.addEventListener('focus',ve);setTimeout(ve,0);ve();}
+ /* lista para as Configurações. id: nome do cartão, para os cliques; tirar(k): opcional */
+ const CARTOES={};
+ function cartaoLista(id,reg,tit,nota,tirar){CARTOES[id]={reg,tirar};const L=reg.lista();const pd=reg.contas?L.filter(x=>!x.conta).length:0;
+  return`<div class="card" data-tpcart="${id}"><div class="card-h"><h2>${esc(tit)}</h2><a role="button" style="cursor:pointer" onclick="DESP.noCartao(this,'')">+ Nova classificação</a></div><p class="sub">${esc(nota)}${pd?` <b>${pd} com a conta do SNC por definir.</b>`:''}</p><div data-tponde></div>
+  <details ${CARTOES[id].aberto||pd?'open':''} ontoggle="DESP.abriu('${id}',this.open)"><summary style="cursor:pointer">Ver as ${L.length}</summary><div class="rolar"><table class="t"><tbody>${L.map(x=>`<tr data-k="${esc(x.k)}"><td>${esc(x.nome)}${x.original?`<span class="tb">antes: ${esc(x.original)}</span>`:''}<div data-tponde></div></td>${reg.contas?`<td>${x.conta?esc(txtConta(x)):'<span class="badge">'+POR_DEFINIR+'</span>'}</td>`:''}<td class="acao"><a role="button" style="cursor:pointer" onclick="DESP.noCartao(this,1)">${reg.contas&&x.novo?'mudar nome ou conta':'mudar o nome'}</a>${tirar?` · <a role="button" style="cursor:pointer" onclick="DESP.tirarDoCartao(this)">tirar da lista</a>`:''}</td></tr>`).join('')}</tbody></table></div></details></div>`;}
+ function noCartao(a,ed){const c=a.closest('[data-tpcart]'),x=CARTOES[c.dataset.tpcart],tr=a.closest('tr');caixaNome((ed?tr:c).querySelector('[data-tponde]'),x.reg,ed?tr.dataset.k:'',()=>{x.aberto=true;render();});}
+ function tirarDoCartao(a){const x=CARTOES[a.closest('[data-tpcart]').dataset.tpcart],k=a.closest('tr').dataset.k,y=x.reg.lista().find(z=>z.k===k);if(y&&confirm('Tirar "'+y.nome+'" da lista? Deixa de aparecer para escolher. O que já está lançado com ela não muda.')){x.tirar(k);x.aberto=true;render();}}
+ const cartaoTipos=()=>cartaoLista('tipos',regTipos,'Tipos de despesa','A lista é a mesma nas quatro aplicações. As contas do SNC são propostas: a Contabilidade tem a última palavra.');
  const CATS=[['combustivel','Combustível'],['carregamento','Carregamento elétrico'],['revisao','Revisão'],['reparacao','Reparação'],['pecas','Peças'],['maoobra','Mão de obra mecânica'],['pneus','Pneus'],['seguro','Seguro'],['iuc','IUC'],['inspecao','Inspeção obrigatória'],['portagens','Portagens e estacionamento'],['registo','Registo e documentos'],['lavagem','Lavagem'],['compra','Compra da viatura'],['outros','Outros']];
  const COMB=['combustivel','carregamento'];
  const ehSub=k=>['subcontratos','subgeral','subespecial'].includes(k);
@@ -696,9 +752,10 @@ const DESP=(()=>{
   if(!af.length&&!fo.length){if(p.dest==='ref'&&ref)af=[{ref,pct:100,valor:r2(num(total))}];else if(p.dest==='emps')fo=acertar((p.div||MEIO).filter(a=>a.pct>0).map(a=>({k:a.k,pct:a.pct,valor:r2(num(total)*a.pct/100)})),r2(num(total))).map(paraFora);else if(ehDest(p.dest))fo=[paraFora({k:p.dest,pct:100,valor:r2(num(total))})];}
   const viat=v||p.matricula?{id:v?v.id:'',matricula:v?v.matricula:p.matricula,categoria:p.categoria||'outros',litros:p.litros??null,km:p.km??null}:null;
   if(!t&&!viat&&!af.length&&!fo.length)return null;return{tipo:t?t.k:'',conta:t?t.conta:'',viatura:viat,afetacao:af,...(fo.length?{foraObra:fo}:{})};}
- const tipo=k=>TIPOS.find(t=>t.k===k)||null;const nomeCat=k=>(CATS.find(c=>c[0]===k)||['',''])[1];
- const tipoDaCat=c=>(TIPOS.find(t=>t.viat===c)||{}).k||'';
- const nomeTipo=k=>{const t=tipo(k);return t?t.nome+' ('+t.conta+' '+t.contaNome+')':'';};
+ /* criada noutra aplicação e ainda por chegar aqui: mostra-se pelo que a chave diz, sem perder a escolha */
+ const tipo=k=>sinc().find(t=>t.k===k)||(/^n-[a-z0-9-]+$/.test(k||'')?{k,nome:(s=>s[0].toUpperCase()+s.slice(1))(k.slice(2).replace(/-/g,' ')),conta:'',contaNome:'',cat:'',viat:'',novo:true,porChegar:true}:null);const nomeCat=k=>(CATS.find(c=>c[0]===k)||['',''])[1];
+ const tipoDaCat=c=>(BASE.find(t=>t.viat===c)||{}).k||'';
+ const nomeTipo=k=>{const t=tipo(k);return t?t.nome+' ('+txtConta(t)+')':'';};
  const n=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
  /* ---------- matrículas ---------- */
  const mat=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -766,11 +823,13 @@ const DESP=(()=>{
  const op=(v,l,s)=>`<option value="${esc(v)}" ${String(v)===String(s??'')?'selected':''}>${esc(l)}</option>`;
  /* de despesa{} (partilhado) para os campos */
  const plano=d=>{d=d||{};const v=d.viatura||{};return{tipo:d.tipo||'',viaturaId:v.id||'',matricula:v.matricula||'',categoria:v.categoria||'',litros:v.litros??null,km:v.km??null,afetacao:d.afetacao||[],foraObra:d.foraObra||[]};};
+ const rotTipo=t=>t.nome+'  —  '+txtConta(t);
+ const opsTipo=(k,rot)=>{const L=sinc(),t=k&&!L.some(x=>x.k===k)&&tipo(k);return(t?[...L,t]:L).map(x=>op(x.k,(rot||rotTipo)(x),k)).join('');};
  function html(p,o){p=p||{};o=o||{};const V=viatura(p.viaturaId,p.matricula);const outra=!V&&!!p.matricula;const L=ativas();if(V&&!L.includes(V))L.push(V);const P=partes(p);let dest='',nota='';
   if(P.length){const u=destUnico(p);dest=soEmps(P)?'emps':u&&!u.includes('@')?(ehDest(u)?u:'ref'):'div';}else if(o.obra){const x=p.dest!==undefined?p:p.tipo?proporDestino({tipo:p.tipo}):{dest:'',duvida:''};dest=x.dest;nota=x.duvida||'';}
   const c=(k,l,i,larg)=>`<label class="campo ${larg?'larg':''}" data-d="${k}"><span>${esc(l)}</span>${i}</label>`;
   return`<div class="desp-bl larg" style="grid-column:1/-1"><div class="campos">
-   ${c('d_tipo','Tipo de despesa (conta do SNC)',`<select name="d_tipo">${op('','— escolha —',p.tipo)}${TIPOS.map(t=>op(t.k,t.nome+'  —  '+t.conta+' '+t.contaNome,p.tipo)).join('')}</select>`,1)}
+   ${c('d_tipo','Tipo de despesa (conta do SNC)',`<select name="d_tipo">${op('','— escolha —',p.tipo)}${opsTipo(p.tipo)}</select>`,1)}
    ${c('d_viat','É despesa de uma viatura?',`<select name="d_viat">${op('','Não é de viatura','')}${L.map(v=>op(v.id,nomeViat(v),V?V.id:'')).join('')}${op('?','Outra matrícula…',outra?'?':'')}</select>`)}
    ${c('d_mat','Matrícula',`<input name="d_mat" value="${esc(outra?p.matricula:'')}" placeholder="AA-00-AA" autocapitalize="characters">`)}
    ${c('d_vcat','O que foi feito na viatura?',`<select name="d_vcat">${CATS.map(x=>op(x[0],x[1],p.categoria||'outros')).join('')}</select>`)}
@@ -804,7 +863,7 @@ const DESP=(()=>{
   return acerta;}
  /* "MODIFICA 60% (72,00 €) e PROCESSO K 40% (48,00 €)" */
  const txtEmps=(L,total)=>L.map(a=>nomeEmp(sepDest(a.k).emp)+' '+fmtPct(a.pct)+(total>0?' ('+a.valor.toFixed(2).replace('.',',')+' €)':'')).join(' e ');
- function ligar(f,o){o=o||{};let acerta=null;const e=k=>f.elements[k];if(!e('d_tipo'))return;const vis=(k,on)=>{const c=f.querySelector(`[data-d=${k}]`);if(c)c.style.display=on?'':'none';};
+ function ligar(f,o){o=o||{};let acerta=null;const e=k=>f.elements[k];if(!e('d_tipo'))return;gerir(e('d_tipo'),regTipos,rotTipo);const vis=(k,on)=>{const c=f.querySelector(`[data-d=${k}]`);if(c)c.style.display=on?'':'none';};
   const m=()=>{const s=e('d_viat').value,c=e('d_vcat').value;vis('d_mat',s==='?');vis('d_vcat',!!s);vis('d_litros',!!s&&COMB.includes(c));vis('d_km',!!s);
    const D=e('d_dest');if(!D)return;const div=D.value==='div'||D.value==='emps';if(acerta)acerta();const ref=String(o.ref&&o.ref()||'').trim();
    if(!D.dataset.manual){if(ref&&!div)D.value='ref';else if(!ref&&D.value==='ref')D.value='';}else if(!ref&&D.value==='ref')D.value='';
@@ -823,7 +882,7 @@ const DESP=(()=>{
   f.addEventListener('change',m);f.addEventListener('input',m);m();}
  /* preencher o bloco já desenhado (leitura feita depois de abrir o formulário); só o que está vazio */
  function preencher(f,p){const e=k=>f.elements[k];if(!e('d_tipo')||!p)return;const amar=x=>{x.classList.add('duvida');x.addEventListener('change',()=>x.classList.remove('duvida'),{once:true});};
-  if(p.tipo&&!e('d_tipo').value){e('d_tipo').value=p.tipo;amar(e('d_tipo'));}
+  if(p.tipo&&!e('d_tipo').value){const S=e('d_tipo');if(![...S.options].some(o=>o.value===p.tipo)&&tipo(p.tipo))S.add(new Option(rotTipo(tipo(p.tipo)),p.tipo));e('d_tipo').value=p.tipo;amar(e('d_tipo'));}
   if((p.viaturaId||p.matricula)&&!e('d_viat').value){const v=viatura(p.viaturaId,p.matricula);if(v&&[...e('d_viat').options].some(o=>o.value===v.id))e('d_viat').value=v.id;else{e('d_viat').value='?';e('d_mat').value=p.matricula;}amar(e('d_viat'));}
   if(p.categoria)e('d_vcat').value=p.categoria;if(p.litros!=null&&!e('d_litros').value)e('d_litros').value=String(p.litros).replace('.',',');if(p.km!=null&&!e('d_km').value)e('d_km').value=p.km;
   const D=e('d_dest');if(D&&!D.dataset.manual&&!D.value&&p.dest!==undefined){D.value=p.dest;if(p.dest==='emps')f.querySelector('[data-d=linhas]').innerHTML=linhasEmps(p.div);f.querySelector('[data-d=nota]').textContent=p.duvida||'';if(p.dest)D.classList.add('duvida');}
@@ -831,7 +890,9 @@ const DESP=(()=>{
  /* texto curto para listas: "Combustível · Renault Kangoo · AA-00-AA · 45,1 L · 50% OM_001" */
  function resumo(d){if(!d)return'';const t=tipo(d.tipo),v=d.viatura;const V=v&&(viatura(v.id,v.matricula)||v);return[t?t.nome:'',v?nomeViat(V):'',v&&v.litros?String(v.litros).replace('.',',')+(v.categoria==='carregamento'?' kWh':' L'):'',...partes(d).map(a=>(a.pct<99.99?fmtPct(a.pct)+' ':'')+nomeDest(a.k))].filter(Boolean).join(' · ');}
  const fmtPct=p=>String(Math.round(p*100)/100).replace('.',',')+'%';
- return{TIPOS,CATS,COMB,tipo,nomeCat,nomeTipo,tipoDaCat,mat,fmtMat,viatura,nomeViat,ativas,propor,plano,html,ler,ligar,preencher,resumo,fmtPct,usar:f=>{lista=f;},DESTINOS,EMPS,TXT_EMPS,ehDest,nomeDest,sepDest,nomeEmp,divEmps,divHabitual,linhasEmps,ligarEmps,lerDiv,txtEmps,acertar,paraFora,ehSub,partes,porClassificar,destUnico,proporDestino,compor,usarRefs:f=>{refs=f;}};})();
+ return{get TIPOS(){return sinc();},usarTipos:o=>{TP={...TP,...o};_ch='';},juntarTp,opsTipo,txtConta,gerir,cartaoLista,cartaoTipos,noCartao,tirarDoCartao,abriu:(id,v)=>{if(CARTOES[id])CARTOES[id].aberto=v;},
+  /* a mestra recebe o que as outras criaram ou mudaram; true se houve novidade */
+  receberTipos(alvo,...L){const r=juntarTp(alvo,...L);if(JSON.stringify(r)===JSON.stringify(juntarTp(alvo)))return false;alvo.splice(0,alvo.length,...r);_ch='';return true;},CATS,COMB,tipo,nomeCat,nomeTipo,tipoDaCat,mat,fmtMat,viatura,nomeViat,ativas,propor,plano,html,ler,ligar,preencher,resumo,fmtPct,usar:f=>{lista=f;},DESTINOS,EMPS,TXT_EMPS,ehDest,nomeDest,sepDest,nomeEmp,divEmps,divHabitual,linhasEmps,ligarEmps,lerDiv,txtEmps,acertar,paraFora,ehSub,partes,porClassificar,destUnico,proporDestino,compor,usarRefs:f=>{refs=f;}};})();
 
 /* =========================================================
    MÓDULO COMUM: Fase de teste, mapas a zero (IGUAL na GF, MODIFICA e PROCESSO K)
@@ -1703,6 +1764,7 @@ function cartaoConfigEntrada(){return`<div class="card"><h2>Digitalizações</h2
 
 /* ---------- tipo de despesa → categoria de custo da obra ---------- */
 DESP.usar(()=>VIATURAS_GF);
+DESP.usarTipos({fontes:()=>DB?[DB.config.tiposDespesaGF,DB.config.tiposDespesa].filter(Boolean):[],minhas:()=>DB.config.tiposDespesa=DB.config.tiposDespesa||[],gravar:()=>persistir()});
 /* última divisão pelas duas empresas feita para este fornecedor (índice do Arquivo Digital) */
 const divHabMod=(ent,nif)=>DESP.divHabitual((typeof ARQ!=='undefined'&&ARQ.documentos)||[],ent,nif);
 function catDeDespesa(k){const t=DESP.tipo(k);if(!t)return'';const C=DB.config.categorias;const quer=t.viat==='combustivel'||t.viat==='carregamento'?'Combustíveis':k==='portagens'||k==='deslocacoes'?'Deslocações':k==='transporte'?'Transportes':DESP.ehSub(k)?'Subempreitadas':['materiais','materiaprima','mercadorias'].includes(k)?'Materiais':
@@ -2566,7 +2628,11 @@ const NAVG=(()=>{
  const obs=new MutationObserver(vigiar);
  obs.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
  const desenhar=render;
- render=function(){if(fechada)return;desenhar.apply(this,arguments);registar();barra();};
+ /* menu mais comprido do que a janela: rola dentro da barra; ao redesenhar fica onde estava, com a página aberta à vista */
+ render=function(){if(fechada)return;const m0=$('.layout>aside'),y=m0?m0.scrollTop:0;desenhar.apply(this,arguments);registar();barra();
+  const m=$('.layout>aside');if(!m)return;m.scrollTop=y;
+  const on=m.querySelector('nav a.on');if(!on)return;const r=on.getBoundingClientRect(),c=m.getBoundingClientRect(),pe=m.querySelector('.mrodape'),b=c.bottom-(pe&&getComputedStyle(pe).position==='sticky'?pe.offsetHeight:0);
+  if(r.top<c.top)m.scrollTop+=r.top-c.top-40;else if(r.bottom>b)m.scrollTop+=r.bottom-b+40;};
 
  /* versão nova publicada: ao abrir, atualiza sozinha; com a aplicação já aberta, mostra um aviso.
     (Sem isto, o Edge / telemóvel podia continuar dias na versão antiga.) */
@@ -2591,6 +2657,7 @@ const NAVG=(()=>{
 a.lig,span.lig{color:#6d28d9!important;text-decoration:underline;text-decoration-style:solid;text-underline-offset:3px;cursor:pointer}
 .lig-doc{color:#5b21b6!important;background:#f1e9fe!important;border:1px dashed #7c3aed!important;border-radius:6px;text-decoration:none;cursor:pointer}
 a.lig-doc,span.lig-doc{display:inline-block;padding:0 6px}a.lig-doc:hover,button.lig-doc:hover{background:#e4d5fd!important;text-decoration:underline}
+.layout>aside{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff55 transparent}.layout>aside>*{flex-shrink:0}
 aside .fmenu{display:none}
 @media(max-width:760px){.mrodape{position:sticky;bottom:0;border-top:1px solid #ffffff33;padding:4px 0}
 aside .fmenu{display:block;width:calc(100% - 28px);font:inherit;font-weight:600;margin:6px 14px;padding:8px 12px;border-radius:8px;border:1px solid #ffffff55;background:transparent;color:#fff;cursor:pointer}
@@ -3757,7 +3824,7 @@ async function lerContasGF(){try{const r=await arquivoDir(false);if(!r)return;co
  const l=[...(j.contas||[]),...(j.contasPessoais||[]).filter(p=>!(j.contas||[]).some(c=>c.id===p.id)).map(p=>({...p,titular:'PESSOAL',nome:p.nome+' · Pessoal'}))].filter(c=>c&&c.id&&c.ativa!==false);if(l.length)CONTAS_GF=l;VIATURAS_GF=j.viaturas||[];const mudou=guardarGF(j);if(FASE.receber(j.faseTeste)||mudou){persistir();if(!document.getElementById('ov'))render();}}catch(e){}}
 /* v8.37: o que a Gestão Financeira diz das obras. Um campo que não venha mantém o último valor conhecido */
 function guardarGF(j){let m=false;const poe=(k,v)=>{if(v!==undefined&&JSON.stringify(v)!==JSON.stringify(DB.config[k])){DB.config[k]=v;m=true;return true;}};
- poe('recebidosGF',j.recebidos&&j.recebidos.filter(x=>x.empresa==='MODIFICA'||x.empresa==='PESSOAL'));poe('adiantamentosGF',j.adiantamentos&&j.adiantamentos.filter(a=>/^OM/i.test(a.ref||'')));poe('encargosGF',j.encargosMes);
+ poe('recebidosGF',j.recebidos&&j.recebidos.filter(x=>x.empresa==='MODIFICA'||x.empresa==='PESSOAL'));poe('adiantamentosGF',j.adiantamentos&&j.adiantamentos.filter(a=>/^OM/i.test(a.ref||'')));poe('encargosGF',j.encargosMes);poe('tiposDespesaGF',j.tiposDespesa);
  if(poe('custosHoraGF',j.custosHora&&Object.fromEntries(j.custosHora.map(x=>[x.entId,x.valor]))))for(const e of entidades())if(DB.config.custosHoraGF[e.id])acertarPrecoHora(e);return m;}
 const MEIOS=[['numerario','Dinheiro'],['conta','Conta / MB Way'],['cartao','Cartão'],['falta','Falta pagar']];
 const ordemContas=l=>l.slice().sort((a,b)=>(a.titular!=='MODIFICA')-(b.titular!=='MODIFICA'));
